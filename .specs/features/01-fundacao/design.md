@@ -171,8 +171,14 @@ Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_downloa
 - **Location**: `src/projeto_b/avaliacao.py`
 - **Interfaces**:
   - `metricas(rankings: dict[str, list[Resultado]], qrels: DataFrame) -> dict[str, float]` — converte listas já ordenadas em run de `ir_measures` com score `-posicao`; calcula `P(rel=1)@10, R(rel=1)@10, RR(rel=1)@10, nDCG@10`, × 100
+  - `sem_relevantes(qrels: DataFrame, consultas: Iterable[str]) -> list[str]` — consultas sem nenhuma nota > 0 no gabarito (inclui as ausentes dele), na ordem de entrada; alimenta `results/avisos.txt`
   - `avaliar(configs: list[tuple[modo, modelo]]) -> pd.DataFrame` — grava `results/metricas.csv`
 - **Notas**: consultas sem relevante julgado ficam fora da média de R@10 e entram em `results/avisos.txt`.
+  - Médias calculadas pelo projeto sobre as chaves de `rankings`, a partir dos valores por consulta de `ir_measures.iter_calc`: o `ir_measures` omite consultas ausentes do gabarito e preenche com 0 as que só estão no gabarito, então `calc_aggregate` daria outra média. Quem chama passa em `rankings` exatamente as consultas do grupo, inclusive as de lista vazia.
+  - Consulta sem relevante julgado entra em P@10, MRR@10 e nDCG@10 com 0. A spec só define a exclusão em R@10; foi adotada a regra mínima (lacuna de precisão da spec). Média sem nenhuma consulta elegível vale `NaN`.
+  - Posição = índice + 1 na lista recebida (só a ordem e `.documento_id` são lidos). O score original não é tocado.
+  - `RR@10` é calculado pelo provedor `msmarco` do `ir_measures` 0.4.3, porque o `pytrec_eval` não aceita corte em RR. As outras três medidas usam `pytrec_eval`. O `msmarco` desempata por doc_id crescente; o trec_eval, por docno decrescente. O score `-posicao` torna os dois irrelevantes.
+  - **Ganho do nDCG (conferido em 2026-12-21)**: o artigo do JurisTCU (arXiv 2503.08379, v1 e v2, seção 4.2) só diz que documentos com nota diferente de 0 são relevantes em algum grau. Não informa a ferramenta (trec_eval, pytrec_eval, ir_measures ou outra) nem a fórmula de ganho do nDCG@10; o cartão do dataset no Hugging Face também não. Mantido o ganho linear igual à nota (padrão do trec_eval/`ir_measures`) como premissa não confirmada; se o artigo usou ganho exponencial (2^nota − 1), o nDCG@10 do projeto não é diretamente comparável. No caso conhecido a diferença é 11,73 contra 10,38.
 - **Ordem avaliada**: o score sintético só existe na conversão para o avaliador; os scores originais permanecem na busca/API. Isso impede que o desempate interno por docno do [trec_eval](https://github.com/usnistgov/trec_eval/blob/master/form_res_rels.c) inverta a ordem crescente de IDs do projeto. Testar `[A, B]` empatados, com apenas A relevante, diretamente e pelo comando `avaliar`.
 
 ### cli
