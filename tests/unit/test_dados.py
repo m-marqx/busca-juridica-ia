@@ -1,0 +1,139 @@
+import re
+import shutil
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from projeto_b.dados import DadosInvalidos, ler, validar
+
+MINI = Path(__file__).parents[1] / "fixtures" / "mini"
+
+
+def _copia(tmp_path: Path) -> Path:
+    raw = tmp_path / "raw"
+    shutil.copytree(MINI, raw)
+    return raw
+
+
+def _anexar_qrels(raw: Path, linhas: list[str]) -> None:
+    with open(raw / "qrel.csv", "a", encoding="utf-8", newline="") as f:
+        f.write("".join(linha + "\n" for linha in linhas))
+
+
+def _exemplos(msg: str) -> list[str]:
+    return re.search(r"exemplos: (.*)", msg).group(1).split(", ")
+
+
+def test_ler_mini_corpus_renomeia_colunas_e_conta_linhas():
+    c = ler(MINI)
+
+    assert list(c.docs.columns) == [
+        "id",
+        "numacordao",
+        "anoacordao",
+        "area",
+        "tema",
+        "subtema",
+        "enunciado",
+        "excerto",
+    ]
+    assert list(c.consultas.columns) == ["id", "grupo", "texto"]
+    assert list(c.qrels.columns) == ["consulta_id", "documento_id", "nota"]
+    assert (len(c.docs), len(c.consultas), len(c.qrels)) == (30, 6, 21)
+    for serie in (c.docs.id, c.consultas.id, c.qrels.consulta_id, c.qrels.documento_id):
+        assert serie.map(type).eq(str).all()
+    assert c.consultas.set_index("id").grupo.to_dict() == {
+        "1": "G1",
+        "2": "G1",
+        "51": "G2",
+        "52": "G2",
+        "101": "G3",
+        "102": "G3",
+    }
+    assert set(c.qrels.nota) == {0, 1, 2, 3}
+
+
+def test_ler_normaliza_acordao_e_excerto_vazio():
+    docs = ler(MINI).docs.set_index("id")
+
+    assert docs.loc["10001", "numacordao"] == "101"
+    assert docs.loc["10001", "anoacordao"] == 2019
+    assert pd.isna(docs.loc["10030", "numacordao"])
+    assert pd.isna(docs.loc["10030", "anoacordao"])
+    assert pd.isna(docs.loc["10025", "excerto"])
+    assert docs.loc["10003", "enunciado"].startswith("É irregular a sub-rogação")
+
+
+def test_fixture_tem_os_casos_usados_pelas_tasks_seguintes():
+    c = ler(MINI)
+    docs = c.docs.set_index("id")
+    n = docs.excerto.fillna("").str.split().str.len()
+
+    assert n["10026"] == 400
+    assert 401 <= n["10027"] <= 580
+    assert pd.isna(docs.loc["10025", "excerto"])
+    texto = docs.enunciado + " " + docs.excerto.fillna("")
+    assert "dispensa" in texto["10004"] and "licit" not in texto["10004"].lower()
+    assert texto["10020"] == texto["10021"]
+    assert "sub-rogação" in texto["10003"]
+    notas = c.qrels.groupby("consulta_id").nota.max()
+    assert notas["102"] == 0
+    assert (notas.drop("102") > 0).all()
+    assert not set(docs.index) <= set(c.qrels.documento_id)
+
+
+def test_validar_mini_corpus_passa():
+    assert validar(ler(MINI)) is None
+
+
+def test_documento_id_faltante_levanta_com_contagem(tmp_path):
+    raw = _copia(tmp_path)
+    _anexar_qrels(raw, ["1,99901,2,BM25+LLM,9", "2,99902,1,BM25+LLM,9"])
+
+    with pytest.raises(DadosInvalidos) as erro:
+        validar(ler(raw))
+
+    msg = str(erro.value)
+    assert "2 documento_id" in msg
+    assert sorted(_exemplos(msg)) == ["99901", "99902"]
+
+
+def test_consulta_id_faltante_levanta_com_contagem(tmp_path):
+    raw = _copia(tmp_path)
+    _anexar_qrels(raw, ["777,10001,2,BM25+LLM,1"])
+
+    with pytest.raises(DadosInvalidos) as erro:
+        validar(ler(raw))
+
+    msg = str(erro.value)
+    assert "1 consulta_id" in msg
+    assert _exemplos(msg) == ["777"]
+
+
+@pytest.mark.parametrize("nota", [4, -1])
+def test_nota_fora_de_0_a_3_levanta(tmp_path, nota):
+    raw = _copia(tmp_path)
+    _anexar_qrels(raw, [f"1,10002,{nota},BM25+LLM,9"])
+
+    with pytest.raises(DadosInvalidos) as erro:
+        validar(ler(raw))
+
+    msg = str(erro.value)
+    assert "1 nota" in msg
+    assert _exemplos(msg) == [f"1/10002={nota}"]
+
+
+def test_mais_de_20_ids_faltantes_mostra_contagem_total_e_20_exemplos(tmp_path):
+    raw = _copia(tmp_path)
+    faltantes = [f"8800{i:02d}" for i in range(25)]
+    _anexar_qrels(raw, [f"1,{d},1,BM25+LLM,9" for d in faltantes])
+
+    with pytest.raises(DadosInvalidos) as erro:
+        validar(ler(raw))
+
+    msg = str(erro.value)
+    assert "25 documento_id" in msg
+    exemplos = _exemplos(msg)
+    assert len(exemplos) == 20
+    assert set(exemplos) <= set(faltantes)

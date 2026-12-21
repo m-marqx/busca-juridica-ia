@@ -1,0 +1,7 @@
+ID,TEXT,SOURCE
+1,licitação dispensa,search log
+2,sub-rogação,search log
+51,superfaturamento obra pública ressarcimento,expression from LLM question
+52,medição serviços fiscalização pagamento,expression from LLM question
+101,Quando a licitacao pode ser dispensada em razão do valor da compra?,LLM
+102,Qual é o prazo para registro de aposentadoria especial de policial?,LLM
