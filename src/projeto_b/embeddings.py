@@ -12,6 +12,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from projeto_b import config
 from projeto_b.fatiamento import Trecho
 from projeto_b.modelos import MODELOS, ModeloEmb
 
@@ -36,6 +37,36 @@ def _modelo(slug: str):
     st = SentenceTransformer(m.hf_id, revision=m.revisao, device="cpu")
     st.max_seq_length = m.max_tokens
     return st
+
+
+@functools.cache
+def _tokenizador(slug: str):
+    # Ponto de injeção dos testes: só o tokenizer na revisão fixada, sem carregar os pesos.
+    from transformers import AutoTokenizer
+
+    m = MODELOS[slug]
+    return AutoTokenizer.from_pretrained(m.hf_id, revision=m.revisao)
+
+
+def relatorio_truncamento(slug: str, trechos: list[Trecho]) -> dict:
+    """Trechos acima do limite de tokens do modelo; grava results/truncamento_<slug>.csv."""
+    m = MODELOS[slug]
+    textos = [m.prefixo_trecho + t.texto for t in trechos]
+    # Conta o que o modelo vê: prefixo + texto com os tokens especiais, que max_seq_length inclui.
+    tamanhos = [len(ids) for ids in _tokenizador(slug)(textos, verbose=False)["input_ids"]]
+    acima = sum(n > m.max_tokens for n in tamanhos)
+    relatorio = {
+        "modelo": slug,
+        "trechos": len(tamanhos),
+        "acima_limite": acima,
+        "percentual": round(100 * acima / len(tamanhos), 1),
+        "maximo_tokens": max(tamanhos),
+        "limite_tokens": m.max_tokens,
+    }
+    config.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    destino = config.RESULTS_DIR / f"truncamento_{slug}.csv"
+    pd.DataFrame([relatorio]).to_csv(destino, index=False, lineterminator="\n")
+    return relatorio
 
 
 def _identidade(m: ModeloEmb) -> dict:
@@ -109,6 +140,7 @@ def gerar(
     identidade = _identidade(m)
     sha1s = [hashlib.sha1(t.texto.encode("utf-8")).hexdigest() for t in trechos]
     vetores = {} if regenerar or not cache.exists() else _ler_cache(cache, slug, identidade)
+    relatorio_truncamento(slug, trechos)
     textos = dict(zip(sha1s, (t.texto for t in trechos), strict=True))
     pendentes = [s for s in textos if s not in vetores]
     print(f"{slug}: {len(trechos)} trechos, {len(pendentes)} textos a codificar", flush=True)

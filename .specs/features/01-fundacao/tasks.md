@@ -295,10 +295,10 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: Context7 (tokenizer do sentence-transformers) · Skill: NONE
 
 **Done when**:
-- [ ] Com tokenizer falso e limite 5, trechos de 3 e 8 tokens → total 2, acima 1, 50,0%, máximo 8
-- [ ] `gerar` grava o relatório na primeira execução e o atualiza quando o conjunto de trechos muda, mesmo sem precisar recodificar vetores
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 2 tests pass
+- [x] Com tokenizer falso e limite 5, trechos de 3 e 8 tokens → total 2, acima 1, 50,0%, máximo 8
+- [x] `gerar` grava o relatório na primeira execução e o atualiza quando o conjunto de trechos muda, mesmo sem precisar recodificar vetores
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 2 tests pass
 
 **Tests**: unit
 **Gate**: quick
