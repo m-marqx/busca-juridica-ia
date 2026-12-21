@@ -1,11 +1,16 @@
-"""Leitura e validação dos CSVs do JurisTCU."""
+"""Download, leitura e validação dos CSVs do JurisTCU."""
 
+import os
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
+from huggingface_hub import hf_hub_download
 
 DATASET = "LeandroRibeiro/JurisTCU"
+REVISAO = "3315ff726bd0870cf857623a4c88860c9c60ec6a"  # commit do dataset em 2026-12-21
+ARQUIVOS = ["doc.csv", "query.csv", "qrel.csv"]
 
 # Cabeçalho real (revisão 3315ff726bd0870cf857623a4c88860c9c60ec6a): UTF-8 sem BOM, vírgula, LF.
 # Colunas fora do mapeamento são descartadas.
@@ -27,6 +32,25 @@ COLUNAS_QREL = {"QUERY_ID": "consulta_id", "DOC_ID": "documento_id", "SCORE": "n
 GRUPOS = {"search log": "G1", "expression from LLM question": "G2", "LLM": "G3"}
 
 MAX_EXEMPLOS = 20
+
+
+def baixar(destino: Path) -> dict[str, Path]:
+    destino.mkdir(parents=True, exist_ok=True)
+    caminhos = {}
+    for nome in ARQUIVOS:
+        final = destino / nome
+        if not final.exists():
+            # .part é um diretório local_dir: fica fora do cache do HF e no mesmo volume do destino.
+            parcial = destino / f"{nome}.part"
+            try:
+                baixado = hf_hub_download(
+                    DATASET, nome, repo_type="dataset", revision=REVISAO, local_dir=parcial
+                )
+                os.replace(baixado, final)
+            finally:
+                shutil.rmtree(parcial, ignore_errors=True)
+        caminhos[nome] = final
+    return caminhos
 
 
 class DadosInvalidos(Exception):
