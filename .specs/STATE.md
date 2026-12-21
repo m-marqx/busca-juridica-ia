@@ -75,6 +75,14 @@
 - **Date**: 2026-12-21
 - **Status**: active
 
+### AD-009
+- **Decision**: `dados.ler` remove o HTML de ENUNCIADO e EXCERTO: cada tag (`</?[A-Za-z][^<>]*>`) vira espaço, entidades são decodificadas (`html.unescape`) e espaços repetidos viram um só. Banco, full-text, trechos e embeddings usam esse texto puro.
+- **Reason**: Decisão do usuário (2026-12-21) na T5. O CSV real tem HTML em 15.983 de 16.045 excertos e 571 enunciados (`<p>`, `<b>`, `<i>`, `<acordao_decisao_tcu ...>`, tabelas, entidades). Com tags, `str.split()` cola tag e palavra no fatiamento e as tags entram no texto do e5.
+- **Trade-off**: Parágrafos e tabelas viram texto corrido, e uma tag no meio de uma palavra a divide em duas. URLs escapadas (`&lt;https://...&gt;`) passam a aparecer como texto literal.
+- **Scope**: todas as features
+- **Date**: 2026-12-21
+- **Status**: active
+
 ## Handoff
 
 - **Feature**: `.specs/features/01-fundacao` (primeira a executar)

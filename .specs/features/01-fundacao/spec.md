@@ -40,6 +40,7 @@ A busca por palavra-chave na jurisprudência do TCU perde documentos quando o us
 | Escala das métricas | Valores × 100 com uma casa decimal, como no artigo | Comparação direta com 27,5 / 47,3 | y |
 | Documento sem EXCERTO | Gera um único trecho só com o enunciado | Não perder documentos na busca densa | n |
 | Contagem de palavras do fatiamento | Separação por espaço em branco (`str.split()`) | Simples e determinística | n |
+| HTML em ENUNCIADO e EXCERTO | `dados.ler` troca tags por espaço, decodifica entidades e normaliza espaços antes de qualquer uso | O CSV real traz HTML em quase todos os excertos (AD-009) | y |
 | Falha de checagem de IDs | Ingestão aborta com código ≠ 0 e lista até 20 IDs faltantes; não há modo "ignorar" | O PRD pede checagem automática; gabarito inconsistente invalida as métricas | n |
 
 **Open questions:** none — all resolved or logged above.
