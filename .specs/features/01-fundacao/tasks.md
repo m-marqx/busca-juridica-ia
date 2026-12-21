@@ -439,11 +439,11 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Mini-corpus: CSV com 6 linhas (lexical/densa × G1/G2/G3) e as colunas da spec, uma casa decimal
-- [ ] Usa `busca.lexical`/`busca.densa` (sem cópia de lógica)
-- [ ] Ranking empatado atravessa busca → avaliação sem reordenação por ID do avaliador
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 2 tests pass
+- [x] Mini-corpus: CSV com 6 linhas (lexical/densa × G1/G2/G3) e as colunas da spec, uma casa decimal
+- [x] Usa `busca.lexical`/`busca.densa` (sem cópia de lógica)
+- [x] Ranking empatado atravessa busca → avaliação sem reordenação por ID do avaliador
+- [x] Gate check passes: full
+- [x] Test count: ≥ 2 tests pass
 
 **Tests**: integration
 **Gate**: full
