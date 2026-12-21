@@ -486,10 +486,10 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Contagens 16.045 / 150 / 2.250 conferidas por SQL e registradas na mensagem do commit
-- [ ] `results/metricas.csv` com 6 linhas; nDCG@10 do G1 lexical anotado para comparar com o BM25 do artigo (27,5)
-- [ ] Tempo de geração dos embeddings em CPU registrado (para o README)
-- [ ] Gate check passes: build
+- [x] Contagens 16.045 / 150 / 2.250 conferidas por SQL e registradas na mensagem do commit
+- [x] `results/metricas.csv` com 6 linhas; nDCG@10 do G1 lexical anotado para comparar com o BM25 do artigo (27,5)
+- [x] Tempo de geração dos embeddings em CPU registrado (para o README)
+- [x] Gate check passes: build
 
 **Tests**: none (execução de dados real)
 **Gate**: build
