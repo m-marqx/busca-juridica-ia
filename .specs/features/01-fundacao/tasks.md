@@ -139,7 +139,7 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 
 **Done when**:
 - [ ] Workflow roda verde no push da branch
-- [ ] Gate check passes: build gate
+- [x] Gate check passes: build gate
 
 **Tests**: none
 **Gate**: build
