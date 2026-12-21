@@ -462,12 +462,12 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Os três comandos rodam no mini-corpus com exit 0
-- [ ] `embeddar` funciona sem `DATABASE_URL`
-- [ ] Cache incompatível é rejeitado; `embeddar --regenerar` permite reconstruí-lo com a identidade atual
-- [ ] Erro de dados → exit ≠ 0; sem `DATABASE_URL` em `ingerir` → exit ≠ 0 e mensagem
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 4 tests pass
+- [x] Os três comandos rodam no mini-corpus com exit 0
+- [x] `embeddar` funciona sem `DATABASE_URL`
+- [x] Cache incompatível é rejeitado; `embeddar --regenerar` permite reconstruí-lo com a identidade atual
+- [x] Erro de dados → exit ≠ 0; sem `DATABASE_URL` em `ingerir` → exit ≠ 0 e mensagem
+- [x] Gate check passes: full
+- [x] Test count: ≥ 4 tests pass
 
 **Tests**: integration
 **Gate**: full
