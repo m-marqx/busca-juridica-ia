@@ -158,10 +158,10 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Sem `DATABASE_URL`: erro com a mensagem exata "DATABASE_URL não definida"
-- [ ] Com variável: retorna o valor
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 3 tests pass
+- [x] Sem `DATABASE_URL`: erro com a mensagem exata "DATABASE_URL não definida"
+- [x] Com variável: retorna o valor
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 3 tests pass
 
 **Tests**: unit
 **Gate**: quick
