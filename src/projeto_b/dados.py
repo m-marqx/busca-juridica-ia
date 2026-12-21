@@ -1,6 +1,8 @@
 """Download, leitura e validação dos CSVs do JurisTCU."""
 
+import html
 import os
+import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -77,10 +79,20 @@ def _ler_csv(caminho: Path, colunas: dict[str, str], tipos: dict | None = None) 
     return df.rename(columns=colunas)[list(colunas.values())]
 
 
+_TAG = re.compile(r"</?[A-Za-z][^<>]*>")
+
+
+def _sem_html(texto: str) -> str:
+    # AD-009: ENUNCIADO e EXCERTO vêm em HTML; tags viram espaço, entidades são decodificadas.
+    return " ".join(html.unescape(_TAG.sub(" ", texto)).split())
+
+
 def ler(raw: Path) -> Corpus:
     docs = _ler_csv(raw / "doc.csv", COLUNAS_DOC)
     docs["numacordao"] = docs.numacordao.str.removesuffix(".0")
     docs["anoacordao"] = pd.to_numeric(docs.anoacordao).astype("Int64")
+    for col in ("enunciado", "excerto"):
+        docs[col] = docs[col].map(_sem_html, na_action="ignore")
 
     consultas = _ler_csv(raw / "query.csv", COLUNAS_CONSULTA)
     desconhecidos = set(consultas.grupo) - set(GRUPOS)

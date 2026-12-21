@@ -137,3 +137,30 @@ def test_mais_de_20_ids_faltantes_mostra_contagem_total_e_20_exemplos(tmp_path):
     exemplos = _exemplos(msg)
     assert len(exemplos) == 20
     assert set(exemplos) <= set(faltantes)
+
+
+def test_ler_remove_html_de_enunciado_e_excerto(tmp_path):
+    # AD-009: o JurisTCU real traz HTML em ENUNCIADO e EXCERTO.
+    raw = _copia(tmp_path)
+    doc = (raw / "doc.csv").read_text(encoding="utf-8")
+    doc = doc.replace(
+        "A licitação na modalidade pregão é obrigatória para a aquisição de bens e serviços",
+        "<p>A <b>licitação</b> na modalidade pregão é obrigatória para a aquisição de bens"
+        " &amp; serviços",
+    )
+    doc = doc.replace('"Relatório: a unidade', '"<b>Relatório:</b></p><p>a unidade')
+    doc = doc.replace(
+        'competitividade da licitação."',
+        'competitividade da licitação (<acordao_decisao_tcu colegiado=""Plenário"" '
+        'numero=""1252"" ano=""2010"" >Acórdão 1.252/2010 Plenário</acordao_decisao_tcu>).<br>"',
+    )
+    (raw / "doc.csv").write_text(doc, encoding="utf-8")
+
+    d = ler(raw).docs.set_index("id").loc["10001"]
+
+    assert d.enunciado == (
+        "A licitação na modalidade pregão é obrigatória para a aquisição de bens & serviços comuns."
+    )
+    assert d.excerto.startswith("Relatório: a unidade técnica apontou")
+    assert d.excerto.endswith("competitividade da licitação ( Acórdão 1.252/2010 Plenário ).")
+    assert "<" not in d.excerto and ">" not in d.excerto

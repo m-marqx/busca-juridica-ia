@@ -69,7 +69,7 @@ Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_downloa
 - **Location**: `src/projeto_b/dados.py`
 - **Interfaces**:
   - `baixar(destino: Path) -> dict[str, Path]` — pula arquivo existente; baixa para `.part` e renomeia
-  - `ler(raw: Path) -> Corpus` — `Corpus(docs: DataFrame, consultas: DataFrame, qrels: DataFrame)` com colunas renomeadas para o esquema (`id`, `numacordao`, ...)
+  - `ler(raw: Path) -> Corpus` — `Corpus(docs: DataFrame, consultas: DataFrame, qrels: DataFrame)` com colunas renomeadas para o esquema (`id`, `numacordao`, ...); `enunciado` e `excerto` saem sem HTML (tags viram espaço, entidades decodificadas, espaços normalizados — AD-009)
   - `validar(c: Corpus) -> None` — levanta `DadosInvalidos(msg)` com contagem e até 20 exemplos
 - **Constantes**: `DATASET = "LeandroRibeiro/JurisTCU"`, `REVISAO = "<commit hash>"` (preenchido na T6), mapeamento de colunas lido do cabeçalho real
 - **Mapeamento real** (T5, revisão `3315ff726bd0870cf857623a4c88860c9c60ec6a`; arquivos na raiz do repositório; UTF-8 sem BOM, vírgula, LF; constantes `COLUNAS_DOC`, `COLUNAS_CONSULTA`, `COLUNAS_QREL`, `GRUPOS` em `dados.py`):
