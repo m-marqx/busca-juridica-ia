@@ -1,0 +1,269 @@
+# 01 — Fundação — Design
+
+**Spec**: `.specs/features/01-fundacao/spec.md`
+**Status**: Draft
+
+---
+
+## Architecture Overview
+
+Abordagem travada pelo PRD e pelo AD-003: um PostgreSQL com pgvector guarda tudo. As alternativas (Elasticsearch/OpenSearch para o lexical, ou um banco vetorial dedicado como Qdrant) foram descartadas pelo PRD porque somam serviços sem ganho de avaliação. Nenhuma outra arquitetura foi apresentada nesta rodada. Registrado como premissa a confirmar.
+
+```mermaid
+graph TD
+    HF[Hugging Face<br/>JurisTCU, revisão fixada] -->|dados.baixar| RAW[data/raw/*.csv]
+    RAW -->|dados.carregar + validar_ids| PG[(PostgreSQL 16 + pgvector)]
+    RAW -->|fatiamento.fatiar| TR[trechos]
+    TR -->|embeddings.gerar| CACHE[data/cache/emb/slug.parquet]
+    CACHE -->|ingestao| PG
+    PG --> BL[busca.lexical<br/>tsvector + GIN + ts_rank_cd]
+    PG --> BD[busca.densa<br/>HNSW cosseno + max por documento]
+    BL --> AV[avaliacao.avaliar]
+    BD --> AV
+    AV --> CSV[results/metricas.csv]
+```
+
+---
+
+## Code Reuse Analysis
+
+### Existing Components to Leverage
+
+| Component | Location | How to Use |
+| --------- | -------- | ---------- |
+| Script inicial `projeto_b_juristcu.py` | **não encontrado** | O PRD o cita como ponto de partida, testado com dados simulados. Não está na máquina; se o usuário fornecer, a T2 e a T3 reaproveitam leitura de CSV e fatiamento |
+| `huggingface_hub.hf_hub_download` | biblioteca | Download dos CSVs com `repo_type="dataset"` e `revision` fixada |
+| `sentence-transformers` | biblioteca | Codificação dos trechos e consultas (prefixos do e5 aplicados explicitamente) |
+| `pgvector.sqlalchemy` / `pgvector.psycopg` | biblioteca | Tipo `vector` no Python |
+| `ir_measures` | biblioteca | P@10, R@10, RR@10, nDCG@10 (e Judged@10 na feature 02), com convenção do trec_eval |
+| Exemplo oficial de busca híbrida com RRF | pgvector-python `examples/hybrid_search/rrf.py` | Referência de consulta (usado na feature 02) |
+
+Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_download`, `SentenceTransformer.encode` e a sintaxe de medidas do `ir_measures`.
+
+### Integration Points
+
+| System | Integration Method |
+| ------ | ------------------ |
+| Hugging Face Hub | HTTP via `huggingface_hub`, sem token (dataset público) |
+| PostgreSQL | SQLAlchemy Core + psycopg 3, `DATABASE_URL` |
+
+---
+
+## Components
+
+### config
+
+- **Purpose**: Ler variáveis de ambiente num só lugar.
+- **Location**: `src/projeto_b/config.py`
+- **Interfaces**:
+  - `database_url() -> str` — erro "DATABASE_URL não definida" se ausente
+  - `DATA_DIR: Path` (padrão `data/`), `RESULTS_DIR: Path` (padrão `results/`)
+- **Dependencies**: stdlib (`os`, `pathlib`)
+
+### dados
+
+- **Purpose**: Baixar, ler e validar os três CSVs.
+- **Location**: `src/projeto_b/dados.py`
+- **Interfaces**:
+  - `baixar(destino: Path) -> dict[str, Path]` — pula arquivo existente; baixa para `.part` e renomeia
+  - `ler(raw: Path) -> Corpus` — `Corpus(docs: DataFrame, consultas: DataFrame, qrels: DataFrame)` com colunas renomeadas para o esquema (`id`, `numacordao`, ...)
+  - `validar(c: Corpus) -> None` — levanta `DadosInvalidos(msg)` com contagem e até 20 exemplos
+- **Constantes**: `DATASET = "LeandroRibeiro/JurisTCU"`, `REVISAO = "<commit hash>"` (preenchido na T2), mapeamento de colunas lido do cabeçalho real
+- **Dependencies**: `huggingface_hub`, `pandas`
+
+### fatiamento
+
+- **Purpose**: Gerar trechos de um documento.
+- **Location**: `src/projeto_b/fatiamento.py`
+- **Interfaces**:
+  - `janelas(palavras: list[str], tamanho=220, sobreposicao=40) -> list[list[str]]`
+  - `fatiar(doc_id: str, enunciado: str, excerto: str | None) -> list[Trecho]` — `Trecho(id, documento_id, ordem, texto, n_palavras)`
+- **Dependencies**: stdlib
+
+### modelos
+
+- **Purpose**: Registro dos modelos de embedding; única fonte de slugs válidos (AD-003).
+- **Location**: `src/projeto_b/modelos.py`
+- **Interfaces**:
+  - `MODELOS: dict[str, ModeloEmb]` — nesta feature só `e5-base`
+  - `ModeloEmb(slug, provedor, hf_id, prefixo_consulta, prefixo_trecho, dim, max_tokens)`
+  - `tabela(slug) -> str` — `emb_` + slug com `-` trocado por `_`; `KeyError` se o slug não existe
+- **Entrada e5-base**: `hf_id="intfloat/multilingual-e5-base"`, `prefixo_consulta="query: "`, `prefixo_trecho="passage: "`, `dim=768`, `max_tokens=512`
+
+### embeddings
+
+- **Purpose**: Codificar textos com cache em parquet.
+- **Location**: `src/projeto_b/embeddings.py`
+- **Interfaces**:
+  - `codificar_consulta(slug: str, texto: str) -> np.ndarray`
+  - `gerar(slug: str, trechos: list[Trecho], cache: Path) -> pd.DataFrame` — lê o parquet, codifica só sha1 ausentes, regrava; retorna `trecho_id, sha1, vetor`
+  - `relatorio_truncamento(slug, trechos) -> dict` — usa o tokenizer do modelo; grava `results/truncamento_<slug>.csv`
+- **Dependencies**: `sentence-transformers`, `pyarrow`, `numpy`
+- **Notas**: modelo carregado uma vez por processo (cache em módulo); `normalize_embeddings=True`; `batch_size` padrão 32, configurável por flag na CLI.
+
+### db
+
+- **Purpose**: Conexão e esquema.
+- **Location**: `src/projeto_b/db.py`, `sql/schema.sql`
+- **Interfaces**:
+  - `engine() -> Engine`
+  - `criar_esquema(conn) -> None` — executa `sql/schema.sql`
+  - `criar_tabela_emb(conn, slug, dim) -> None` — `CREATE TABLE IF NOT EXISTS emb_<slug> (...)` + índice HNSW
+- **Dependencies**: `sqlalchemy`, `psycopg[binary]`, `pgvector`
+
+### ingestao
+
+- **Purpose**: Orquestrar `ingerir`.
+- **Location**: `src/projeto_b/ingestao.py`
+- **Interfaces**:
+  - `ingerir(modelos: list[str] = ["e5-base"]) -> None` — baixar → ler → validar → esquema → upsert documento/consulta/qrel/trecho → para cada modelo: `gerar` (cache) → upsert `emb_<slug>` → `ANALYZE`
+- **Notas**: upsert via `INSERT ... ON CONFLICT (id) DO UPDATE`; cada tabela numa transação. Trechos de documentos que deixaram de existir são apagados (`DELETE ... WHERE id NOT IN`) para manter idempotência.
+
+### busca
+
+- **Purpose**: Funções de busca usadas por avaliação e API (AD-004).
+- **Location**: `src/projeto_b/busca.py`, `sql/busca_lexical.sql`, `sql/busca_densa.sql`
+- **Interfaces**:
+  - `lexical(conn, consulta: str, k: int = 10) -> list[Resultado]`
+  - `densa(conn, consulta: str, modelo: str, k: int = 10, n_trechos: int = 300) -> list[Resultado]`
+  - `Resultado(documento_id: str, score: float, posicao: int)`
+- **SQL lexical**:
+  ```sql
+  WITH q AS (SELECT replace(plainto_tsquery('pt_unaccent', :consulta)::text, '&', '|')::tsquery AS q)
+  SELECT d.id, ts_rank_cd(d.tsv, q.q) AS score
+  FROM documento d, q
+  WHERE d.tsv @@ q.q
+  ORDER BY score DESC, d.id
+  LIMIT :k;
+  ```
+- **SQL densa** (tabela vem de `modelos.tabela(slug)`, nunca do usuário direto):
+  ```sql
+  SET LOCAL hnsw.ef_search = :ef_search;
+  WITH viz AS (
+    SELECT trecho_id, vetor <=> :qv AS dist
+    FROM emb_e5_base ORDER BY vetor <=> :qv LIMIT :n_trechos
+  )
+  SELECT t.documento_id, max(1 - viz.dist) AS score
+  FROM viz JOIN trecho t ON t.id = viz.trecho_id
+  GROUP BY t.documento_id
+  ORDER BY score DESC, t.documento_id
+  LIMIT :k;
+  ```
+  A subconsulta só sobre `emb_*` garante que o planner use o índice HNSW antes do JOIN.
+- **Padrões**: `n_trechos=300`, `ef_search=100` (ajustado na feature 02 pelo recall).
+
+### avaliacao
+
+- **Purpose**: Rodar consultas e calcular métricas.
+- **Location**: `src/projeto_b/avaliacao.py`
+- **Interfaces**:
+  - `metricas(run: dict[str, dict[str, float]], qrels: DataFrame) -> dict[str, float]` — wrapper de `ir_measures` com `P(rel=1)@10, R(rel=1)@10, RR(rel=1)@10, nDCG@10`, × 100
+  - `avaliar(configs: list[tuple[modo, modelo]]) -> pd.DataFrame` — grava `results/metricas.csv`
+- **Notas**: consultas sem relevante julgado ficam fora da média de R@10 e entram em `results/avisos.txt`.
+
+### cli
+
+- **Purpose**: Comandos `ingerir`, `embeddar`, `avaliar`.
+- **Location**: `src/projeto_b/__main__.py`
+- **Interfaces**: `python -m projeto_b ingerir [--modelos e5-base]`, `embeddar --modelo e5-base [--batch-size 32]`, `avaliar`
+- **Dependencies**: `argparse` (stdlib)
+
+---
+
+## Data Models
+
+```sql
+-- sql/schema.sql
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS unaccent;
+
+DO $$ BEGIN
+  CREATE TEXT SEARCH CONFIGURATION pt_unaccent (COPY = portuguese);
+  ALTER TEXT SEARCH CONFIGURATION pt_unaccent
+    ALTER MAPPING FOR hword, hword_part, word WITH unaccent, portuguese_stem;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+CREATE TABLE IF NOT EXISTS documento (
+  id          text PRIMARY KEY,
+  numacordao  text,
+  anoacordao  int,
+  area        text,
+  tema        text,
+  subtema     text,
+  enunciado   text NOT NULL,
+  excerto     text,
+  tsv tsvector GENERATED ALWAYS AS
+      (to_tsvector('pt_unaccent', coalesce(enunciado, '') || ' ' || coalesce(excerto, ''))) STORED
+);
+CREATE INDEX IF NOT EXISTS documento_tsv_gin ON documento USING gin (tsv);
+
+CREATE TABLE IF NOT EXISTS consulta (
+  id     text PRIMARY KEY,
+  grupo  text NOT NULL CHECK (grupo IN ('G1', 'G2', 'G3')),
+  texto  text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS qrel (
+  consulta_id  text REFERENCES consulta(id),
+  documento_id text REFERENCES documento(id),
+  nota         smallint NOT NULL CHECK (nota BETWEEN 0 AND 3),
+  PRIMARY KEY (consulta_id, documento_id)
+);
+
+CREATE TABLE IF NOT EXISTS trecho (
+  id           text PRIMARY KEY,           -- "<documento_id>:<ordem>"
+  documento_id text NOT NULL REFERENCES documento(id) ON DELETE CASCADE,
+  ordem        int  NOT NULL,
+  texto        text NOT NULL,
+  n_palavras   int  NOT NULL
+);
+CREATE INDEX IF NOT EXISTS trecho_documento ON trecho (documento_id);
+
+-- uma por modelo, criada por db.criar_tabela_emb(slug, dim):
+-- CREATE TABLE IF NOT EXISTS emb_<slug> (
+--   trecho_id text PRIMARY KEY REFERENCES trecho(id) ON DELETE CASCADE,
+--   vetor     vector(<dim>) NOT NULL
+-- );
+-- CREATE INDEX IF NOT EXISTS emb_<slug>_hnsw ON emb_<slug>
+--   USING hnsw (vetor vector_cosine_ops) WITH (m = 16, ef_construction = 64);
+```
+
+O grupo da consulta (G1/G2/G3) vem de `query.csv`; se o arquivo não tiver a coluna, a T2 deriva da faixa de IDs documentada no artigo e registra a regra aqui.
+
+---
+
+## Error Handling Strategy
+
+| Error Scenario | Handling | User Impact |
+| -------------- | -------- | ----------- |
+| IDs ou notas inválidos no gabarito | `DadosInvalidos` antes de qualquer escrita | Exit ≠ 0 com contagem e até 20 exemplos |
+| Falha de rede no download | Exceção do `huggingface_hub` propagada com URL; `.part` removido | Exit ≠ 0; rodar de novo retoma |
+| `DATABASE_URL` ausente | `config.database_url()` levanta erro claro | Exit ≠ 0, "DATABASE_URL não definida" |
+| Slug de modelo desconhecido | `KeyError` em `modelos.tabela` vira mensagem com slugs válidos | Exit ≠ 0 |
+| Consulta vazia | Retorno `[]` sem tocar no banco/modelo | Lista vazia |
+
+---
+
+## Risks & Concerns
+
+| Concern | Location (file:line) | Impact | Mitigation |
+| ------- | -------------------- | ------ | ---------- |
+| e5-base em CPU pode levar dezenas de minutos para todos os trechos | `embeddings.gerar` | Atraso da primeira carga | Cache por sha1; `embeddar` roda no Colab; logar trechos/s para estimar |
+| `plainto_tsquery` com palavras hifenizadas pode gerar operador `<->` em vez de `&`, que o `replace` não converte | `sql/busca_lexical.sql` | Termo hifenizado vira frase obrigatória | Teste de integração com termo hifenizado; se falhar, montar o tsquery no Python a partir de `to_tsvector` dos termos |
+| Nome de tabela dinâmico no SQL | `busca.densa`, `db.criar_tabela_emb` | Injeção de SQL se o slug vier do usuário | O nome só sai de `modelos.tabela(slug)`, que valida contra `MODELOS` |
+| Gabarito usa IDs que podem não bater com `doc.csv` | `dados.validar` | Métricas erradas | Checagem obrigatória (RF01.3) |
+| Construção do HNSW é não determinística | `db.criar_tabela_emb` | Métricas densas podem variar na 2ª casa entre reconstruções | Documentar no README; recall medido contra busca exata (feature 02) |
+
+---
+
+## Tech Decisions (only non-obvious ones)
+
+| Decision | Choice | Rationale |
+| -------- | ------ | --------- |
+| Configuração full-text | `pt_unaccent` (cópia de `portuguese` com `unaccent` antes do stemmer) | Busca sem acento (RNF04) com índice GIN e coluna gerada imutável |
+| OU entre termos | `replace(plainto_tsquery(...)::text, '&', '\|')::tsquery` | Mantém stemming e stopwords do Postgres sem parser próprio |
+| Agregação densa | Máximo da similaridade dos trechos | PRD: "agregados por documento pelo melhor trecho" |
+| Métricas | `ir_measures` em vez de código próprio | Mesma convenção do trec_eval usada em artigos de RI; teste com caso conhecido garante a leitura certa |
+| Formato do cache | Um parquet por modelo | Evita dezenas de milhares de arquivos; lido inteiro em memória (~40 mil × 1024 floats ≈ 160 MB no pior caso) |
+
+Decisões de projeto: ver AD-003, AD-004, AD-006, AD-007 em `.specs/STATE.md`.
