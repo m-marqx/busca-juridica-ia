@@ -47,8 +47,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ### Phase 1: Scaffold (Sequential)
 
 ```
-T1 ──┬→ T2 [P]
-     └→ T3 [P]
+T1 ──→ T2 ──→ T3
 ```
 
 ### Phase 2: Lógica pura (Parallel OK)
@@ -63,7 +62,7 @@ T1 ──┬→ T4 [P] ──→ T5 ──→ T6
 ### Phase 3: Banco e busca (Sequential — integração não é paralelizável)
 
 ```
-T4, T8 ──→ T11 ──→ T12 (+T6, T9) ──→ T13 ──→ T14
+T2, T4, T8 ──→ T11 ──→ T12 (+T6, T9) ──→ T13 ──→ T14
 ```
 
 ### Phase 4: Avaliação e carga real (Sequential)
@@ -100,9 +99,9 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 
 ---
 
-### T2: Docker Compose com o banco e `.env.example` [P]
+### T2: Docker Compose com o banco e `.env.example`
 
-**What**: `docker-compose.yml` com o serviço `db` (`pgvector/pgvector:pg16`, healthcheck `pg_isready`, volume `pgdata`, porta 5432) e `.env.example` com `DATABASE_URL`, `POSTGRES_*`.
+**What**: `docker-compose.yml` com o serviço `db` (`pgvector/pgvector:<versão>-pg16` com tag exata conferida no Docker Hub, pgvector ≥ 0.8, healthcheck `pg_isready`, volume `pgdata`, porta 5432) e `.env.example` com `DATABASE_URL`, `POSTGRES_*`.
 **Where**: `docker-compose.yml`, `.env.example`
 **Depends on**: T1
 **Reuses**: —
@@ -113,7 +112,7 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 - Skill: NONE
 
 **Done when**:
-- [ ] `docker compose up -d db` fica `healthy` e `SELECT extversion FROM pg_available_extensions WHERE name='vector'` retorna versão
+- [ ] `docker compose up -d db` fica `healthy` e `SELECT default_version FROM pg_available_extensions WHERE name='vector'` retorna ≥ 0.8
 - [ ] `.env` não aparece em `git status` após `cp .env.example .env`
 - [ ] Gate check passes: build gate
 
@@ -123,12 +122,12 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 
 ---
 
-### T3: CI no GitHub Actions [P]
+### T3: CI no GitHub Actions
 
-**What**: Workflow com jobs `lint` (ruff check + format --check) e `test` (service container `pgvector/pgvector:pg16`, `uv run pytest -q` com `DATABASE_URL` do service).
+**What**: Workflow com jobs `lint` (ruff check + format --check) e `test` (service container com a mesma tag exata da T2, `uv run pytest -q` com `DATABASE_URL` do service).
 **Where**: `.github/workflows/ci.yml`
-**Depends on**: T1
-**Reuses**: —
+**Depends on**: T1, T2
+**Reuses**: tag da imagem fixada na T2
 **Requirement**: RNF04
 
 **Tools**:
@@ -298,7 +297,7 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 
 **What**: `sql/schema.sql`, `db.py` (`engine`, `criar_esquema`, `criar_tabela_emb`) e `tests/integration/conftest.py` com banco de teste.
 **Where**: `sql/schema.sql`, `src/projeto_b/db.py`, `tests/integration/`
-**Depends on**: T4, T8
+**Depends on**: T2, T4, T8
 **Requirement**: RF05.1, edge case de extensões
 
 **Tools**: MCP: Context7 (pgvector HNSW, SQLAlchemy 2) · Skill: NONE
@@ -474,11 +473,11 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 ## Parallel Execution Map
 
 ```
-Phase 1:  T1 ──→ { T2 [P], T3 [P] }
+Phase 1:  T1 ──→ T2 ──→ T3
 Phase 2:  T1 done ──→ { T4 [P], T7 [P], T8 [P], T15 [P] }
           T4 ──→ T5 ──→ T6
           T7, T8 ──→ T9 ──→ T10
-Phase 3:  T11 ──→ T12 ──→ T13 ──→ T14      (integração: sequencial)
+Phase 3:  T2, T4, T8 ──→ T11 ──→ T12 ──→ T13 ──→ T14      (integração: sequencial)
 Phase 4:  T16 ──→ T17 ──→ T18
 ```
 
@@ -513,7 +512,7 @@ Phase 4:  T16 ──→ T17 ──→ T18
 | ---- | ---------------------- | ------------- | ------ |
 | T1 | None | — | ✅ Match |
 | T2 | T1 | T1 → T2 | ✅ Match |
-| T3 | T1 | T1 → T3 | ✅ Match |
+| T3 | T1, T2 | T2 → T3 (T1 transitivo, declarado) | ✅ Match |
 | T4 | T1 | T1 → T4 | ✅ Match |
 | T5 | T4 | T4 → T5 | ✅ Match |
 | T6 | T5 | T5 → T6 | ✅ Match |
@@ -521,7 +520,7 @@ Phase 4:  T16 ──→ T17 ──→ T18
 | T8 | T1 | T1 → T8 | ✅ Match |
 | T9 | T7, T8 | T7, T8 → T9 | ✅ Match |
 | T10 | T9 | T9 → T10 | ✅ Match |
-| T11 | T4, T8 | T4, T8 → T11 | ✅ Match |
+| T11 | T2, T4, T8 | T2, T4, T8 → T11 | ✅ Match |
 | T12 | T6, T9, T11 | T11 → T12 (+T6, T9) | ✅ Match |
 | T13 | T12 | T12 → T13 | ✅ Match |
 | T14 | T13 | T13 → T14 | ✅ Match |

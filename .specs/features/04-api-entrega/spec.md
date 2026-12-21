@@ -36,7 +36,7 @@ Quem avalia o portfólio tem poucos minutos. Precisa subir o projeto com um coma
 | Modo e modelo padrão | `modo = hibrida`, `modelo = e5-base` | Melhor configuração local esperada; trocar pelo vencedor da feature 02 | n |
 | Meta de latência (RNF02) | Vale para modelos locais (e5-base, bge-m3); a Jina é medida e publicada, mas fora da meta | AD-001 | y |
 | Medição da latência da API | `medir-api`: 10 requisições de aquecimento, depois as 150 consultas em sequência, modo e modelo padrão, tempo de ida e volta HTTP | Repetível em qualquer máquina | n |
-| Imagem do banco | `pgvector/pgvector:pg16` | Imagem oficial do pgvector | n |
+| Imagem do banco | `pgvector/pgvector:<versão exata>-pg16`, fixada na T2 da feature 01 (pgvector ≥ 0.8, para o iterative scan) | Imagem oficial; tag flutuante quebraria o RNF01 | n |
 | Pesos dos modelos | Baixados na 1ª execução para o volume `hf_cache`, não embutidos na imagem | Imagem menor; build rápido | n |
 | CORS | Origens de `CORS_ORIGINS` (padrão `http://localhost:3000`) | Necessário para a interface da feature 05 | n |
 | Demonstração | GIF de `/docs` (Swagger) ou da interface, gravado manualmente | PRD | n |

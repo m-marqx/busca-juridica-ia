@@ -42,8 +42,8 @@ graph LR
 - Lexical: `AND (:area IS NULL OR d.area = :area) AND ...` no WHERE.
 - Densa com filtro:
   ```sql
-  SET LOCAL hnsw.iterative_scan = strict_order;
-  SET LOCAL hnsw.ef_search = :ef_search;
+  SELECT set_config('hnsw.iterative_scan', 'strict_order', true),
+         set_config('hnsw.ef_search', :ef_search, true);
   WITH viz AS (
     SELECT e.trecho_id, e.vetor <=> :qv AS dist
     FROM emb_e5_base e

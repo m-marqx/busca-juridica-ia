@@ -276,13 +276,14 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 **What**: `notebooks/gerar_embeddings_colab.ipynb` e execução real; parquet do bge-m3 trazido para `data/cache/emb/`.
 **Where**: `notebooks/gerar_embeddings_colab.ipynb`
 **Depends on**: T6
-**Requirement**: RF03.1, RF03.4
+**Requirement**: RF03.1, RF03.4, RF02.6 (bge-m3)
 
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
 - [ ] Notebook só clona, instala, roda `embeddar --modelo bge-m3 --dispositivo cuda` e baixa o parquet
 - [ ] `ingerir --modelos e5-base,bge-m3` carrega com 0 recodificações (log)
+- [ ] `results/truncamento_bge-m3.csv` gerado e versionado (RF02.6)
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build
@@ -293,7 +294,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 ### T12: Geração Jina (estimar → confirmar → carregar)
 
 **What**: Rodar `embeddar --modelo jina --estimar`, decidir com o usuário se a cota comporta, rodar com `--confirmar`, `ingerir --modelos e5-base,bge-m3,jina`.
-**Where**: `data/cache/emb/jina.parquet` (fora do git)
+**Where**: `results/jina_uso.json` (versionado: `JINA_MODEL`, dimensão, trechos, tokens consumidos); `data/cache/emb/jina.parquet` fica fora do git
 **Depends on**: T11, T3
 **Requirement**: RF04
 
@@ -302,10 +303,11 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 **Done when**:
 - [ ] Estimativa de tokens mostrada ao usuário antes da geração completa
 - [ ] `emb_jina` com contagem igual à de `trecho`; `modelo_emb` registra o `JINA_MODEL`
+- [ ] `results/jina_uso.json` gravado com modelo, dimensão, trechos e tokens
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build
-**Commit**: `chore: record jina model and token usage` (só metadados; nenhum vetor no git)
+**Commit**: `chore(results): record jina model and token usage` (só metadados; nenhum vetor no git)
 
 ---
 

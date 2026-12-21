@@ -32,7 +32,7 @@ A busca por palavra-chave na jurisprudência do TCU perde documentos quando o us
 | Assumption / decision | Chosen default | Rationale | Confirmed? |
 | --------------------- | -------------- | --------- | ---------- |
 | Script inicial `projeto_b_juristcu.py` | Não encontrado na máquina; o projeto começa do zero. Se o usuário fornecer o arquivo, a T de ingestão reaproveita o que servir | O PRD cita o script como ponto de partida, mas ele não foi encontrado | n |
-| Nomes das colunas de ID em `doc.csv`, `query.csv` e `qrel.csv` | Lidos do cabeçalho real na T2 e fixados em `dados.py`; o PRD só nomeia ENUNCIADO, EXCERTO, NUMACORDAO, ANOACORDAO, AREA, TEMA, SUBTEMA | Não inventar nomes de coluna | n |
+| Nomes das colunas de ID em `doc.csv`, `query.csv` e `qrel.csv` | Lidos do cabeçalho real na T5 e fixados em `dados.py`; o PRD só nomeia ENUNCIADO, EXCERTO, NUMACORDAO, ANOACORDAO, AREA, TEMA, SUBTEMA | Não inventar nomes de coluna | n |
 | Revisão do dataset | Fixar o commit hash do repositório `LeandroRibeiro/JurisTCU` no código | Reprodutibilidade (RNF01) | y (AD-007) |
 | Texto indexado no full-text | `ENUNCIADO || ' ' || EXCERTO`, sem pesos | O PRD diz "ENUNCIADO e EXCERTO indexados, como no artigo" | n |
 | Relevante nas métricas binárias | Nota > 0 | PRD | y |

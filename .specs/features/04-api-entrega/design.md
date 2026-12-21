@@ -15,7 +15,7 @@ graph LR
     API -->|GET /buscar| B[busca.lexical / densa / hibrida]
     API -->|POST /perguntar| R[rag.responder]
     API -->|GET /saude| DB
-    B --> DB[(db: pgvector/pgvector:pg16)]
+    B --> DB[(db: pgvector/pgvector, tag fixada)]
     R --> B
     R --> OR[OpenRouter]
     B -. modelo=jina .-> JN[API Jina]

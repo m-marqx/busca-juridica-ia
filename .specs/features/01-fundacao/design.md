@@ -31,7 +31,7 @@ graph TD
 
 | Component | Location | How to Use |
 | --------- | -------- | ---------- |
-| Script inicial `projeto_b_juristcu.py` | **não encontrado** | O PRD o cita como ponto de partida, testado com dados simulados. Não está na máquina; se o usuário fornecer, a T2 e a T3 reaproveitam leitura de CSV e fatiamento |
+| Script inicial `projeto_b_juristcu.py` | **não encontrado** | O PRD o cita como ponto de partida, testado com dados simulados. Não está na máquina; se o usuário fornecer, a T5 (leitura de CSV) e a T7 (fatiamento) reaproveitam o que servir |
 | `huggingface_hub.hf_hub_download` | biblioteca | Download dos CSVs com `repo_type="dataset"` e `revision` fixada |
 | `sentence-transformers` | biblioteca | Codificação dos trechos e consultas (prefixos do e5 aplicados explicitamente) |
 | `pgvector.sqlalchemy` / `pgvector.psycopg` | biblioteca | Tipo `vector` no Python |
@@ -68,7 +68,7 @@ Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_downloa
   - `baixar(destino: Path) -> dict[str, Path]` — pula arquivo existente; baixa para `.part` e renomeia
   - `ler(raw: Path) -> Corpus` — `Corpus(docs: DataFrame, consultas: DataFrame, qrels: DataFrame)` com colunas renomeadas para o esquema (`id`, `numacordao`, ...)
   - `validar(c: Corpus) -> None` — levanta `DadosInvalidos(msg)` com contagem e até 20 exemplos
-- **Constantes**: `DATASET = "LeandroRibeiro/JurisTCU"`, `REVISAO = "<commit hash>"` (preenchido na T2), mapeamento de colunas lido do cabeçalho real
+- **Constantes**: `DATASET = "LeandroRibeiro/JurisTCU"`, `REVISAO = "<commit hash>"` (preenchido na T6), mapeamento de colunas lido do cabeçalho real
 - **Dependencies**: `huggingface_hub`, `pandas`
 
 ### fatiamento
@@ -138,7 +138,9 @@ Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_downloa
   ```
 - **SQL densa** (tabela vem de `modelos.tabela(slug)`, nunca do usuário direto):
   ```sql
-  SET LOCAL hnsw.ef_search = :ef_search;
+  -- SET não aceita parâmetro de bind; set_config(..., true) vale só para a transação
+  SELECT set_config('hnsw.ef_search', :ef_search, true),
+         set_config('hnsw.iterative_scan', 'strict_order', true);
   WITH viz AS (
     SELECT trecho_id, vetor <=> :qv AS dist
     FROM emb_e5_base ORDER BY vetor <=> :qv LIMIT :n_trechos
@@ -149,7 +151,7 @@ Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_downloa
   ORDER BY score DESC, t.documento_id
   LIMIT :k;
   ```
-  A subconsulta só sobre `emb_*` garante que o planner use o índice HNSW antes do JOIN.
+  A subconsulta só sobre `emb_*` garante que o planner use o índice HNSW antes do JOIN. Como `ef_search` (100) é menor que `n_trechos` (300), o iterative scan explícito (pgvector ≥ 0.8) garante que o `LIMIT` seja preenchido; sem ele, o HNSW devolve no máximo `ef_search` linhas.
 - **Padrões**: `n_trechos=300`, `ef_search=100` (ajustado na feature 02 pelo recall).
 
 ### avaliacao
@@ -178,10 +180,12 @@ CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS unaccent;
 
 DO $$ BEGIN
-  CREATE TEXT SEARCH CONFIGURATION pt_unaccent (COPY = portuguese);
-  ALTER TEXT SEARCH CONFIGURATION pt_unaccent
-    ALTER MAPPING FOR hword, hword_part, word WITH unaccent, portuguese_stem;
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+  IF NOT EXISTS (SELECT 1 FROM pg_ts_config WHERE cfgname = 'pt_unaccent') THEN
+    CREATE TEXT SEARCH CONFIGURATION pt_unaccent (COPY = portuguese);
+    ALTER TEXT SEARCH CONFIGURATION pt_unaccent
+      ALTER MAPPING FOR hword, hword_part, word WITH unaccent, portuguese_stem;
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS documento (
   id          text PRIMARY KEY,
@@ -228,7 +232,7 @@ CREATE INDEX IF NOT EXISTS trecho_documento ON trecho (documento_id);
 --   USING hnsw (vetor vector_cosine_ops) WITH (m = 16, ef_construction = 64);
 ```
 
-O grupo da consulta (G1/G2/G3) vem de `query.csv`; se o arquivo não tiver a coluna, a T2 deriva da faixa de IDs documentada no artigo e registra a regra aqui.
+O grupo da consulta (G1/G2/G3) vem de `query.csv`; se o arquivo não tiver a coluna, a T5 deriva da faixa de IDs documentada no artigo e registra a regra aqui.
 
 ---
 
