@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # setup-uv não publica tag de major flutuante; fixado por SHA como no README.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        # Mesma tag exata do docker-compose.yml.
+        image: pgvector/pgvector:1.0.0-pg16-trixie
+        env:
+          POSTGRES_USER: projeto_b
+          POSTGRES_PASSWORD: projeto_b
+          POSTGRES_DB: projeto_b
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U projeto_b -d projeto_b"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://projeto_b:projeto_b@localhost:5432/projeto_b
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run pytest -q
