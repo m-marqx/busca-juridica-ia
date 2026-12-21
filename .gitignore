@@ -1,0 +1,31 @@
+# Segredos
+.env
+.env.*
+!.env.example
+
+# Dados do JurisTCU e caches (baixados por script, nunca versionados)
+data/
+*.csv
+!results/*.csv
+!tests/fixtures/**/*.csv
+*.parquet
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Node / Next.js
+node_modules/
+web/.next/
+web/test-results/
+web/playwright-report/
+
+# SO / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
