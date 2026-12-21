@@ -73,7 +73,7 @@ Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_downloa
   - `validar(c: Corpus) -> None` — levanta `DadosInvalidos(msg)` com contagem e até 20 exemplos
 - **Constantes**: `DATASET = "LeandroRibeiro/JurisTCU"`, `REVISAO = "<commit hash>"` (preenchido na T6), mapeamento de colunas lido do cabeçalho real
 - **Mapeamento real** (T5, revisão `3315ff726bd0870cf857623a4c88860c9c60ec6a`; arquivos na raiz do repositório; UTF-8 sem BOM, vírgula, LF; constantes `COLUNAS_DOC`, `COLUNAS_CONSULTA`, `COLUNAS_QREL`, `GRUPOS` em `dados.py`):
-  - `doc.csv` (21 colunas): `KEY→id`, `NUMACORDAO→numacordao`, `ANOACORDAO→anoacordao`, `AREA→area`, `TEMA→tema`, `SUBTEMA→subtema`, `ENUNCIADO→enunciado`, `EXCERTO→excerto`. As demais (`COLEGIADO`, `NUMSUMULA`, `DATASESSAOFORMATADA`, ... `PARADIGMATICO`) são descartadas. `NUMACORDAO`/`ANOACORDAO` vêm como `"358.0"`/`"2020.0"` e são nulos em 207 linhas: `numacordao` vira texto sem `.0`, `anoacordao` vira inteiro anulável. Campo vazio vira nulo (`EXCERTO` vazio = sem excerto); `ENUNCIADO` e `EXCERTO` trazem HTML (`<b>`, `</p><p>`), mantido como está.
+  - `doc.csv` (21 colunas): `KEY→id`, `NUMACORDAO→numacordao`, `ANOACORDAO→anoacordao`, `AREA→area`, `TEMA→tema`, `SUBTEMA→subtema`, `ENUNCIADO→enunciado`, `EXCERTO→excerto`. As demais (`COLEGIADO`, `NUMSUMULA`, `DATASESSAOFORMATADA`, ... `PARADIGMATICO`) são descartadas. `NUMACORDAO`/`ANOACORDAO` vêm como `"358.0"`/`"2020.0"` e são nulos em 207 linhas: `numacordao` vira texto sem `.0`, `anoacordao` vira inteiro anulável. Campo vazio vira nulo (`EXCERTO` vazio = sem excerto); `ENUNCIADO` e `EXCERTO` trazem HTML (`<b>`, `</p><p>`), removido em `ler` (AD-009): primeiro as tags viram espaço, depois as entidades são decodificadas, então `&lt;url&gt;` escapado fica como texto literal `<url>`.
   - `query.csv`: `ID→id`, `TEXT→texto`, `SOURCE→grupo` (ver regra do grupo em Data Models).
   - `qrel.csv`: `QUERY_ID→consulta_id`, `DOC_ID→documento_id`, `SCORE→nota` (inteiro). `ENGINE` e `RANK` são descartadas.
   - IDs são lidos como texto. Contagem de IDs faltantes em `validar` = IDs distintos; notas inválidas = linhas.
@@ -164,6 +164,12 @@ Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_downloa
   ```
   A subconsulta só sobre `emb_*` garante que o planner use o índice HNSW antes do JOIN. Como `ef_search` (100) é menor que `n_trechos` (300), o iterative scan explícito (pgvector ≥ 0.8) garante que o `LIMIT` seja preenchido; sem ele, o HNSW devolve no máximo `ef_search` linhas.
 - **Padrões**: `n_trechos=300`, `ef_search=100` (ajustado na feature 02 pelo recall).
+- **Teste "EXPLAIN mostra HNSW" (T14, nota de precisão da spec)**: roda com `SET LOCAL enable_seqscan = off` na transação da busca, porque com as 33 linhas do mini-corpus o planner prefere seq scan. Isso prova que a consulta é elegível ao índice; o plano no corpus real é conferido na T18.
+
+### Infraestrutura
+
+- **Imagem**: `pgvector/pgvector:1.0.0-pg16-trixie` fixada em `docker-compose.yml` e no serviço do CI (PostgreSQL 16, pgvector 1.0.0; atende ao requisito pgvector ≥ 0.8). No pgvector 1.0 o padrão de `hnsw.iterative_scan` já é `strict_order`; `busca.densa` o define mesmo assim, para não depender do padrão da versão.
+- **Porta**: o Compose publica `${POSTGRES_PORT:-5432}:5432`. O padrão é 5432, como pede a spec; defina `POSTGRES_PORT` no `.env` quando a porta do host estiver ocupada, e ajuste `DATABASE_URL` para a mesma porta.
 
 ### avaliacao
 
