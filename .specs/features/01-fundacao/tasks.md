@@ -114,9 +114,9 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 - Skill: NONE
 
 **Done when**:
-- [ ] `docker compose up -d db` fica `healthy` e `SELECT default_version FROM pg_available_extensions WHERE name='vector'` retorna ≥ 0.8
-- [ ] `.env` não aparece em `git status` após `cp .env.example .env`
-- [ ] Gate check passes: build gate
+- [x] `docker compose up -d db` fica `healthy` e `SELECT default_version FROM pg_available_extensions WHERE name='vector'` retorna ≥ 0.8
+- [x] `.env` não aparece em `git status` após `cp .env.example .env`
+- [x] Gate check passes: build gate
 
 **Tests**: none
 **Gate**: build
