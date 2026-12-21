@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 from sqlalchemy import event, text
 
@@ -84,3 +85,54 @@ def test_modelo_desconhecido_levanta_keyerror(corpus_mini):
     with pytest.raises(KeyError):
         busca.densa(_ConexaoProibida(), "licitação", "emb_e5_base; DROP TABLE trecho")
     assert corpus_mini.codificador.textos == antes
+
+
+def _show(conn, nome):
+    return conn.exec_driver_sql(f"SHOW {nome}").scalar()
+
+
+def test_ajustes_do_hnsw_valem_so_na_transacao_da_busca(corpus_mini, db):
+    with db.connect() as conn:
+        busca.densa(conn, _texto(db, "10027:1"), "e5-base")
+        # densa deixa aberta a transação do autobegin: os ajustes valem até ela acabar.
+        assert _show(conn, "hnsw.ef_search") == "100"  # design.md: ef_search=100
+        assert _show(conn, "hnsw.iterative_scan") == "strict_order"
+        conn.rollback()
+        padroes = dict(
+            conn.exec_driver_sql(
+                "SELECT name, reset_val FROM pg_settings "
+                "WHERE name IN ('hnsw.ef_search', 'hnsw.iterative_scan')"
+            ).all()
+        )
+        assert padroes["hnsw.ef_search"] != "100"  # senão a volta ao padrão não prova nada
+        assert _show(conn, "hnsw.ef_search") == padroes["hnsw.ef_search"]
+        assert _show(conn, "hnsw.iterative_scan") == padroes["hnsw.iterative_scan"]
+
+
+def test_n_trechos_maior_que_ef_search_agrega_os_n_trechos_exatos(corpus_mini, db, monkeypatch):
+    consulta = _texto(db, "10027:1")
+    with db.connect() as conn:
+        trechos = conn.execute(text("SELECT id, documento_id, texto FROM trecho")).all()
+    # Resposta exata calculada fora do banco: cosseno dos vetores falsos (unitários).
+    qv = corpus_mini.vetor(consulta).astype(np.float64)
+    sims = sorted(
+        (
+            (float(qv @ corpus_mini.vetor(t).astype(np.float64)), id_, doc)
+            for id_, doc, t in trechos
+        ),
+        key=lambda s: (-s[0], s[1]),
+    )
+    assert sims[19][0] - sims[20][0] > 1e-4  # fronteira do top-20 sem empate
+    melhor = {}
+    for sim, _, doc in sims[:20]:
+        melhor[doc] = max(melhor.get(doc, -2.0), sim)
+    esperado = sorted(melhor.items(), key=lambda d: (-d[1], d[0]))
+
+    monkeypatch.setattr(busca, "EF_SEARCH", 5)
+    with db.connect() as conn:
+        # Força o HNSW: com ef_search=5 e sem iterative scan ele devolveria só 5 trechos.
+        conn.exec_driver_sql("SET LOCAL enable_seqscan = off")
+        res = busca.densa(conn, consulta, "e5-base", k=30, n_trechos=20)
+
+    assert [r.documento_id for r in res] == [d for d, _ in esperado]
+    assert [r.score for r in res] == pytest.approx([s for _, s in esperado], abs=1e-5)

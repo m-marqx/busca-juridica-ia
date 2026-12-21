@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import text
 
 from projeto_b import busca
 
@@ -71,3 +72,19 @@ def test_ordem_posicao_e_limite_k(corpus_mini, db):
     assert [r.posicao for r in res] == [1, 2, 3]
     assert all(a.score >= b.score for a, b in zip(res, res[1:], strict=False))
     assert len(set(_ids(_buscar(db, "licitação dispensa")))) == len(LICITACAO_DISPENSA)
+
+
+def test_score_e_ts_rank_cd_da_consulta_com_ou(corpus_mini, db):
+    res = _buscar(db, "licitação dispensa")
+
+    with db.connect() as conn:
+        esperado = dict(
+            conn.execute(
+                text(
+                    "SELECT id, ts_rank_cd(tsv, to_tsquery('pt_unaccent', 'licitação | dispensa')) "
+                    "FROM documento WHERE id = ANY(:ids)"
+                ),
+                {"ids": _ids(res)},
+            ).all()
+        )
+    assert {r.documento_id: r.score for r in res} == pytest.approx(esperado, abs=1e-6)
