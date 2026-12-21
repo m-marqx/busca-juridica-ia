@@ -248,9 +248,9 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] `tabela("e5-base") == "emb_e5_base"`; slug desconhecido ou com caracteres fora de `[a-z0-9-]` levanta `KeyError`
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 3 tests pass
+- [x] `tabela("e5-base") == "emb_e5_base"`; slug desconhecido ou com caracteres fora de `[a-z0-9-]` levanta `KeyError`
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 3 tests pass
 
 **Tests**: unit
 **Gate**: quick
