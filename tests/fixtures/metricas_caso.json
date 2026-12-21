@@ -1,0 +1,60 @@
+{
+  "descricao": "Caso conhecido das métricas (spec P1 Primeira tabela, AC3-AC5). Rankings em ordem final da busca; relevante = nota > 0; documento não julgado = irrelevante; nDCG com ganho linear igual à nota e desconto log2(posição + 1). Valores esperados em escala x 100, sem arredondar.",
+  "rankings": {
+    "q1": ["105", "103", "102", "101", "104", "106", "107", "108", "109", "110", "111", "112"],
+    "q2": ["201", "203", "202"],
+    "q3": ["301", "302"],
+    "q4": [],
+    "q5": ["501", "502", "503", "504", "505", "506", "507", "508", "509", "510", "511"]
+  },
+  "qrels": [
+    {"consulta_id": "q1", "documento_id": "101", "nota": 3},
+    {"consulta_id": "q1", "documento_id": "103", "nota": 2},
+    {"consulta_id": "q1", "documento_id": "105", "nota": 0},
+    {"consulta_id": "q1", "documento_id": "111", "nota": 1},
+    {"consulta_id": "q1", "documento_id": "199", "nota": 2},
+    {"consulta_id": "q2", "documento_id": "202", "nota": 1},
+    {"consulta_id": "q2", "documento_id": "203", "nota": 0},
+    {"consulta_id": "q2", "documento_id": "204", "nota": 3},
+    {"consulta_id": "q3", "documento_id": "301", "nota": 0},
+    {"consulta_id": "q3", "documento_id": "303", "nota": 0},
+    {"consulta_id": "q4", "documento_id": "401", "nota": 2},
+    {"consulta_id": "q5", "documento_id": "502", "nota": 0},
+    {"consulta_id": "q5", "documento_id": "511", "nota": 2},
+    {"consulta_id": "q6", "documento_id": "601", "nota": 3}
+  ],
+  "por_consulta": {
+    "q1": {"P@10": 0.2, "R@10": 0.5, "MRR@10": 0.5, "nDCG@10": 0.44863820836698554},
+    "q2": {"P@10": 0.1, "R@10": 0.5, "MRR@10": 0.3333333333333333, "nDCG@10": 0.13770577618809332},
+    "q3": {"P@10": 0.0, "R@10": null, "MRR@10": 0.0, "nDCG@10": 0.0},
+    "q4": {"P@10": 0.0, "R@10": 0.0, "MRR@10": 0.0, "nDCG@10": 0.0},
+    "q5": {"P@10": 0.0, "R@10": 0.0, "MRR@10": 0.0, "nDCG@10": 0.0}
+  },
+  "esperado": {
+    "P@10": 6.0,
+    "R@10": 25.0,
+    "MRR@10": 16.666666666666668,
+    "nDCG@10": 11.726879691101576
+  },
+  "calculo": [
+    "q1 (12 resultados, corte em 10): posição 1 = 105 (nota 0), 2 = 103 (nota 2), 3 = 102 (não julgado), 4 = 101 (nota 3), 11 = 111 (nota 1, fora do top 10). 199 (nota 2) não foi recuperado.",
+    "q1: relevantes julgados = {101, 103, 111, 199} = 4; relevantes no top 10 = {103, 101} = 2.",
+    "q1: P@10 = 2/10 = 0.2; R@10 = 2/4 = 0.5; MRR@10 = 1/2 (primeiro relevante na posição 2) = 0.5.",
+    "q1: DCG@10 = 2/log2(2+1) + 3/log2(4+1) = 1.261859507142915 + 1.2920296742201793 = 2.553889181363094.",
+    "q1: IDCG@10 (notas julgadas em ordem 3, 2, 2, 1) = 3/log2(2) + 2/log2(3) + 2/log2(4) + 1/log2(5) = 3 + 1.261859507142915 + 1 + 0.43067655807339306 = 5.692536065216308.",
+    "q1: nDCG@10 = 2.553889181363094 / 5.692536065216308 = 0.44863820836698554.",
+    "q2 (3 resultados, menos que 10): posição 1 = 201 (não julgado), 2 = 203 (nota 0), 3 = 202 (nota 1). 204 (nota 3) não foi recuperado.",
+    "q2: relevantes julgados = {202, 204} = 2; no top 10 = {202} = 1.",
+    "q2: P@10 = 1/10 = 0.1 (divide por 10 mesmo com 3 resultados, convenção do trec_eval); R@10 = 1/2 = 0.5; MRR@10 = 1/3.",
+    "q2: DCG@10 = 1/log2(3+1) = 0.5; IDCG@10 = 3/log2(2) + 1/log2(3) = 3 + 0.6309297535714575 = 3.6309297535714578; nDCG@10 = 0.5 / 3.6309297535714578 = 0.13770577618809332.",
+    "q3: só notas 0 no gabarito (nenhum relevante julgado): P@10 = MRR@10 = nDCG@10 = 0; fora da média de R@10 (AC4).",
+    "q4: lista vazia, com um relevante julgado (401): P@10 = MRR@10 = nDCG@10 = R@10 = 0; entra na média de R@10 com 0.",
+    "q5 (11 resultados): o único relevante (511, nota 2) está na posição 11; 502 (nota 0) na posição 2. P@10 = R@10 = MRR@10 = nDCG@10 = 0 (sem corte em 10, MRR seria 1/11 e R seria 1).",
+    "q6: só existe no gabarito, não está em rankings: não entra em nenhuma média.",
+    "Médias sobre as consultas de rankings (q1..q5), x 100:",
+    "P@10 = 100 * (0.2 + 0.1 + 0 + 0 + 0) / 5 = 6.0.",
+    "R@10 = 100 * (0.5 + 0.5 + 0 + 0) / 4 (q1, q2, q4, q5; q3 excluída) = 25.0. Com q3 contando 0 seria 20.0.",
+    "MRR@10 = 100 * (1/2 + 1/3 + 0 + 0 + 0) / 5 = 100 * (5/6) / 5 = 16.666666666666668.",
+    "nDCG@10 = 100 * (0.44863820836698554 + 0.13770577618809332 + 0 + 0 + 0) / 5 = 11.726879691101576. Com ganho exponencial (2^nota - 1) seria 10.378762610547705."
+  ]
+}
