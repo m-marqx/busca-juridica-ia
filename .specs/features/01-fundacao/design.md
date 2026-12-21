@@ -86,6 +86,7 @@ Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_downloa
 - **Interfaces**:
   - `janelas(palavras: list[str], tamanho=220, sobreposicao=40) -> list[list[str]]`
   - `fatiar(doc_id: str, enunciado: str, excerto: str | None) -> list[Trecho]` — `Trecho(id, documento_id, ordem, texto, n_palavras)`
+- **Excerto vazio/nulo**: um trecho `"<doc>:0"` com `texto = enunciado` (sem `"\n\n"`) e `n_palavras = 0`, pois não há janela. O chamador converte NaN em `None`.
 - **Dependencies**: stdlib
 
 ### modelos
