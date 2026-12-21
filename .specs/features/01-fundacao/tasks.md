@@ -340,14 +340,14 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: Context7 (SQLAlchemy upsert) · Skill: NONE
 
 **Done when**:
-- [ ] Mini-corpus: contagens de documento/consulta/qrel/trecho/emb batem com a fixture
-- [ ] 2ª execução mantém as contagens
-- [ ] `qrel` adulterado: nada é gravado e a exceção sai com a contagem
-- [ ] Documento encurtado de três trechos para um: os dois IDs obsoletos e seus vetores somem; documento removido não deixa qrels, trechos ou vetores órfãos
-- [ ] Mesmo trecho_id com texto alterado invalida vetores antigos em todas as tabelas de modelos; a carga solicitada recebe os vetores novos
-- [ ] Falha na escrita dos embeddings reverte mudanças em documentos, qrels e trechos; não há chamadas externas durante a transação
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 3 tests pass
+- [x] Mini-corpus: contagens de documento/consulta/qrel/trecho/emb batem com a fixture
+- [x] 2ª execução mantém as contagens
+- [x] `qrel` adulterado: nada é gravado e a exceção sai com a contagem
+- [x] Documento encurtado de três trechos para um: os dois IDs obsoletos e seus vetores somem; documento removido não deixa qrels, trechos ou vetores órfãos
+- [x] Mesmo trecho_id com texto alterado invalida vetores antigos em todas as tabelas de modelos; a carga solicitada recebe os vetores novos
+- [x] Falha na escrita dos embeddings reverte mudanças em documentos, qrels e trechos; não há chamadas externas durante a transação
+- [x] Gate check passes: full
+- [x] Test count: ≥ 3 tests pass
 
 **Tests**: integration
 **Gate**: full

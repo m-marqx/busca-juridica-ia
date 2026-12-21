@@ -1,10 +1,17 @@
+import hashlib
+import shutil
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
 import pytest
 from sqlalchemy import create_engine, make_url, text
 
-from projeto_b import config
+from projeto_b import config, dados, embeddings, ingestao
 from projeto_b import db as db_mod
 
 BANCO_TESTE = "projeto_b_test"
+MINI = Path(__file__).parents[1] / "fixtures" / "mini"
 
 
 @pytest.fixture(scope="session")
@@ -51,3 +58,56 @@ def db(url_teste, monkeypatch):
         conn.exec_driver_sql("TRUNCATE documento, consulta, qrel, trecho")
     yield eng
     eng.dispose()
+
+
+def vetor_falso(texto: str, dim: int = 768) -> np.ndarray:
+    """Vetor unitário determinístico do texto sem o prefixo do e5 ("query: " / "passage: ").
+
+    Sem o prefixo, a consulta igual ao texto de um trecho recebe o mesmo vetor (cosseno 1).
+    """
+    puro = texto.removeprefix("query: ").removeprefix("passage: ")
+    rng = np.random.default_rng(list(hashlib.sha256(puro.encode("utf-8")).digest()))
+    v = rng.normal(size=dim).astype(np.float32)
+    return v / np.linalg.norm(v)
+
+
+class CodificadorFalso:
+    """Imita SentenceTransformer.encode com vetor_falso e registra os textos recebidos."""
+
+    def __init__(self):
+        self.textos: list[str] = []
+
+    def encode(self, textos, batch_size=32, normalize_embeddings=True):
+        self.textos.extend(textos)
+        return np.stack([vetor_falso(t) for t in textos])
+
+
+def _tokenizar(textos, **kwargs):
+    return {"input_ids": [t.split() for t in textos]}
+
+
+@pytest.fixture
+def mini(db, tmp_path, monkeypatch):
+    """Ingestão do mini-corpus isolada: cópia da fixture em tmp/data/raw, cwd e results/ em tmp,
+    download proibido e codificador/tokenizer falsos. `ingestao.ingerir()` passa a usá-la."""
+    raw = tmp_path / "data" / "raw"
+    shutil.copytree(MINI, raw)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
+
+    def sem_rede(*args, **kwargs):
+        raise AssertionError("download inesperado: a fixture já está em data/raw")
+
+    monkeypatch.setattr(dados, "hf_hub_download", sem_rede)
+    codificador = CodificadorFalso()
+    monkeypatch.setattr(embeddings, "_modelo", lambda slug: codificador)
+    monkeypatch.setattr(embeddings, "_tokenizador", lambda slug: _tokenizar)
+    return SimpleNamespace(raw=raw, codificador=codificador, vetor=vetor_falso)
+
+
+@pytest.fixture
+def corpus_mini(mini):
+    """Banco de teste com o mini-corpus ingerido (e5-base com vetor_falso)."""
+    ingestao.ingerir()
+    return mini
