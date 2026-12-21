@@ -366,13 +366,13 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: Context7 (PostgreSQL full-text) · Skill: NONE
 
 **Done when**:
-- [ ] OU entre termos (documento só com "dispensa" aparece para "licitação dispensa")
-- [ ] "licitacao" e "licitação" retornam a mesma lista
-- [ ] Só stopwords → `[]`; consulta vazia → `[]`
-- [ ] Termo hifenizado da fixture é encontrado (risco do design)
-- [ ] Empate desempatado por id
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 6 tests pass
+- [x] OU entre termos (documento só com "dispensa" aparece para "licitação dispensa")
+- [x] "licitacao" e "licitação" retornam a mesma lista
+- [x] Só stopwords → `[]`; consulta vazia → `[]`
+- [x] Termo hifenizado da fixture é encontrado (risco do design)
+- [x] Empate desempatado por id
+- [x] Gate check passes: full
+- [x] Test count: ≥ 6 tests pass
 
 **Tests**: integration
 **Gate**: full
