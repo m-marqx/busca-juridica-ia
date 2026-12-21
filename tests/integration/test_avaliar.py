@@ -110,3 +110,18 @@ def test_usa_as_funcoes_de_busca_com_k_10(corpus_mini, db, monkeypatch):
         textos = conn.scalars(text("SELECT texto FROM consulta")).all()
     assert sorted(chamadas["lexical"]) == sorted((t, 10) for t in textos)
     assert sorted(chamadas["densa"]) == sorted((t, "e5-base", 10) for t in textos)
+
+
+def test_media_nan_vira_celula_vazia_no_csv(corpus_mini, db):
+    # G3 sem nenhum relevante julgado: R@10 não tem consulta elegível (média NaN).
+    with db.begin() as conn:
+        conn.execute(text("UPDATE qrel SET nota = 0 WHERE consulta_id IN ('101', '102')"))
+
+    avaliacao.avaliar([("lexical", "-")])
+
+    linhas = (config.RESULTS_DIR / "metricas.csv").read_text(encoding="utf-8").splitlines()
+    g3 = [linha for linha in linhas if linha.startswith("lexical,-,G3,")]
+    assert g3 == ["lexical,-,G3,2,0.0,,0.0,0.0"]
+    for linha in linhas[1:]:
+        if linha not in g3:
+            assert all(re.fullmatch(r"\d+\.\d", v) for v in linha.split(",")[4:]), linha
