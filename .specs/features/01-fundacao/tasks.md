@@ -204,10 +204,10 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: Context7 (huggingface_hub) · Skill: NONE
 
 **Done when**:
-- [ ] Com arquivos já presentes, a função de download (mock) não é chamada
-- [ ] Falha simulada no meio não deixa arquivo final nem `.part`
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 3 tests pass
+- [x] Com arquivos já presentes, a função de download (mock) não é chamada
+- [x] Falha simulada no meio não deixa arquivo final nem `.part`
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 3 tests pass
 
 **Tests**: unit (download mockado)
 **Gate**: quick
