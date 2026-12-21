@@ -36,7 +36,7 @@ A busca por palavra-chave na jurisprudência do TCU perde documentos quando o us
 | Revisão do dataset | Fixar o commit hash do repositório `LeandroRibeiro/JurisTCU` no código | Reprodutibilidade (RNF01) | y (AD-007) |
 | Texto indexado no full-text | `ENUNCIADO || ' ' || EXCERTO`, sem pesos | O PRD diz "ENUNCIADO e EXCERTO indexados, como no artigo" | n |
 | Relevante nas métricas binárias | Nota > 0 | PRD | y |
-| Ganho do nDCG@10 | Ganho linear igual à nota (convenção do trec_eval, usada por `ir_measures`); conferir contra o artigo na T de avaliação | Precisa bater com a forma do artigo para comparar números | n |
+| Ganho do nDCG@10 | Ganho linear igual à nota (convenção do trec_eval, usada por `ir_measures`). Conferido na T15: o artigo não informa ferramenta nem fórmula de ganho (design, "avaliacao") | Precisa bater com a forma do artigo para comparar números | n |
 | Escala das métricas | Valores × 100 com uma casa decimal, como no artigo | Comparação direta com 27,5 / 47,3 | y |
 | Documento sem EXCERTO | Gera um único trecho só com o enunciado | Não perder documentos na busca densa | n |
 | Contagem de palavras do fatiamento | Separação por espaço em branco (`str.split()`) | Simples e determinística | n |

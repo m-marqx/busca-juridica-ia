@@ -417,7 +417,7 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 - [x] Caso conhecido: P@10, R@10, MRR@10, nDCG@10 batem com o esperado (tolerância 1e-6)
 - [x] Documento não julgado conta como irrelevante; nota 0 não é relevante
 - [x] Consulta sem relevante julgado fica fora da média de R@10
-- [ ] Convenção de ganho do nDCG conferida contra o artigo e registrada no design (conferida e registrada; o artigo não informa ferramenta nem fórmula de ganho, então não há confirmação nem divergência; ver design "avaliacao")
+- [x] Convenção de ganho do nDCG conferida contra o artigo e registrada no design (conferida e registrada; o artigo não informa ferramenta nem fórmula de ganho, então não há confirmação nem divergência; ver design "avaliacao")
 - [x] `[A, B]` com scores originais iguais e apenas A relevante mantém A em primeiro: MRR@10 = nDCG@10 = 100,0; scores originais não são modificados
 - [x] Gate check passes: quick
 - [x] Test count: ≥ 5 tests pass
