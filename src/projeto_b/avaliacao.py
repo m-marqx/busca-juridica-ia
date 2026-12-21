@@ -1,11 +1,14 @@
 """Métricas de RI sobre os rankings da busca (RF09)."""
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 import ir_measures
 import pandas as pd
 from ir_measures import RR, P, R, nDCG
+from sqlalchemy import text
+
+from projeto_b import busca, config, db
 
 # Relevante = nota ≥ 1 (spec: nota > 0); nDCG com ganho linear igual à nota (trec_eval).
 MEDIDAS = {
@@ -48,3 +51,51 @@ def metricas(rankings: dict[str, list], qrels: pd.DataFrame) -> dict[str, float]
         soma = sum(valores.get((nome, c), 0.0) for c in consultas)
         resultado[nome] = 100 * soma / len(consultas) if consultas else math.nan
     return resultado
+
+
+def avaliar(
+    configs: Sequence[tuple[str, str]] = (("lexical", "-"), ("densa", "e5-base")),
+) -> pd.DataFrame:
+    """Roda as consultas do gabarito com k=10 e grava metricas.csv e avisos.txt em RESULTS_DIR.
+
+    Cada config é (modo, modelo); o modo lexical usa modelo "-".
+    """
+    eng = db.engine()
+    try:
+        with eng.connect() as conn:
+            consultas = conn.execute(
+                text("SELECT id, grupo, texto FROM consulta ORDER BY grupo, id")
+            ).all()
+            qrels = pd.read_sql(text("SELECT consulta_id, documento_id, nota FROM qrel"), conn)
+            linhas = []
+            for modo, modelo in configs:
+                print(f"avaliar: {modo} {modelo} ({len(consultas)} consultas)")
+                if modo not in ("lexical", "densa"):
+                    raise ValueError(f"modo desconhecido: {modo!r}")
+                rankings = {}
+                for id_, _, texto in consultas:
+                    rankings[id_] = (
+                        busca.lexical(conn, texto, k=10)
+                        if modo == "lexical"
+                        else busca.densa(conn, texto, modelo, k=10)
+                    )
+                for grupo in sorted({g for _, g, _ in consultas}):
+                    ids = [id_ for id_, g, _ in consultas if g == grupo]
+                    valores = metricas({c: rankings[c] for c in ids}, qrels)
+                    linhas.append(
+                        {"modo": modo, "modelo": modelo, "grupo": grupo, "n_consultas": len(ids)}
+                        | {m: round(v, 1) for m, v in valores.items()}
+                    )
+    finally:
+        eng.dispose()
+
+    config.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    tabela = pd.DataFrame(linhas, columns=["modo", "modelo", "grupo", "n_consultas", *MEDIDAS])
+    # Média sem consulta elegível (NaN) vira célula vazia; separador decimal ".".
+    tabela.to_csv(config.RESULTS_DIR / "metricas.csv", index=False)
+    grupo_de = {id_: g for id_, g, _ in consultas}
+    avisos = "".join(
+        f"{c}\t{grupo_de[c]}\n" for c in sem_relevantes(qrels, [c for c, _, _ in consultas])
+    )
+    (config.RESULTS_DIR / "avisos.txt").write_text(avisos, encoding="utf-8")
+    return tabela
