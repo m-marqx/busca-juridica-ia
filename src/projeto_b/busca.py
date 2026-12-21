@@ -5,7 +5,11 @@ from typing import NamedTuple
 
 from sqlalchemy import Connection, text
 
+from projeto_b import embeddings, modelos
+
 SQL_LEXICAL = Path(__file__).resolve().parents[2] / "sql" / "busca_lexical.sql"
+SQL_DENSA = Path(__file__).resolve().parents[2] / "sql" / "busca_densa.sql"
+EF_SEARCH = 100  # ajustado na feature 02 pelo recall
 
 
 class Resultado(NamedTuple):
@@ -20,4 +24,19 @@ def lexical(conn: Connection, consulta: str, k: int = 10) -> list[Resultado]:
     linhas = conn.execute(
         text(SQL_LEXICAL.read_text(encoding="utf-8")), {"consulta": consulta, "k": k}
     )
+    return [Resultado(id_, score, i) for i, (id_, score) in enumerate(linhas, start=1)]
+
+
+def densa(
+    conn: Connection, consulta: str, modelo: str, k: int = 10, n_trechos: int = 300
+) -> list[Resultado]:
+    if not consulta.strip():
+        return []
+    tabela = modelos.tabela(modelo)  # valida o slug antes de interpolar (AD-003)
+    qv = embeddings.codificar_consulta(modelo, consulta)
+    ajuste, sql = SQL_DENSA.read_text(encoding="utf-8").format(tabela=tabela).split(";\n\n")
+    # set_config(..., true) só vale na transação atual: os dois comandos rodam na mesma,
+    # aberta pelo autobegin do SQLAlchemy (conexão em AUTOCOMMIT perderia o ajuste).
+    conn.execute(text(ajuste), {"ef_search": str(EF_SEARCH)})
+    linhas = conn.execute(text(sql), {"qv": qv, "n_trechos": n_trechos, "k": k})
     return [Resultado(id_, score, i) for i, (id_, score) in enumerate(linhas, start=1)]

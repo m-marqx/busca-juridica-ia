@@ -391,11 +391,11 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: Context7 (pgvector) · Skill: NONE
 
 **Done when**:
-- [ ] Documento com vários trechos aparece uma vez, com o score do melhor trecho
-- [ ] Retorna no máximo `k`; `EXPLAIN` mostra uso do índice HNSW
-- [ ] Consulta vazia → `[]` sem chamar o codificador
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 4 tests pass
+- [x] Documento com vários trechos aparece uma vez, com o score do melhor trecho
+- [x] Retorna no máximo `k`; `EXPLAIN` mostra uso do índice HNSW
+- [x] Consulta vazia → `[]` sem chamar o codificador
+- [x] Gate check passes: full
+- [x] Test count: ≥ 4 tests pass
 
 **Tests**: integration (codificador falso determinístico)
 **Gate**: full
