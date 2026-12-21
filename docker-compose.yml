@@ -1,0 +1,20 @@
+services:
+  db:
+    # Tag exata (pgvector 1.0.0 sobre PostgreSQL 16); nunca usar tag flutuante.
+    image: pgvector/pgvector:1.0.0-pg16-trixie
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-projeto_b}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-projeto_b}
+      POSTGRES_DB: ${POSTGRES_DB:-projeto_b}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
