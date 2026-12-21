@@ -226,10 +226,10 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Excerto de 0 palavras → 1 trecho só com enunciado; 220 → 1 janela; 221 → 2 janelas ([0,220) e [180,221)); 400 → 2 janelas ([0,220) e [180,400))
-- [ ] Texto `enunciado + "\n\n" + janela`; ids `"<doc>:<ordem>"` a partir de 0; determinístico
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 6 tests pass
+- [x] Excerto de 0 palavras → 1 trecho só com enunciado; 220 → 1 janela; 221 → 2 janelas ([0,220) e [180,221)); 400 → 2 janelas ([0,220) e [180,400))
+- [x] Texto `enunciado + "\n\n" + janela`; ids `"<doc>:<ordem>"` a partir de 0; determinístico
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 6 tests pass
 
 **Tests**: unit
 **Gate**: quick
