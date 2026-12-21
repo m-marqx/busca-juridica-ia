@@ -317,11 +317,11 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: Context7 (pgvector HNSW, SQLAlchemy 2) · Skill: NONE
 
 **Done when**:
-- [ ] `criar_esquema` roda duas vezes sem erro
-- [ ] `to_tsvector('pt_unaccent','licitação') = to_tsvector('pt_unaccent','licitacao')`
-- [ ] `criar_tabela_emb(slug, 768)` cria tabela e índice HNSW `vector_cosine_ops` (conferido em `pg_indexes`)
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 4 tests pass
+- [x] `criar_esquema` roda duas vezes sem erro
+- [x] `to_tsvector('pt_unaccent','licitação') = to_tsvector('pt_unaccent','licitacao')`
+- [x] `criar_tabela_emb(slug, 768)` cria tabela e índice HNSW `vector_cosine_ops` (conferido em `pg_indexes`)
+- [x] Gate check passes: full
+- [x] Test count: ≥ 4 tests pass
 
 **Tests**: integration
 **Gate**: full
