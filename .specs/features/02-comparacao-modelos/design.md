@@ -37,7 +37,7 @@ graph TD
 | Component | Location | How to Use |
 | --------- | -------- | ---------- |
 | Registro de modelos | `src/projeto_b/modelos.py` (feature 01) | Acrescentar `bge-m3` e `jina` |
-| Cache parquet por sha1 | `src/projeto_b/embeddings.py` (feature 01) | Reusar `gerar`; o provedor Jina entra como outro codificador |
+| Cache parquet com identidade e sha1 do texto | `src/projeto_b/embeddings.py` (feature 01) | Reusar validação de metadados antes dos vetores; Jina entra como outro codificador |
 | `busca.lexical` / `busca.densa` | `src/projeto_b/busca.py` | Base da híbrida; `densa` ganha parâmetro `ef_search` por modelo |
 | `avaliacao.metricas` | `src/projeto_b/avaliacao.py` | Acrescentar `Judged@10` do `ir_measures` |
 | `db.criar_tabela_emb` | `src/projeto_b/db.py` | Criar `emb_bge_m3`, `emb_jina` |
@@ -60,18 +60,21 @@ graph TD
 - **Interfaces**:
   - `codificar(textos: list[str], task: str) -> tuple[np.ndarray, int]` — retorna vetores e tokens usados
   - `estimar(trechos: list[Trecho], amostra=200, semente=42) -> int`
-- **Notas**: `httpx` com timeout de 60 s; lote de 64 textos; retry em 429/5xx com espera 1, 2, 4, 8, 16 s; `Authorization: Bearer $JINA_API_KEY`; nunca loga a chave. Lotes concluídos são anexados ao parquet a cada 20 lotes para preservar progresso.
+- **Notas**: `httpx` com timeout de 60 s; lote de 64 textos; retry em 429/5xx com espera 1, 2, 4, 8, 16 s; `Authorization: Bearer $JINA_API_KEY`; nunca loga a chave. Cada lote concluído é persistido por substituição atômica do parquet, com a identidade de codificação, antes de iniciar o seguinte.
 - **Dependencies**: `httpx`
 
 ### embeddings (modificado)
 
-- `gerar(slug, trechos, cache, dispositivo="cpu")` despacha para sentence-transformers ou `jina` conforme `provedor`.
+- `gerar(slug, trechos, cache, dispositivo="cpu", regenerar=False)` despacha para sentence-transformers ou `jina` conforme `provedor`, após validar a identidade do cache.
 - Flag `--dispositivo cuda` repassada ao `SentenceTransformer(device=...)`.
+- Jina grava `modelo_id=JINA_MODEL`, `revisao=null` (provedor remoto sem revisão dos pesos exposta), dimensão retornada e tasks/normalização/truncamento nos metadados do próprio parquet. Validar dimensão de todos os vetores; a checagem de origem funciona sem PostgreSQL. `--regenerar --confirmar` inicia um cache da nova identidade; após interrupção, retomar sem `--regenerar` para preservar os lotes novos.
 
 ### db / ingestao (modificados)
 
-- Tabela nova `modelo_emb (slug text PK, modelo_id text NOT NULL, dim int NOT NULL, gerado_em timestamptz NOT NULL)`.
-- `ingerir --modelos a,b,c` carrega cada modelo cujo parquet existe; para `jina`, compara `modelo_id` com `JINA_MODEL` e falha se divergir.
+- Tabela nova `modelo_emb (slug text PK, modelo_id text NOT NULL, dim int NOT NULL, identidade jsonb NOT NULL, gerado_em timestamptz NOT NULL)`. `identidade` reproduz os metadados de codificação do parquet.
+- `ingerir --modelos a,b,c` valida cache → configuração atual → identidade já publicada no banco, nessa ordem. Para modelos locais, calcula faltantes antes da transação; para Jina, exige parquet completo e não chama a API.
+- `ingerir(..., substituir_modelo=False)`: divergência com a identidade já publicada falha por padrão. A flag `--substituir-modelo` autoriza substituir tabela/índice e metadados dos modelos solicitados cuja identidade mudou, após validar os caches completos; todas as mudanças usam a transação única da feature 01. Uma falha preserva a tabela e metadados anteriores, inclusive quando a dimensão muda.
+- `modelo_emb` indica disponibilidade, além da origem: inserir/atualizar a linha só após carregar todos os vetores atuais. Se a sincronização do corpus deixar um modelo não solicitado sem vetor válido para algum trecho atual, remover sua linha nessa mesma transação. API e avaliação consultam as linhas atuais, sem cache de disponibilidade no startup.
 
 ### busca (modificado)
 
@@ -86,15 +89,16 @@ graph TD
 - **Purpose**: BM25 de referência em memória.
 - **Location**: `src/projeto_b/bm25.py`
 - **Interfaces**:
-  - `construir(docs: DataFrame, cache: Path) -> BM25Ref` — reaproveita índice salvo se o sha1 do corpus bate
+  - `construir(docs: DataFrame, cache: Path) -> BM25Ref` — reaproveita índice somente quando corpus, tokenização e parâmetros de pontuação têm a mesma identidade
   - `BM25Ref.buscar(consulta: str, k=10) -> list[Resultado]`
-- **Notas**: tokenização decidida na T de BM25 após ler a seção de métodos do artigo; conferir API atual do `bm25s` via Context7.
+- **Notas**: construir com `bm25s.BM25(k1=1.2, b=0.75, method="lucene")`. O [artigo, seção 4.1.3](https://arxiv.org/html/2503.08379v1#S4.SS1.SSS3) fixa k1 e b; o [bm25s](https://github.com/xhluca/bm25s/blob/main/bm25s/__init__.py) usa k1=1.5 por padrão. Tokenização e variante não comprovadas no artigo são documentadas como escolhas do projeto, não como reprodução exata. O cache inclui a configuração de tokenização/pontuação; alterar stopwords, stemming, variante, k1 ou b exige reconstrução.
 
 ### avaliacao (modificado)
 
 - `avaliar(configs, hnsw=False, revisao=False)`:
   - roda (lexical, -), (bm25, -) e, para cada modelo carregado, (densa, m) e (hibrida, m)
   - acrescenta `Judged@10` ao CSV
+  - usa a conversão por `-posicao` da feature 01 para todos os rankings, inclusive BM25 e RRF; não duplica lexical/BM25 por modelo (`(2 + 2 × M) × 3` linhas)
   - mede latência (aquecimento de 10 consultas descartado; `time.perf_counter` em volta da função de busca, incluindo codificação da consulta)
   - `--hnsw`: recall dos trechos índice vs exata por `ef_search` ∈ {40, 100, 200, 400}
   - `--revisao`: gera/consome `results/revisao_julgados.csv`
@@ -114,6 +118,7 @@ CREATE TABLE IF NOT EXISTS modelo_emb (
   slug      text PRIMARY KEY,
   modelo_id text NOT NULL,     -- hf_id ou JINA_MODEL
   dim       int  NOT NULL,
+  identidade jsonb NOT NULL,  -- metadados de codificação validados no próprio parquet
   gerado_em timestamptz NOT NULL DEFAULT now()
 );
 ```
@@ -137,7 +142,9 @@ results/revisao_julgados.csv  consulta_id, grupo, posicao, documento_id, enuncia
 | Jina 401/403 | Sem retry | Exit ≠ 0, "chave Jina inválida" |
 | Dimensão > 2.000 | Erro antes de criar tabela | Pede modelo/dimensão menor |
 | Modelo sem tabela | `avaliar` pula e avisa | Linha ausente + aviso |
-| `JINA_MODEL` divergente de `modelo_emb` | Erro na ingestão/busca | Pede regeneração |
+| Parquet sem identidade ou divergente da configuração | Erro antes de usar vetores, inclusive sem banco | Pede `embeddar --modelo jina --regenerar --confirmar` |
+| Identidade validada divergente de `modelo_emb` | Busca/ingestão normal rejeitam; substituição só com flag explícita | Pede `ingerir --modelos jina --substituir-modelo` após regeneração |
+| Cache Jina incompleto | Ingestão rejeita, sem chamar API | Pede completar `embeddar --modelo jina --confirmar` |
 
 ---
 
@@ -158,5 +165,5 @@ results/revisao_julgados.csv  consulta_id, grupo, posicao, documento_id, enuncia
 | Decision | Choice | Rationale |
 | -------- | ------ | --------- |
 | Cliente Jina | `httpx` direto, sem SDK | Um endpoint; menos dependências |
-| Slug Jina fixo | `jina` + `modelo_emb` | Nome de tabela estável; troca de modelo detectada |
+| Slug Jina fixo | `jina` + identidade no parquet e em `modelo_emb` | Origem verificável sem banco; troca explícita e atômica |
 | Recall do HNSW | Nível de trecho, não de documento | Mede o índice, não a agregação |

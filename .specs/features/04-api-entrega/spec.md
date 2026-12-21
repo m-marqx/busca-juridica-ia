@@ -38,6 +38,7 @@ Quem avalia o portfólio tem poucos minutos. Precisa subir o projeto com um coma
 | Medição da latência da API | `medir-api`: 10 requisições de aquecimento, depois as 150 consultas em sequência, modo e modelo padrão, tempo de ida e volta HTTP | Repetível em qualquer máquina | n |
 | Imagem do banco | `pgvector/pgvector:<versão exata>-pg16`, fixada na T2 da feature 01 (pgvector ≥ 0.8, para o iterative scan) | Imagem oficial; tag flutuante quebraria o RNF01 | n |
 | Pesos dos modelos | Baixados na 1ª execução para o volume `hf_cache`, não embutidos na imagem | Imagem menor; build rápido | n |
+| Primeira inicialização | A API inicia sem tabelas da aplicação; /saude testa só a conexão. ingerir cria/publica a carga; disponibilidade é consultada por requisição, sem reiniciar a API | Elimina a dependência circular entre startup e docker compose exec api ingerir | y (AD-008) |
 | CORS | Origens de `CORS_ORIGINS` (padrão `http://localhost:3000`) | Necessário para a interface da feature 05 | n |
 | Demonstração | GIF de `/docs` (Swagger) ou da interface, gravado manualmente | PRD | n |
 
@@ -60,6 +61,8 @@ Quem avalia o portfólio tem poucos minutos. Precisa subir o projeto com um coma
 5. QUANDO `modelo = jina` e `JINA_API_KEY` não está definida ENTÃO a API DEVE responder 503 com `detail = "modelo jina indisponível: JINA_API_KEY ausente"`.
 6. QUANDO o banco está fora ENTÃO a API DEVE responder 503 sem expor a string de conexão.
 7. A busca padrão NÃO DEVE exigir nenhuma chave de API (RNF03).
+8. QUANDO o banco ainda não tem o esquema/dados da aplicação ENTÃO `/buscar` DEVE responder 503 com `detail = "dados ainda não ingeridos"`; `/saude` e `/docs` DEVEM continuar acessíveis. Após a primeira ingestão bem-sucedida, a busca DEVE funcionar sem reiniciar a API.
+9. A lista de modelos disponíveis DEVE refletir as linhas atuais de `modelo_emb`, que só representam cargas completas e compatíveis. Ingestão, invalidação ou substituição de modelo DEVE ser percebida na requisição seguinte. Com o corpus já carregado, modelo registrado mas indisponível continua recebendo 422 conforme o AC 4.
 
 **Independent Test**: Testes de integração com `TestClient` no mini-corpus.
 
@@ -75,6 +78,7 @@ Quem avalia o portfólio tem poucos minutos. Precisa subir o projeto com um coma
 2. QUANDO `pergunta` está vazia, só espaços ou tem mais de 500 caracteres ENTÃO a API DEVE responder 422.
 3. QUANDO `rag.responder` levanta `LLMIndisponivel` ENTÃO a API DEVE responder 503 com `detail = "LLM indisponível"` e o status do provedor quando houver, sem a chave.
 4. QUANDO o LLM está fora ENTÃO `GET /buscar` DEVE continuar respondendo 200.
+5. O endpoint DEVE chamar `rag.responder` com fallback permitido para atendimento; campos extras no corpo HTTP, incluindo `documentos_preparados`, DEVEM receber 422. QUANDO o corpus ainda não foi ingerido ENTÃO DEVE responder 503 `dados ainda não ingeridos`, sem chamar o LLM.
 
 ---
 
@@ -82,7 +86,7 @@ Quem avalia o portfólio tem poucos minutos. Precisa subir o projeto com um coma
 
 **Acceptance Criteria** (RF13, RF14):
 
-1. QUANDO `GET /saude` é chamado com o banco no ar ENTÃO a API DEVE responder 200 `{"status": "ok"}`; com o banco fora, 503.
+1. QUANDO `GET /saude` é chamado com o banco acessível ENTÃO a API DEVE responder 200 `{"status": "ok"}`, inclusive antes da criação das tabelas; com o banco fora, 503. Saúde da conexão não significa que já há dados para buscar.
 2. `GET /docs` e `GET /openapi.json` DEVEM descrever os três endpoints com parâmetros, limites e exemplos de resposta.
 
 ---
@@ -97,6 +101,7 @@ Quem avalia o portfólio tem poucos minutos. Precisa subir o projeto com um coma
 2. QUANDO `docker compose exec api python -m projeto_b ingerir` e depois `... avaliar` rodam numa máquina limpa ENTÃO DEVEM reproduzir `results/metricas.csv` do e5-base (mesmas linhas; diferença ≤ 0,5 ponto por variação do HNSW).
 3. `data/` e `hf_cache` DEVEM ser volumes; reiniciar os contêineres NÃO DEVE perder dados nem caches.
 4. A imagem da API DEVE usar `uv.lock` (versões fixadas) e rodar como usuário não root.
+5. QUANDO os volumes estão vazios ENTÃO a API DEVE iniciar e permitir `docker compose exec api python -m projeto_b ingerir`; essa carga cria o esquema e publica os modelos. O fluxo DEVE funcionar sem comandos SQL manuais e sem reinício da API após a ingestão.
 
 ---
 
@@ -137,10 +142,10 @@ Quem avalia o portfólio tem poucos minutos. Precisa subir o projeto com um coma
 | Dimension | Resolution |
 | --------- | ---------- |
 | Input validation & bounds | `q`/`pergunta` 1–500, `k` 1–50, `modo`/`modelo` enumerados (422) |
-| Failure / partial-failure states | Banco fora → 503; LLM fora → 503 só no `/perguntar` |
-| Idempotency / retry / duplicate handling | GETs idempotentes; `/perguntar` usa o cache do LLM (mesma pergunta, mesma resposta) |
+| Failure / partial-failure states | Banco fora → 503; corpus ainda ausente → 503 dados ainda não ingeridos; LLM fora → 503 só no /perguntar |
+| Idempotency / retry / duplicate handling | GETs idempotentes; /perguntar reutiliza cache somente para o mesmo modelo efetivo, prompts/contextos e parâmetros de geração |
 | Auth boundaries & rate limits | N/A because é uma demonstração local sem usuários nem deploy público; o limite do OpenRouter é tratado na feature 03 |
-| Concurrency / ordering | Pool de conexões do SQLAlchemy; modelo de embedding carregado uma vez no startup e compartilhado (só leitura) |
+| Concurrency / ordering | Pool do SQLAlchemy e modelo padrão em memória; disponibilidade consultada por requisição. Ingestão publica dados/metadados numa transação; uma requisição não reutiliza lista de modelos de antes da carga |
 | Data lifecycle / expiry | Volumes `pgdata`, `data`, `hf_cache` persistem entre reinícios |
 | Observability | `latencia_ms` em cada resposta; log de acesso do uvicorn; `/saude` |
 | External-dependency failure | Jina sem chave → 503 só para `modelo=jina`; OpenRouter fora → 503 só em `/perguntar` |
@@ -175,6 +180,6 @@ Quem avalia o portfólio tem poucos minutos. Precisa subir o projeto com um coma
 
 ## Success Criteria
 
-- [ ] Máquina limpa: clone → `cp .env.example .env` → `docker compose up -d` → `ingerir` → `avaliar` funciona sem nenhuma chave de API.
+- [ ] Máquina limpa: clone → `cp .env.example .env` → `docker compose up -d` → `docker compose exec api python -m projeto_b ingerir` → `docker compose exec api python -m projeto_b avaliar` funciona sem chave de API; /buscar passa de 503 dados ainda não ingeridos para 200 sem reiniciar a API.
 - [ ] p95 de `GET /buscar` publicado no README.
 - [ ] README com tabela, gráfico, GIF e limitações.

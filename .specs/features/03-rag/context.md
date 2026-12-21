@@ -23,8 +23,9 @@ Gerar respostas citadas a partir dos 5 melhores documentos da busca híbrida, re
 
 ### Agent's Discretion
 
-- Frase de recusa fixa, parser de citações e cache por hash do prompt.
-- Intervalo mínimo entre chamadas e retomada da avaliação.
+- Frase de recusa fixa, parser de citações e cache identificado por modelo efetivo, prompts e parâmetros de geração.
+- Intervalo mínimo no cliente para cada tentativa remota, inclusive fallback; retomada vinculada à identidade da execução.
+- Revisão de 2026-12-21: atendimento mantém fallback; cada avaliação fixa um slug e desabilita fallback. Respostas e revisões de configurações diferentes ficam separadas por `execucao_id` (AD-008).
 
 ### Declined / Undiscussed Gray Areas → Assumptions
 

@@ -36,7 +36,7 @@ graph LR
 | --------- | -------- | ---------- |
 | `busca.*` | `src/projeto_b/busca.py` | Chamado direto pelos endpoints |
 | `rag.responder`, `LLMIndisponivel` | `src/projeto_b/rag.py`, `llm.py` | `/perguntar` e tradução para 503 |
-| `modelos.MODELOS`, `modelo_emb` | `modelos.py`, banco | Validação de `modelo` |
+| `modelos.MODELOS`, `modelo_emb` | `modelos.py`, banco | Disponibilidade atual por requisição; identidade publicada somente após uma carga completa |
 | `embeddings.codificar_consulta` | `embeddings.py` | Pré-carregar o modelo padrão no startup |
 | Serviço `db` do Compose | `docker-compose.yml` (feature 01) | Acrescentar `api` |
 | CI | `.github/workflows/ci.yml` (feature 01) | Acrescentar build e checagem de `.env` |
@@ -55,8 +55,11 @@ graph LR
   - `POST /perguntar(body: Pergunta) -> RespostaRAG` — `Pergunta.pergunta: constr(strip_whitespace=True, min_length=1, max_length=500)`
   - `GET /saude -> {"status": "ok"}`
 - **Notas**:
-  - `lifespan` cria o engine e carrega o e5-base (tira o custo de carga da 1ª requisição).
-  - Modelos válidos = slugs em `MODELOS` com linha em `modelo_emb`, lidos no startup.
+  - `lifespan` cria o engine e carrega o e5-base; não lê tabelas da aplicação nem exige ingestão anterior. O esquema continua sendo criado pelo comando ingerir.
+  - /saude executa SELECT 1, sem consultar modelo_emb ou documento; permite healthcheck positivo num banco vazio. /buscar e /perguntar verificam existência do esquema/corpus antes da lógica de busca; ausência retorna 503 dados ainda não ingeridos.
+  - Modelos válidos = slugs registrados com linha atual em modelo_emb, lidos por requisição depois da verificação do corpus. Não armazenar essa lista no startup. Sem a tabela de metadados, tratar como carga ainda não inicializada; com corpus inicializado, modelo incompleto/ausente recebe 422. Conferir identidade do modelo selecionado antes de codificar a consulta.
+  - Após ingerir publicar a transação, a próxima requisição enxerga os novos dados e modelos. Reingestão que invalida um modelo também é percebida sem reinício; consultas lexical não dependem de um modelo vetorial disponível.
+  - /perguntar usa permitir_fallback=true no caminho compartilhado do RAG. Documentos preparados são argumento interno exclusivo da avaliação; não fazem parte do modelo de entrada HTTP. O modelo de entrada proíbe campos extras: enviar documentos_preparados retorna 422.
   - Handlers: `OperationalError` → 503 "banco indisponível"; `LLMIndisponivel` → 503; validação → 422.
   - `CORSMiddleware` com `CORS_ORIGINS`.
   - `strip()` feito antes da checagem de tamanho para que "   " dê 422.
@@ -123,6 +126,7 @@ class RespostaBusca(BaseModel):
 | `modo`/`k`/`modelo` inválido | 422 com valores aceitos | 422 |
 | `modelo=jina` sem chave | Checagem antes de codificar | 503 com mensagem fixa |
 | Banco fora | Handler de `OperationalError` | 503 "banco indisponível" |
+| Esquema/corpus ainda ausente | Checagem de existência antes de buscar, sem impedir startup | 503 "dados ainda não ingeridos" em /buscar e /perguntar; /saude continua 200 se há conexão |
 | LLM fora | Handler de `LLMIndisponivel` | 503 "LLM indisponível" (+ status) |
 
 ---
@@ -134,6 +138,7 @@ class RespostaBusca(BaseModel):
 | bge-m3 carregado junto com e5-base pode estourar memória de máquina pequena | `api` lifespan | OOM | Só o padrão é pré-carregado; os outros sob demanda na 1ª requisição |
 | Caracteres especiais quebram `to_tsquery` | `busca.lexical` | 500 | `plainto_tsquery` ignora operadores; teste de edge case na API |
 | Primeira execução baixa ~1–2 GB de pesos | `hf_cache` | `ingerir` lento na 1ª vez | Documentar no README; volume persistente |
+| API iniciada antes da primeira ingestão | startup e validação de modelos | Dependência circular ou lista vazia permanente | Startup sem leitura de tabelas; disponibilidade consultada por requisição; teste com esquema inicialmente ausente |
 | Latência da 1ª requisição inclui carga do modelo | medição | p95 inflado | Aquecimento de 10 requisições no protocolo |
 
 ---

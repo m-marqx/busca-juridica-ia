@@ -61,8 +61,10 @@ A busca por palavra-chave na jurisprudência do TCU perde documentos quando o us
 3. QUANDO algum `documento_id` de `qrel.csv` não existe em `doc.csv`, ou algum `consulta_id` não existe em `query.csv`, ENTÃO o sistema DEVE abortar antes de gravar no banco, com código de saída ≠ 0, a contagem de IDs faltantes e até 20 exemplos na mensagem.
 4. QUANDO uma nota do gabarito está fora de 0 a 3 ENTÃO o sistema DEVE abortar com a mesma regra do item 3.
 5. QUANDO `ingerir` roda duas vezes seguidas ENTÃO as contagens das tabelas DEVEM continuar 16.045 / 150 / 2.250 (sem duplicar linhas).
+6. QUANDO um documento muda ou sai da carga ENTÃO o sistema DEVE sincronizar os trechos com o conjunto atual: remover IDs antigos ausentes, invalidar vetores de textos alterados e remover vetores de trechos excluídos em todas as tabelas de embeddings.
+7. QUANDO qualquer escrita da carga falha ENTÃO a atualização inteira do banco DEVE ser revertida. Download, validação e geração dos vetores DEVEM terminar antes da transação que publica documentos, gabarito, trechos e embeddings.
 
-**Independent Test**: Rodar `ingerir` com o mini-corpus de fixture e conferir contagens; rodar com um `qrel` adulterado e conferir o código de saída.
+**Independent Test**: Conferir contagens no mini-corpus; rejeitar `qrel` adulterado; encurtar um documento de três trechos para um e verificar remoção dos dois antigos e seus vetores; simular falha na carga de vetores e conferir rollback de todas as tabelas.
 
 ---
 
@@ -93,14 +95,15 @@ A busca por palavra-chave na jurisprudência do TCU perde documentos quando o us
 
 **Acceptance Criteria** (RF03, parte e5-base):
 
-1. QUANDO `embeddar --modelo e5-base` roda ENTÃO o sistema DEVE gravar `data/cache/emb/e5-base.parquet` com `trecho_id`, `sha1` do texto e vetor normalizado (norma L2 = 1 ± 1e-3), um por trecho.
+1. QUANDO `embeddar --modelo e5-base` roda ENTÃO o sistema DEVE gravar `data/cache/emb/e5-base.parquet` com `trecho_id`, `sha1` do texto e vetor normalizado (norma L2 = 1 ± 1e-3), um por trecho. Os metadados do próprio parquet DEVEM identificar versão do formato, modelo, revisão dos pesos/tokenizer, dimensão e parâmetros de codificação (prefixos/tasks, normalização e truncamento).
 2. Textos de trecho DEVEM ser codificados com o prefixo `passage: ` e consultas com `query: `.
-3. QUANDO o cache já tem um trecho com o mesmo `sha1` ENTÃO o sistema NÃO DEVE recalcular esse vetor.
+3. QUANDO a identidade de codificação do cache é compatível e ele já tem um trecho com o mesmo `sha1` ENTÃO o sistema NÃO DEVE recalcular esse vetor. Igualdade do texto sozinha não autoriza reutilizar um cache de outro modelo ou configuração.
 4. QUANDO o texto de um trecho mudou (sha1 diferente) ENTÃO o sistema DEVE recalcular só esse vetor.
 5. QUANDO `embeddar` roda fora do banco (Colab/Kaggle) ENTÃO ele DEVE funcionar só com os CSVs, sem `DATABASE_URL`.
 6. QUANDO `ingerir` roda ENTÃO o sistema DEVE carregar em `emb_e5_base` os vetores do cache, calculando os que faltarem.
+7. QUANDO o parquet não tem os metadados exigidos ou sua identidade diverge da configuração atual ENTÃO geração e ingestão DEVEM falhar antes de reutilizar vetores, mesmo sem banco. A mensagem DEVE indicar `embeddar --modelo <slug> --regenerar`; essa flag autoriza iniciar um cache com a nova identidade, sem misturar vetores antigos.
 
-**Independent Test**: Rodar `embeddar` duas vezes no mini-corpus com um modelo pequeno de teste e conferir que a segunda execução não codifica nada.
+**Independent Test**: Rodar `embeddar` duas vezes no mini-corpus e conferir que a segunda execução não codifica nada; mudar somente a identidade do modelo, mantendo texto e dimensão, e conferir a rejeição do cache.
 
 ---
 
@@ -136,8 +139,9 @@ A busca por palavra-chave na jurisprudência do TCU perde documentos quando o us
 3. Documento não julgado no gabarito DEVE contar como irrelevante; relevante é nota > 0.
 4. R@10 DEVE ser relevantes recuperados no top 10 ÷ total de relevantes julgados da consulta; consulta sem nenhum relevante julgado DEVE ficar fora da média de R@10 e ser contada em `results/avisos.txt`.
 5. QUANDO as métricas rodam no caso conhecido de teste (fixture com ranking e gabarito calculados à mão) ENTÃO os quatro valores DEVEM bater com o esperado com tolerância de 1e-6.
+6. QUANDO há scores empatados ENTÃO a avaliação DEVE preservar exatamente a ordem retornada por `busca.*`. A conversão para `ir_measures` DEVE usar score de avaliação `-posicao`, sem modificar o score publicado pela busca.
 
-**Independent Test**: Teste unitário das métricas no caso conhecido; teste de integração do `avaliar` no mini-corpus gerando o CSV.
+**Independent Test**: Caso conhecido e ranking empatado `[A, B]`, com apenas A relevante: MRR@10 e nDCG@10 devem ser 100,0; integração do `avaliar` no mini-corpus conferindo a mesma ordem da busca.
 
 ---
 
@@ -158,14 +162,14 @@ A busca por palavra-chave na jurisprudência do TCU perde documentos quando o us
 | Dimension | Resolution |
 | --------- | ---------- |
 | Input validation & bounds | CSVs: checagem de IDs e notas (P1 ingestão 3–4). Consultas de busca: limite de tamanho fica na API (feature 04) |
-| Failure / partial-failure states | Ingestão valida tudo antes de gravar e grava numa transação por tabela; falha no meio deixa o banco como estava na última execução bem-sucedida da tabela |
-| Idempotency / retry / duplicate handling | Ingestão por upsert (P1 ingestão 5); cache de embeddings por sha1 (P1 embeddings 3–4); download pula arquivos existentes |
+| Failure / partial-failure states | Dados e vetores preparados antes de uma transação única de publicação; falha reverte todas as tabelas da carga (P1 ingestão 7) |
+| Idempotency / retry / duplicate handling | Upsert e remoção de trechos obsoletos (P1 ingestão 5–6); cache valida identidade de codificação antes do sha1 do texto; download pula arquivos existentes |
 | Auth boundaries & rate limits | N/A because não há API nem usuários nesta feature |
 | Concurrency / ordering | N/A because a ingestão é um processo único, rodado à mão; ordem determinística dos rankings garantida por desempate (P1 busca 6) |
 | Data lifecycle / expiry | Dados e cache ficam em `data/`, fora do git (AD-007); sem expiração |
 | Observability | Logs de progresso por etapa (contagens, tempo) no stdout; relatório de truncamento; `results/avisos.txt` |
 | External-dependency failure | Download do Hugging Face: erro claro e código ≠ 0; cópia local evita depender do site (risco "dataset fora do ar") |
-| State-transition integrity | N/A because não há estados de negócio; só carga |
+| State-transition integrity | A carga publica um conjunto consistente de documentos, trechos e vetores; falhas preservam a versão anterior |
 
 ---
 

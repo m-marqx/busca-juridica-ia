@@ -37,6 +37,8 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 | Tamanho do contexto | Enunciado completo + primeiras 300 palavras do excerto por documento | Limita o prompt a poucos milhares de tokens | n |
 | Recusa | Frase fixa: "Não encontrei base na jurisprudência recuperada para responder a esta pergunta." Detectada por prefixo, sem diferença de maiúsculas e espaços | Recusa verificável por código | n |
 | Parâmetros de geração | `temperature = 0`, `max_tokens = 600`, timeout de 60 s | Respostas estáveis e curtas | n |
+| Avaliação por modelo | Resolver principal/reserva para um slug concreto e desabilitar fallback na rodada; atendimento mantém fallback | Comparar modelos sem misturar autores das respostas | y (AD-008) |
+| Identidade de cache e execução | Cache inclui modelo efetivo, prompts e parâmetros; execucao_id distingue modelo-alvo, prompts/contextos efetivos, parâmetros, recuperação e gabarito | Mudar limites ou raciocínio não reutiliza respostas/revisões antigas como novas | y (AD-008) |
 | Citação não julgada | Conta como não relevante na precisão e é reportada à parte | Mesma regra do gabarito na busca | n |
 | Perguntas fora do domínio | 10 perguntas fixas em `tests/fixtures/fora_dominio.json` (ex.: culinária, esporte, geografia, programação); meta 10/10 recusas | PRD | n |
 | Limite do OpenRouter gratuito | 20 req/min e 1.000 req/dia: a conta tem 10 créditos comprados, confirmado em `GET /api/v1/key` (`free_model_daily_requests.limit = 1000`, 2026-12-21). Avaliação de um modelo = 60 chamadas; os dois modelos cabem num dia | Evitar surpresa de cota | y |
@@ -72,13 +74,15 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 
 **Acceptance Criteria** (RF11, AD-002):
 
-1. QUANDO `OPENROUTER_API_KEY` ou `OPENROUTER_MODEL` não está definida ENTÃO `responder` DEVE levantar `LLMIndisponivel` nomeando a variável.
-2. QUANDO a mesma combinação (modelo, prompt de sistema, prompt do usuário) já foi respondida ENTÃO o sistema DEVE devolver a resposta de `data/cache/llm/<sha256>.json` sem chamar a API.
-3. QUANDO o modelo principal responde 429, 5xx ou estoura o timeout ENTÃO o sistema DEVE tentar uma vez o `OPENROUTER_MODEL_FALLBACK`, se definido, e registrar `modelo_llm` com o modelo que respondeu.
+1. QUANDO `OPENROUTER_API_KEY` ou a variável do modelo selecionado não está definida ENTÃO `responder`/avaliação DEVE levantar `LLMIndisponivel` nomeando a variável. Sem modelo explícito, exigir `OPENROUTER_MODEL`; avaliar exclusivamente o reserva não exige a variável do principal.
+2. QUANDO a mesma combinação (versão do formato, modelo efetivo, prompts de sistema/usuário e todos os parâmetros de geração, incluindo temperature, max_tokens e opções de raciocínio) já foi respondida ENTÃO o sistema DEVE devolver a resposta de `data/cache/llm/<sha256>.json` sem chamar a API. Mudar qualquer campo DEVE mudar a chave; cache antigo sem esses metadados DEVE ser ignorado.
+3. QUANDO o principal responde 429, 5xx ou estoura o timeout e `permitir_fallback=true` ENTÃO o sistema DEVE tentar uma vez o `OPENROUTER_MODEL_FALLBACK`, se definido, registrando o modelo que respondeu. Com `permitir_fallback=false`, DEVE propagar a falha sem chamar o reserva.
 4. QUANDO principal e reserva falham ENTÃO o sistema DEVE levantar `LLMIndisponivel` com o último status HTTP.
 5. A chave NÃO DEVE aparecer em logs, mensagens de erro nem no cache.
+6. Resposta do reserva DEVE ser armazenada apenas sob a identidade do reserva, nunca sob a do principal. Avaliação do principal NÃO DEVE consumir uma resposta gerada pelo reserva, mesmo com os mesmos prompts.
+7. Cada tentativa remota, inclusive fallback, DEVE respeitar intervalo mínimo de 4 s no processo; hits de cache não consomem intervalo. O SDK NÃO DEVE adicionar retries automáticos às tentativas definidas aqui.
 
-**Independent Test**: Testes unitários com cliente falso (cache hit, fallback, falha dupla).
+**Independent Test**: Cliente falso para cache hit, mudança de parâmetros, fallback, falha dupla e avaliação sem fallback; relógio falso para espaçar cada tentativa; cache do reserva nunca atende avaliação do principal.
 
 ---
 
@@ -88,14 +92,14 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 
 **Acceptance Criteria** (RF12):
 
-1. QUANDO `avaliar-rag` roda ENTÃO o sistema DEVE responder as 50 consultas do G3 e as 10 perguntas fora do domínio, gravando cada resposta em `results/rag_respostas.jsonl` à medida que chegam.
-2. A precisão das citações DEVE ser (citações válidas cujo documento tem nota ≥ 2 no gabarito da consulta) ÷ (citações válidas), × 100, só sobre o G3.
-3. `results/rag_metricas.csv` DEVE ter `modelo_llm, n_g3, precisao_citacoes, pct_citacoes_nao_julgadas, pct_sem_citacao, pct_recusa_g3, recusas_fora_dominio, tokens_entrada, tokens_saida, custo_usd`, com `recusas_fora_dominio` no formato `x/10` e `custo_usd = 0` para modelos `:free`.
-4. QUANDO o LLM fica indisponível no meio (cota diária) ENTÃO o sistema DEVE parar, manter o que já foi gravado, sair com código 2 e a mensagem "cota do LLM atingida; rode avaliar-rag de novo para continuar".
-5. QUANDO `avaliar-rag` roda de novo ENTÃO as perguntas já respondidas DEVEM vir do cache, sem chamadas novas.
-6. Chamadas não cacheadas DEVEM ter intervalo mínimo de 4 s (≤ 15 por minuto).
+1. QUANDO `avaliar-rag` roda ENTÃO o sistema DEVE resolver o modelo escolhido para um slug concreto, responder as 50 consultas do G3 e as 10 perguntas fora do domínio via `rag.responder(..., modelo_llm=<slug>, permitir_fallback=false)` e gravar cada resposta em `results/rag_respostas.jsonl` à medida que chega. Toda geração DEVE ter `modelo_llm = modelo_alvo`; recusa sem LLM pode ter `modelo_llm = null`.
+2. A precisão das citações DEVE ser (citações válidas cujo documento tem nota ≥ 2 no gabarito da consulta) ÷ (citações válidas), × 100, só sobre o G3 da execução selecionada. Sem citações válidas, DEVE ser `null` (não definida), nunca 100%.
+3. `results/rag_metricas.csv` DEVE ter `execucao_id, modelo_llm, n_g3, precisao_citacoes, pct_citacoes_nao_julgadas, pct_sem_citacao, pct_recusa_g3, recusas_fora_dominio, tokens_entrada, tokens_saida, custo_usd`. `modelo_llm` é o slug alvo, `recusas_fora_dominio` usa `x/10` e `custo_usd = 0` para modelos `:free`. Publicar a linha final apenas após completar as 60 perguntas; repetir a execução atualiza essa linha sem duplicá-la.
+4. QUANDO o modelo escolhido retorna 429 ENTÃO a avaliação DEVE parar sem fallback, preservar progresso, sair com código 2 e informar "limite do LLM atingido; rode avaliar-rag de novo para continuar". Com timeout ou 5xx, DEVE preservar progresso e sair com código 1 e "LLM indisponível; rode avaliar-rag de novo para continuar", sem afirmar esgotamento de cota.
+5. Cada rodada DEVE ter `execucao_id` calculado a partir do slug alvo, parâmetros de geração, prompts/contextos efetivos das perguntas, configuração de recuperação e gabarito. Cada resposta DEVE incluir esse ID, `modelo_alvo`, `consulta_id` e a identidade de geração. Retomar a mesma execução DEVE reutilizar respostas concluídas sem duplicar linhas ou chamadas; mudar qualquer elemento da identidade DEVE criar outra execução, sem tratar registros ou notas manuais anteriores como pertencentes à nova rodada. O cache LLM só pode ser reutilizado se a identidade completa da geração continuar igual; as métricas são recalculadas para a nova execução.
+6. O cliente LLM DEVE aplicar intervalo mínimo de 4 s a cada tentativa remota (≤ 15 por minuto no processo), sem limitar hits de cache.
 
-**Independent Test**: Integração com LLM falso e gabarito do mini-corpus; teste de retomada após falha simulada na 3ª pergunta.
+**Independent Test**: Falha na 3ª pergunta preserva duas respostas e não chama o reserva; retomada igual continua da 3ª; mudar max_tokens, raciocínio, prompt/contexto ou modelo cria outra execução; reexecutar sem mudança não duplica resultados.
 
 ---
 
@@ -105,8 +109,8 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 
 **Acceptance Criteria** (RF12):
 
-1. QUANDO `avaliar-rag --revisao` roda pela 1ª vez ENTÃO o sistema DEVE gravar `results/rag_revisao.csv` com 30 consultas do G3 sorteadas com semente 42 e colunas `consulta_id, pergunta, resposta, citacoes, fiel, citacoes_corretas, observacao` (as três últimas vazias).
-2. QUANDO `fiel` e `citacoes_corretas` estão preenchidas com `s`/`n` ENTÃO o sistema DEVE acrescentar a `rag_metricas.csv` as colunas `pct_fiel` e `pct_citacoes_corretas` sobre as linhas preenchidas.
+1. QUANDO `avaliar-rag --revisao` roda pela 1ª vez para uma execução completa ENTÃO o sistema DEVE gravar em `results/rag_revisao.csv` 30 consultas do G3 sorteadas com semente 42 e colunas `execucao_id, modelo_alvo, consulta_id, pergunta, resposta, citacoes, fiel, citacoes_corretas, observacao` (as três últimas vazias). A chave é `(execucao_id, consulta_id)`; execuções anteriores e notas preenchidas DEVEM ser preservadas.
+2. QUANDO fiel e citacoes_corretas estão preenchidas com s/n ENTÃO o sistema DEVE atualizar pct_fiel e pct_citacoes_corretas somente na linha do mesmo `execucao_id` em `rag_metricas.csv`, calculadas sobre as linhas preenchidas dessa execução.
 
 ---
 
@@ -116,7 +120,7 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 
 **Acceptance Criteria**:
 
-1. QUANDO `avaliar-rag --modelo-llm fallback` roda ENTÃO o sistema DEVE avaliar usando só `OPENROUTER_MODEL_FALLBACK` e acrescentar uma linha em `rag_metricas.csv`.
+1. QUANDO `avaliar-rag --modelo-llm fallback` roda ENTÃO o sistema DEVE resolver `OPENROUTER_MODEL_FALLBACK` para o slug alvo, avaliar usando somente ele, sem fallback para outro modelo, e publicar a linha da sua execução em `rag_metricas.csv`.
 
 ---
 
@@ -125,11 +129,11 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 | Dimension | Resolution |
 | --------- | ---------- |
 | Input validation & bounds | Pergunta vazia → recusa sem LLM; limite de tamanho na API (feature 04); contexto limitado a 300 palavras por excerto |
-| Failure / partial-failure states | Fallback de modelo; avaliação grava incrementalmente e sai com código 2 na cota |
-| Idempotency / retry / duplicate handling | Cache por sha256 do prompt; retomada da avaliação |
-| Auth boundaries & rate limits | Chave só de ambiente, nunca registrada; ≤ 15 req/min na avaliação; cota diária tratada |
+| Failure / partial-failure states | Fallback no atendimento; avaliação fixa o modelo, salva progresso e distingue limite (exit 2) de indisponibilidade (exit 1) |
+| Idempotency / retry / duplicate handling | Cache por identidade completa de geração; respostas únicas por execução/consulta; nenhuma revisão humana atravessa execuções |
+| Auth boundaries & rate limits | Chave só de ambiente; cliente espaça cada tentativa remota por ≥ 4 s no processo, inclusive fallback; sem retries ocultos do SDK |
 | Concurrency / ordering | N/A because a avaliação é sequencial e o cache é gravado por arquivo atômico (temp + rename) |
-| Data lifecycle / expiry | Cache do LLM em `data/cache/llm/`, fora do git, sem expiração (modelo + prompt determinam a resposta) |
+| Data lifecycle / expiry | Cache em data/cache/llm/, fora do git, separado por modelo efetivo, prompts e parâmetros; resultados/revisões mantêm execucao_id para não misturar configurações |
 | Observability | `uso` de tokens por resposta; `modelo_llm` efetivo; contagem de citações inválidas |
 | External-dependency failure | OpenRouter fora: fallback, depois `LLMIndisponivel` (API traduz para 503 na feature 04) |
 | State-transition integrity | N/A because não há estado de negócio |

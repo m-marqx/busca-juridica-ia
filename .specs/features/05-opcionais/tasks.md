@@ -71,17 +71,19 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 
 ### T1: Filtros nas buscas
 
-**What**: `Filtros` e aplicação nos três modos (densa com `iterative_scan`).
+**Effort**: xhigh
+**What**: Filtros nos três modos; densa filtrada exata em todos os trechos elegíveis, agregada por documento antes de LIMIT k; caminho sem filtros mantém HNSW.
 **Where**: `src/projeto_b/busca.py`, `tests/integration/test_busca_filtros.py`
 **Depends on**: None (feature 04)
 **Requirement**: RF17 (AC 1, 2)
 
-**Tools**: MCP: Context7 (pgvector iterative scan) · Skill: NONE
+**Tools**: MCP: Context7 (pgvector distância exata; PostgreSQL CTE MATERIALIZED e EXPLAIN) · Skill: NONE
 
 **Done when**:
 - [ ] Cada filtro sozinho e combinados: todos os resultados satisfazem, nos três modos
 - [ ] Densa filtrada retorna documento que estava fora dos `n_trechos` sem filtro
-- [ ] `EXPLAIN` da densa filtrada mostra uso do índice HNSW (ou alternativa documentada)
+- [ ] Fixture seletiva com todos os elegíveis fora do top-N global retorna ranking exato esperado; muitos trechos de um documento não impedem retornar k documentos distintos quando há elegíveis suficientes
+- [ ] EXPLAIN confirma pontuação exata dos elegíveis e agrupamento antes do corte; caminho sem filtros mantém o teste HNSW da feature 01
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 6 tests pass
 
@@ -92,10 +94,11 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 
 ### T2: Filtros na API, `/filtros` e `/modelos`
 
-**What**: Parâmetros em `/buscar` e `/perguntar`; rotas novas.
-**Where**: `src/projeto_b/api.py`, `tests/integration/test_api_filtros.py`
+**Effort**: medium
+**What**: Parâmetros em /buscar e /perguntar, propagados por rag.responder/recuperar_documentos; rotas de filtros/modelos consultando o estado atual por requisição.
+**Where**: `src/projeto_b/api.py`, `src/projeto_b/rag.py`, `tests/integration/test_api_filtros.py`
 **Depends on**: T1
-**Requirement**: RF17 (AC 3–7), edge cases
+**Requirement**: RF17 (AC 3–8), edge cases
 
 **Tools**: MCP: NONE · Skill: NONE
 
@@ -103,6 +106,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 - [ ] `ano_de > ano_ate` → 422; área desconhecida → 200 vazio
 - [ ] `/filtros` com distintos ordenados e anos min/max; `/modelos` com `exige_chave` e `disponivel`
 - [ ] `/perguntar` com filtro que elimina tudo → recusa sem LLM
+- [ ] Mesma instância da API: /filtros e /modelos recebem novos dados/modelos após ingestão e removem a disponibilidade invalidada, sem restart; antes da carga retornam 503 dados ainda não ingeridos
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 6 tests pass
 
@@ -113,6 +117,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 
 ### T3: Reordenação por cross-encoder [P]
 
+**Effort**: medium
 **What**: `rerank.reordenar` com corte em 50; confirmar no Hugging Face o modelo padrão e a licença.
 **Where**: `src/projeto_b/rerank.py`, `tests/unit/test_rerank.py`
 **Depends on**: None
@@ -133,6 +138,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 
 ### T4: Rerank na híbrida, na API e na avaliação
 
+**Effort**: high
 **What**: `hibrida(..., rerank=True)`, parâmetro `rerank` em `/buscar`, modo `hibrida+rerank` em `avaliar` e na `comparacao.md`.
 **Where**: `src/projeto_b/busca.py`, `api.py`, `avaliacao.py`, `tests/integration/test_rerank_integrado.py`
 **Depends on**: T2, T3
@@ -154,7 +160,8 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 
 ### T5: Medição real do rerank
 
-**What**: `avaliar` no JurisTCU com rerank; versionar ganho e p95.
+**Effort**: medium
+**What**: avaliar no JurisTCU com rerank; versionar ganho/p95. Medir também consultas com um filtro seletivo e um amplo, registrando configuração e latência da busca exata filtrada separadamente em results/latencia_filtros.csv.
 **Where**: `results/`
 **Depends on**: T4
 **Requirement**: RF15, Success Criteria
@@ -163,6 +170,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 
 **Done when**:
 - [ ] Ganho de nDCG@10 e p95 adicional publicados em `comparacao.md`
+- [ ] Latência com filtros publicada separadamente, com filtros usados, modo, modelo, n, p50_ms e p95_ms; a medição padrão sem filtros não é substituída por ela
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build
@@ -172,6 +180,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 
 ### T6: App Next.js e página de busca
 
+**Effort**: medium
 **What**: Criar `web/` (TypeScript, App Router), página de busca com seletores e filtros, Playwright configurado.
 **Where**: `web/app/page.tsx`, `web/components/`, `web/e2e/busca.spec.ts`
 **Depends on**: T2
@@ -192,6 +201,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 
 ### T7: Página de pergunta com citações
 
+**Effort**: medium
 **What**: `app/perguntar/page.tsx` com `[n]` → âncora para o cartão; recusa como aviso.
 **Where**: `web/app/perguntar/page.tsx`, `web/components/Resposta.tsx`, `web/e2e/perguntar.spec.ts`
 **Depends on**: T6
@@ -212,6 +222,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 
 ### T8: Serviço `web` no Compose
 
+**Effort**: medium
 **What**: `web/Dockerfile` e serviço com `profiles: ["ui"]`; `NEXT_PUBLIC_API_URL` no `.env.example`.
 **Where**: `web/Dockerfile`, `docker-compose.yml`, `.env.example`
 **Depends on**: T7
@@ -231,6 +242,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 
 ### T9: Demonstração na interface
 
+**Effort**: low
 **What**: Regravar `docs/demo.gif` na interface e atualizar o README.
 **Where**: `docs/demo.gif`, `README.md`
 **Depends on**: T8

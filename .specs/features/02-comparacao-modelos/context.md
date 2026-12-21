@@ -26,9 +26,10 @@ Comparar lexical, densa e híbrida com e5-base, bge-m3 e um modelo Jina, mais o 
 
 ### Agent's Discretion
 
-- Slug fixo `jina` com registro do modelo usado em `modelo_emb`.
+- Slug fixo `jina`; identidade de codificação no próprio parquet e em `modelo_emb`, validada antes de reutilizar qualquer vetor (revisão de 2026-12-21).
 - Estimativa de tokens antes da geração completa e flag `--confirmar`.
 - Retry exponencial e retomada pelo cache.
+- Troca de identidade exige regeneração explícita do cache e substituição atômica da tabela de embeddings; a ingestão da Jina apenas importa um cache completo, sem fazer chamadas pagas.
 
 ### Declined / Undiscussed Gray Areas → Assumptions
 

@@ -70,7 +70,8 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 ### T1: `GET /saude` e esqueleto da API
 
-**What**: `api.py` com `lifespan` (engine + pré-carga do e5-base), `/saude`, handler de banco fora (503), CORS; dependências `fastapi`, `uvicorn[standard]`.
+**Effort**: high
+**What**: `api.py` com lifespan (engine + pré-carga do e5-base, sem ler tabelas da aplicação), /saude usando SELECT 1, handler de banco fora (503), CORS; dependências fastapi e uvicorn[standard].
 **Where**: `src/projeto_b/api.py`, `tests/integration/test_api_saude.py`
 **Depends on**: None (features 02 e 03)
 **Requirement**: RF13 (P1 Saúde 1)
@@ -79,6 +80,7 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 **Done when**:
 - [ ] `/saude` 200 com banco; 503 com engine apontando para porta fechada, sem a URL na resposta
+- [ ] Aplicação inicia com esquema ausente: /saude 200 e /docs acessível; nenhum acesso a modelo_emb no lifespan
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 2 tests pass
 
@@ -89,10 +91,11 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 ### T2: `GET /buscar`
 
+**Effort**: high
 **What**: Endpoint de busca com validação e erros.
 **Where**: `src/projeto_b/api.py`, `tests/integration/test_api_buscar.py`
 **Depends on**: T1
-**Requirement**: RF13 (P1 Busca 1–7), RNF03, RNF05, edge cases
+**Requirement**: RF13 (P1 Busca 1–9), RNF03, RNF05, edge cases
 
 **Tools**: MCP: Context7 (FastAPI Query validation) · Skill: NONE
 
@@ -102,6 +105,8 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 - [ ] 200 com 500 caracteres exatos; 200 com `&|!:` em `q`; 200 com lista vazia só com stopwords
 - [ ] `modelo=jina` sem `JINA_API_KEY` → 503 com a mensagem exata
 - [ ] Nenhuma variável de chave definida no teste do caminho feliz (RNF03)
+- [ ] Mesma instância de API: esquema ausente → /buscar 503 dados ainda não ingeridos; ingerir cria esquema/corpus → /buscar 200 sem reinício
+- [ ] Ingestão de novo modelo e invalidação de modelo incompleto aparecem na requisição seguinte; não há cache da disponibilidade no startup
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 14 tests pass
 
@@ -112,10 +117,11 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 ### T3: `POST /perguntar`
 
+**Effort**: medium
 **What**: Endpoint do RAG com tradução de `LLMIndisponivel` para 503.
 **Where**: `src/projeto_b/api.py`, `tests/integration/test_api_perguntar.py`
 **Depends on**: T2
-**Requirement**: RF13 (P1 Pergunta 1–4), P1 Saúde 2
+**Requirement**: RF13 (P1 Pergunta 1–5), P1 Saúde 2
 
 **Tools**: MCP: NONE · Skill: NONE
 
@@ -124,6 +130,7 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 - [ ] 422 para vazia, só espaços, 501 caracteres
 - [ ] `LLMIndisponivel(429)` → 503 com "LLM indisponível" e 429; sem a chave na resposta
 - [ ] Com LLM fora, `/buscar` continua 200
+- [ ] Corpus ainda ausente → 503 dados ainda não ingeridos, sem chamar LLM; atendimento permite fallback; documentos_preparados ou outros campos extras enviados pelo cliente → 422
 - [ ] `/openapi.json` lista os três endpoints com limites
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 6 tests pass
@@ -135,6 +142,7 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 ### T4: Dockerfile da API
 
+**Effort**: medium
 **What**: Imagem com `uv sync --frozen --no-dev`, usuário não root, healthcheck.
 **Where**: `Dockerfile`, `.dockerignore`
 **Depends on**: T3
@@ -154,16 +162,18 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 ### T5: Serviço `api` no Compose
 
+**Effort**: medium
 **What**: Acrescentar `api` ao `docker-compose.yml` com `depends_on` saudável, volumes e `env_file`; atualizar `.env.example` (`CORS_ORIGINS`, `JINA_*`, `OPENROUTER_*`).
 **Where**: `docker-compose.yml`, `.env.example`
 **Depends on**: T4
-**Requirement**: RF14, RNF01 (P1 Docker 1, 3)
+**Requirement**: RF14, RNF01 (P1 Docker 1, 3, 5)
 
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
 - [ ] `docker compose up -d` → `api` healthy; `curl localhost:8000/saude` 200
 - [ ] `docker compose restart` mantém dados e cache
+- [ ] Com volumes novos, API inicia antes da ingestão; exec api ingerir funciona e a busca fica disponível sem restart
 - [ ] Gate check passes: build
 
 **Tests**: none (smoke registrado no commit) · **Gate**: build
@@ -173,6 +183,7 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 ### T6: Comando `medir-api` [P]
 
+**Effort**: low
 **What**: Medição p50/p95 por HTTP com aquecimento.
 **Where**: `src/projeto_b/medir_api.py`, `src/projeto_b/__main__.py`, `tests/unit/test_medir_api.py`
 **Depends on**: T3
@@ -193,6 +204,7 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 ### T7: Comando `grafico` [P]
 
+**Effort**: low
 **What**: `results/ndcg10.png` a partir de `metricas.csv`.
 **Where**: `src/projeto_b/grafico.py`, `tests/unit/test_grafico.py`
 **Depends on**: T3
@@ -212,6 +224,7 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 ### T8: CI completo e checagem de segredos
 
+**Effort**: medium
 **What**: Job `build` com `docker compose build`; passo que falha se `.env` estiver versionado.
 **Where**: `.github/workflows/ci.yml`
 **Depends on**: T5, T6, T7
@@ -231,7 +244,8 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 ### T9: Reprodução em máquina limpa e latência real
 
-**What**: Clonar em diretório novo (ou VM/Codespace), seguir só o README, rodar `ingerir`, `avaliar`, `medir-api`; versionar `results/latencia_api.csv`.
+**Effort**: medium
+**What**: Clonar em diretório novo (ou VM/Codespace), usar volumes novos e seguir o roteiro de instalação desta spec; rodar ingerir, avaliar e medir-api; versionar results/latencia_api.csv. A T10 incorpora ao README o roteiro efetivamente verificado aqui.
 **Where**: `results/latencia_api.csv`
 **Depends on**: T8
 **Requirement**: RNF01 (P1 Docker 2), RNF02 (P1 Latência 2), critério "sobe do zero"
@@ -240,6 +254,7 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 **Done when**:
 - [ ] `metricas.csv` do e5-base reproduzido (diferença ≤ 0,5 ponto)
+- [ ] Sem SQL manual: API saudável com banco vazio, busca 503 antes da carga e 200 após ingerir, sem reiniciar o serviço
 - [ ] p95 do padrão registrado; < 500 ms ou causa medida
 - [ ] Gate check passes: build
 
@@ -250,6 +265,7 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 ### T10: README final e demonstração
 
+**Effort**: low
 **What**: Reescrever `README.md` com as seções da spec, tabela, gráfico, limitações e atribuição; gravar `docs/demo.gif`.
 **Where**: `README.md`, `docs/demo.gif`
 **Depends on**: T9

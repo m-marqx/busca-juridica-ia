@@ -12,10 +12,13 @@ Abordagem travada pelo PRD e pelo AD-003: um PostgreSQL com pgvector guarda tudo
 ```mermaid
 graph TD
     HF[Hugging Face<br/>JurisTCU, revisão fixada] -->|dados.baixar| RAW[data/raw/*.csv]
-    RAW -->|dados.carregar + validar_ids| PG[(PostgreSQL 16 + pgvector)]
-    RAW -->|fatiamento.fatiar| TR[trechos]
+    RAW -->|dados.ler + validar| DADOS[dados validados]
+    DADOS -->|fatiamento.fatiar| TR[trechos]
     TR -->|embeddings.gerar| CACHE[data/cache/emb/slug.parquet]
-    CACHE -->|ingestao| PG
+    DADOS --> CARGA[ingestao: publicação em transação única]
+    TR --> CARGA
+    CACHE --> CARGA
+    CARGA --> PG[(PostgreSQL 16 + pgvector)]
     PG --> BL[busca.lexical<br/>tsvector + GIN + ts_rank_cd]
     PG --> BD[busca.densa<br/>HNSW cosseno + max por documento]
     BL --> AV[avaliacao.avaliar]
@@ -86,7 +89,7 @@ Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_downloa
 - **Location**: `src/projeto_b/modelos.py`
 - **Interfaces**:
   - `MODELOS: dict[str, ModeloEmb]` — nesta feature só `e5-base`
-  - `ModeloEmb(slug, provedor, hf_id, prefixo_consulta, prefixo_trecho, dim, max_tokens)`
+  - `ModeloEmb(slug, provedor, hf_id, revisao, prefixo_consulta, prefixo_trecho, dim, max_tokens)` — revisão dos pesos/tokenizer fixada para modelos locais
   - `tabela(slug) -> str` — `emb_` + slug com `-` trocado por `_`; `KeyError` se o slug não existe
 - **Entrada e5-base**: `hf_id="intfloat/multilingual-e5-base"`, `prefixo_consulta="query: "`, `prefixo_trecho="passage: "`, `dim=768`, `max_tokens=512`
 
@@ -96,10 +99,12 @@ Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_downloa
 - **Location**: `src/projeto_b/embeddings.py`
 - **Interfaces**:
   - `codificar_consulta(slug: str, texto: str) -> np.ndarray`
-  - `gerar(slug: str, trechos: list[Trecho], cache: Path) -> pd.DataFrame` — lê o parquet, codifica só sha1 ausentes, regrava; retorna `trecho_id, sha1, vetor`
+  - `gerar(slug: str, trechos: list[Trecho], cache: Path, regenerar: bool = False) -> pd.DataFrame` — valida identidade do parquet antes de reutilizar vetores; codifica apenas textos novos/alterados de um cache compatível; retorna `trecho_id, sha1, vetor`
   - `relatorio_truncamento(slug, trechos) -> dict` — usa o tokenizer do modelo; grava `results/truncamento_<slug>.csv`
+- **Integração**: `gerar` chama `relatorio_truncamento` para os trechos atuais antes de codificar, tanto via `embeddar` quanto via ingestão, inclusive quando os vetores vêm do cache.
 - **Dependencies**: `sentence-transformers`, `pyarrow`, `numpy`
 - **Notas**: modelo carregado uma vez por processo (cache em módulo); `normalize_embeddings=True`; `batch_size` padrão 32, configurável por flag na CLI.
+- **Identidade do cache**: metadados no próprio parquet com `versao_formato`, `modelo_id`, `revisao` (pesos/tokenizer locais), `dim` e `parametros` (prefixos/tasks, normalização, limite/truncamento). Validar também dimensões e cobertura dos trechos atuais. Sem metadados ou com identidade divergente, levantar `CacheIncompativel` antes de chamar o codificador; a checagem não depende do banco. `--regenerar` inicia um cache novo com metadados atuais e substituição atômica do arquivo, sem incorporar linhas antigas. Retomada posterior usa o novo cache sem essa flag.
 
 ### db
 
@@ -116,8 +121,8 @@ Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_downloa
 - **Purpose**: Orquestrar `ingerir`.
 - **Location**: `src/projeto_b/ingestao.py`
 - **Interfaces**:
-  - `ingerir(modelos: list[str] = ["e5-base"]) -> None` — baixar → ler → validar → esquema → upsert documento/consulta/qrel/trecho → para cada modelo: `gerar` (cache) → upsert `emb_<slug>` → `ANALYZE`
-- **Notas**: upsert via `INSERT ... ON CONFLICT (id) DO UPDATE`; cada tabela numa transação. Trechos de documentos que deixaram de existir são apagados (`DELETE ... WHERE id NOT IN`) para manter idempotência.
+  - `ingerir(modelos: list[str] = ["e5-base"]) -> None` — baixar → ler → validar → fatiar → gerar/validar caches solicitados → transação única: esquema + sincronização documento/consulta/qrel/trecho + carga de vetores → commit → `ANALYZE`
+- **Notas**: upsert pela chave de cada tabela (`id`; em `qrel`, `(consulta_id, documento_id)`; em embeddings, `trecho_id`). Comparar todos os IDs e textos dos trechos atuais, inclusive quando um documento continua existindo mas ficou menor. Remover qrels obsoletos antes de documentos/consultas removidos; apagar trechos ausentes e deixar `ON DELETE CASCADE` remover seus vetores. Para o mesmo ID com texto alterado, invalidar vetores em todas as tabelas `emb_*` antes de carregar os novos dos modelos solicitados. A feature 02 controla a disponibilidade dos demais modelos incompletos em `modelo_emb`. Não há chamada externa nem codificação dentro da transação; erro em qualquer escrita reverte a carga inteira.
 
 ### busca
 
@@ -159,15 +164,16 @@ Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_downloa
 - **Purpose**: Rodar consultas e calcular métricas.
 - **Location**: `src/projeto_b/avaliacao.py`
 - **Interfaces**:
-  - `metricas(run: dict[str, dict[str, float]], qrels: DataFrame) -> dict[str, float]` — wrapper de `ir_measures` com `P(rel=1)@10, R(rel=1)@10, RR(rel=1)@10, nDCG@10`, × 100
+  - `metricas(rankings: dict[str, list[Resultado]], qrels: DataFrame) -> dict[str, float]` — converte listas já ordenadas em run de `ir_measures` com score `-posicao`; calcula `P(rel=1)@10, R(rel=1)@10, RR(rel=1)@10, nDCG@10`, × 100
   - `avaliar(configs: list[tuple[modo, modelo]]) -> pd.DataFrame` — grava `results/metricas.csv`
 - **Notas**: consultas sem relevante julgado ficam fora da média de R@10 e entram em `results/avisos.txt`.
+- **Ordem avaliada**: o score sintético só existe na conversão para o avaliador; os scores originais permanecem na busca/API. Isso impede que o desempate interno por docno do [trec_eval](https://github.com/usnistgov/trec_eval/blob/master/form_res_rels.c) inverta a ordem crescente de IDs do projeto. Testar `[A, B]` empatados, com apenas A relevante, diretamente e pelo comando `avaliar`.
 
 ### cli
 
 - **Purpose**: Comandos `ingerir`, `embeddar`, `avaliar`.
 - **Location**: `src/projeto_b/__main__.py`
-- **Interfaces**: `python -m projeto_b ingerir [--modelos e5-base]`, `embeddar --modelo e5-base [--batch-size 32]`, `avaliar`
+- **Interfaces**: `python -m projeto_b ingerir [--modelos e5-base]`, `embeddar --modelo e5-base [--batch-size 32] [--regenerar]`, `avaliar`
 - **Dependencies**: `argparse` (stdlib)
 
 ---
@@ -244,6 +250,8 @@ O grupo da consulta (G1/G2/G3) vem de `query.csv`; se o arquivo não tiver a col
 | Falha de rede no download | Exceção do `huggingface_hub` propagada com URL; `.part` removido | Exit ≠ 0; rodar de novo retoma |
 | `DATABASE_URL` ausente | `config.database_url()` levanta erro claro | Exit ≠ 0, "DATABASE_URL não definida" |
 | Slug de modelo desconhecido | `KeyError` em `modelos.tabela` vira mensagem com slugs válidos | Exit ≠ 0 |
+| Cache sem identidade ou incompatível | `CacheIncompativel` antes de reutilizar vetores | Exit ≠ 0; instrução de regeneração explícita |
+| Falha em uma escrita da ingestão | Rollback da transação única | Banco mantém a carga anterior completa |
 | Consulta vazia | Retorno `[]` sem tocar no banco/modelo | Lista vazia |
 
 ---

@@ -36,7 +36,7 @@ Auditores costumam restringir a busca por área, tema ou período. O reranqueame
 | Texto do rerank | Enunciado + primeiras 300 palavras do excerto | Mesmo contexto do RAG | n |
 | Filtro de área e tema | Igualdade exata com os valores de `GET /filtros`; valor desconhecido → 200 com lista vazia | Simples e previsível | n |
 | Filtro de ano | `ano_de` e `ano_ate` inclusivos, inteiros; `ano_de > ano_ate` → 422 | Intervalo claro | n |
-| Densa com filtro | Filtro dentro da consulta HNSW com `hnsw.iterative_scan` ligado | Evita perder resultados ao filtrar depois do top-N | n |
+| Densa com filtro | Busca exata sobre todos os trechos elegíveis, agregada por documento antes de LIMIT k; HNSW só no caminho sem filtros | Preserva resultados de filtros seletivos sem depender de um top-N global nem do limite de varredura aproximada | y (AD-008) |
 | Stack da interface | Next.js (App Router, TypeScript), sem biblioteca de componentes; Playwright para o teste de fumaça | Menos dependências | n |
 | Serviço `web` no Compose | Perfil `ui` (`docker compose --profile ui up`) | Os obrigatórios sobem sem Node | n |
 
@@ -53,14 +53,15 @@ Auditores costumam restringir a busca por área, tema ou período. O reranqueame
 **Acceptance Criteria**:
 
 1. QUANDO `/buscar` recebe `area`, `tema`, `ano_de` e/ou `ano_ate` ENTÃO todos os resultados DEVEM satisfazer todos os filtros informados, nos três modos.
-2. QUANDO há filtro na densa ENTÃO a busca DEVE retornar até `k` documentos que satisfazem o filtro, mesmo que eles não estejam entre os `n_trechos` mais próximos sem filtro.
+2. QUANDO há filtro na densa ENTÃO a busca DEVE aplicar os filtros antes de pontuar e cortar resultados, calcular distâncias exatas em todos os trechos elegíveis, agregar pelo melhor trecho de cada documento e retornar os primeiros `min(k, quantidade de documentos elegíveis)` com embeddings válidos. `n_trechos` não limita esse caminho; documentos fora do top-N global sem filtro NÃO DEVEM ser descartados. Empate DEVE seguir documento_id crescente.
 3. QUANDO `ano_de > ano_ate` ENTÃO a API DEVE responder 422.
 4. QUANDO `area` não existe ENTÃO a API DEVE responder 200 com `resultados = []`.
 5. QUANDO `GET /filtros` é chamado ENTÃO a API DEVE responder `{areas: [...], temas: [...], ano_min, ano_max}` com valores distintos ordenados.
-6. QUANDO `GET /modelos` é chamado ENTÃO a API DEVE listar os slugs com embeddings carregados e se cada um exige chave.
+6. QUANDO `GET /modelos` é chamado ENTÃO a API DEVE listar os slugs registrados, se cada um exige chave e sua disponibilidade. `disponivel=true` exige embeddings completos e compatíveis em `modelo_emb` e a configuração necessária do provedor; a interface só DEVE permitir selecionar modelos disponíveis.
 7. `POST /perguntar` DEVE aceitar os mesmos filtros e repassá-los à recuperação.
+8. `/filtros` e `/modelos` DEVEM consultar os dados/metadados atuais por requisição, sem cache no startup; uma ingestão ou invalidação de modelo DEVE ser refletida sem reiniciar a API. Antes da primeira ingestão, DEVEM responder 503 `dados ainda não ingeridos`.
 
-**Independent Test**: Integração no mini-corpus com documentos de áreas e anos diferentes.
+**Independent Test**: Fixture com documentos elegíveis fora do top-N global e muitos trechos de um único documento; conferir ranking exato filtrado, preenchimento de k quando há documentos suficientes, e atualização dos endpoints após ingestão sem reinício.
 
 ---
 
@@ -103,9 +104,10 @@ Auditores costumam restringir a busca por área, tema ou período. O reranqueame
 | Failure / partial-failure states | Erros da API exibidos na interface (AC 4); rerank sem modelo baixado falha com 503 "modelo de rerank indisponível" |
 | Idempotency / retry / duplicate handling | N/A because tudo é leitura; sem efeitos colaterais |
 | Auth boundaries & rate limits | N/A because demonstração local sem usuários (igual à feature 04) |
-| Concurrency / ordering | Cross-encoder carregado uma vez e compartilhado em leitura |
+| Concurrency / ordering | Cross-encoder em memória; metadados de filtros/modelos consultados por requisição; ordem da busca filtrada determinística por score e documento_id |
 | Data lifecycle / expiry | N/A because não há dados novos |
 | Observability | `latencia_ms` na resposta inclui o rerank |
+| Custo dos filtros | Medir a busca exata filtrada separadamente, incluindo filtro seletivo e filtro amplo; não atribuir seu custo à medição padrão sem filtros da feature 04 |
 | External-dependency failure | Download do cross-encoder na 1ª execução; falha → 503 só para `rerank=true` |
 | State-transition integrity | N/A because sem estados |
 

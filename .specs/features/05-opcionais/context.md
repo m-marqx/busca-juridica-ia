@@ -23,6 +23,7 @@ Filtros por área, tema e ano; reranqueamento dos 50 primeiros com cross-encoder
 
 - Interface chama só a API, sem Drizzle; serviço `web` em perfil separado do Compose.
 - Cross-encoder leve como padrão.
+- Revisão de 2026-12-21: consultas densas com filtros usam busca exata sobre os documentos elegíveis antes do corte em k; HNSW permanece no caminho sem filtros. Isso elimina resultados vazios causados por filtrar um top-N global (AD-008).
 
 ### Declined / Undiscussed Gray Areas → Assumptions
 
@@ -32,7 +33,7 @@ Filtros por área, tema e ano; reranqueamento dos 50 primeiros com cross-encoder
 
 ## Specific References
 
-- Iterative index scans do pgvector (`hnsw.iterative_scan`) para filtrar sem perder resultados (README do pgvector, via Context7, 2026-12-20).
+- A consulta HNSW sem filtros permanece no design da feature 01. Para filtros, o design desta feature usa conjunto elegível materializado, distância exata e agregação por documento antes de LIMIT.
 
 ---
 

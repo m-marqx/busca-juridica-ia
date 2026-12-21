@@ -27,9 +27,9 @@
 - **Status**: active
 
 ### AD-004
-- **Decision**: A avaliação offline (`avaliar`, `avaliar-rag`) chama exatamente as mesmas funções de `src/projeto_b/busca.py` e `src/projeto_b/rag.py` que a API usa.
+- **Decision**: A avaliação offline (`avaliar`, `avaliar-rag`) chama as mesmas funções de src/projeto_b/busca.py e src/projeto_b/rag.py que a API usa. O avaliador preserva as posições da busca; no RAG, fixa o slug alvo e passa permitir_fallback=false à função compartilhada, enquanto o atendimento permite fallback.
 - **Reason**: O número publicado precisa ser o do sistema que roda (PRD, seção de arquitetura).
-- **Trade-off**: A API não pode ter atalhos próprios de busca.
+- **Trade-off**: A API não pode ter atalhos próprios de busca. A comparação de LLMs mede cada modelo isoladamente; não mede a disponibilidade da política de fallback do atendimento.
 - **Scope**: features 01, 02, 03, 04
 - **Date**: 2026-12-20
 - **Status**: active
@@ -58,13 +58,30 @@
 - **Date**: 2026-12-20
 - **Status**: active
 
+### AD-008
+- **Decision**: Aplicar os oito ajustes da revisão técnica solicitados em 2026-12-21, com os seguintes contratos compartilhados:
+  1. API inicia sem esquema da aplicação; /saude verifica conexão e os endpoints de dados retornam 503 antes da carga. Disponibilidade de modelos/filtros é consultada por requisição, sem reinício após ingestão.
+  2. Parquets carregam sua própria identidade de codificação. Cache incompatível é rejeitado mesmo sem banco; regeneração e substituição de modelo no banco exigem flags explícitas. Jina só é chamada no comando de geração, nunca implicitamente na ingestão.
+  3. Métricas convertem a ordem final da busca em scores de avaliação -posicao, evitando que empates sejam reordenados pelo avaliador.
+  4. Reingestão sincroniza trechos e invalida vetores obsoletos em todos os modelos; publica dados, embeddings e disponibilidade numa transação, após preparar os vetores.
+  5. Avaliação RAG usa um único slug sem fallback; atendimento mantém fallback. Respostas do reserva nunca ocupam o cache do principal.
+  6. Cache LLM inclui prompts e parâmetros de geração. Respostas, métricas e revisão humana usam execucao_id para separar configurações e impedir retomada indevida.
+  7. BM25 recebe k1=1.2 e b=0.75 conforme o artigo; variante lucene e preparação não confirmada são escolhas documentadas do projeto. Cache inclui parâmetros e tokenização.
+  8. Busca densa com filtros é exata sobre todos os elegíveis, agregada por documento antes de LIMIT. Busca sem filtros mantém HNSW; não há pós-filtro de top-N global.
+- **Reason**: Corrigir os bloqueios de primeira instalação, risco de mistura de vetores, métricas com ordem/modelo incorretos e perda de resultados filtrados apontados na revisão.
+- **Trade-off**: Ingestão usa uma transação maior, preparada sem chamadas externas; filtros amplos podem custar mais e têm latência medida separadamente. As correções documentais não demonstram desempenho nem correção de código ainda inexistente.
+- **Scope**: features 01–05; requisitos, design, contextos e tarefas correspondentes
+- **Date**: 2026-12-21
+- **Status**: active
+
 ## Handoff
 
 - **Feature**: `.specs/features/01-fundacao` (primeira a executar)
-- **Phase / Task**: Especificação concluída (spec, design e tasks em Draft) para as features 01 a 05; nenhuma task executada
-- **Completed**: none
+- **Phase / Task**: Specs 01–05 revisadas e corrigidas conforme AD-008; permanecem Draft; nenhuma task de implementação executada
+- **Completed**: Correção documental dos oito achados da revisão, incluindo critérios de aceite e verificações nas tasks
+- **Validation**: 19 documentos conferidos; 62 tarefas com IDs e dependências válidos, sem ciclos; referências de spec/design e blocos Markdown verificados; git diff --check sem erros. Sem testes de execução, pois ainda não há implementação.
 - **In-progress** (file:line): none
-- **Next step**: O usuário revisa e aprova as specs (itens com Confirmed? = n nas tabelas de premissas); depois, executar `01-fundacao/tasks.md` a partir da T1 com a skill tlc-spec-driven.
-- **Blockers**: Script inicial `projeto_b_juristcu.py`, citado no PRD, não foi encontrado na máquina; slugs do OpenRouter a confirmar.
-- **Uncommitted files**: none
+- **Next step**: Quando a implementação for solicitada, iniciar 01-fundacao/tasks.md pela T1 com tlc-spec-driven. As correções técnicas desta revisão estão autorizadas; as demais premissas marcadas n não foram convertidas em decisões confirmadas.
+- **Blockers**: Nenhum para a revisão documental. Na implementação, conferir os slugs do OpenRouter e os dados externos conforme as tasks; o script inicial citado não foi encontrado e o padrão documentado é começar do zero.
+- **Uncommitted files**: Correções da revisão em .specs/; nenhum commit criado nesta revisão
 - **Branch**: main

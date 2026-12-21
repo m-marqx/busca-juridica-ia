@@ -11,7 +11,7 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 
 ## Goals
 
-- [ ] `results/metricas.csv` com 3 modos (lexical, densa, híbrida) × 3 modelos (e5-base, bge-m3, jina) × 3 grupos, mais BM25 de referência, ao lado dos números do artigo.
+- [ ] `results/metricas.csv` com lexical e BM25 uma vez por grupo, mais densa e híbrida para cada modelo carregado: `(2 + 2 × M) × 3` linhas; com e5-base, bge-m3 e jina, 24 linhas, ao lado dos números do artigo.
 - [ ] Recall do HNSW contra busca exata ≥ 95% com o `ef_search` escolhido, ou a troca documentada.
 - [ ] Latência p50/p95 por modo e modelo e Julgados@10 publicados.
 
@@ -32,12 +32,12 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 | Assumption / decision | Chosen default | Rationale | Confirmed? |
 | --------------------- | -------------- | --------- | ---------- |
 | Modelo Jina | Definido por `JINA_MODEL`; sugestão `jina-embeddings-v5-text-small` (documentação atual da Jina lista v5-text-small e v5-text-nano) | Usuário pediu escolha por variável de ambiente | y (modelo exato: n) |
-| Slug e tabela da Jina | Slug fixo `jina`, tabela `emb_jina`; a tabela `modelo_emb` guarda o `JINA_MODEL` usado. Se o `JINA_MODEL` atual difere do gravado, busca e ingestão falham com mensagem pedindo reingestão | Evita misturar vetores de modelos diferentes | n |
+| Slug e tabela da Jina | Slug fixo `jina`, tabela `emb_jina`; identidade no parquet e em `modelo_emb`. Divergência exige `embeddar --modelo jina --regenerar --confirmar` e depois `ingerir --modelos jina --substituir-modelo` | A validação funciona também sem banco e numa primeira carga | y (AD-008) |
 | Cota da chave Jina | Conta paga (limite de requisições de usuário pagante); saldo de tokens finito e ainda não comparado ao corpus. `embeddar --modelo jina --estimar` mede tokens numa amostra de 200 trechos e extrapola; a geração completa exige `--confirmar` | Ver o custo em tokens contra o saldo antes de gastar; corpus pode ter milhões de tokens | y (conta paga, 2026-12-21) |
 | Dimensão Jina | A do retorno da API; acima de 2.000 o comando falha pedindo modelo menor (limite do HNSW para `vector` no pgvector — conferir na execução) | Índice HNSW obrigatório (RF05) | n |
 | bge-m3 | Vetor denso via sentence-transformers, sem prefixo, gerado no Colab/Kaggle com GPU e trazido como parquet | PRD | y |
 | Listas da híbrida | `n_lex = 100`, `n_densa = 100`, `k_rrf = 60`, todos configuráveis | PRD (k = 60, tamanhos configuráveis) | n |
-| BM25 de referência | `bm25s` sobre `ENUNCIADO + EXCERTO`, tokenização alinhada ao artigo quando o artigo descrever; senão minúsculas + stopwords em português, sem stemming | Comparação direta com o artigo | n |
+| BM25 de referência | `bm25s` com `k1=1.2`, `b=0.75`, `method="lucene"`, sobre `ENUNCIADO + EXCERTO`; tokenização alinhada ao artigo quando descrita, senão minúsculas + stopwords em português, sem stemming | k1 e b conferidos no artigo; variante e tokenização não confirmadas são diferenças explícitas, sem alegar reprodução exata | y (parâmetros; tokenização: n) |
 | Latência | Uma rodada de aquecimento com 10 consultas descartada; depois as 150 consultas uma vez; inclui codificação da consulta; exclui LLM | Medida repetível em CPU | n |
 | Recall do HNSW | Recall@`n_trechos` (300) dos trechos, índice vs `enable_indexscan = off`, para `ef_search` ∈ {40, 100, 200, 400} | PRD pede recall contra busca exata | n |
 | Revisão manual de Julgados | Para o par (modo, modelo) com menor Julgados@10 médio, 20 consultas sorteadas com semente 42 (7 G1, 7 G2, 6 G3); o autor dá nota 0–3 aos documentos não julgados do top 10 | PRD: "revisão manual de 20 consultas" | n |
@@ -56,7 +56,7 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 **Acceptance Criteria** (RF03):
 
 1. QUANDO `embeddar --modelo bge-m3 --dispositivo cuda` roda no Colab ENTÃO o sistema DEVE gravar `bge-m3.parquet` no mesmo formato do e5-base (trecho_id, sha1, vetor normalizado de 1.024 dimensões).
-2. QUANDO o parquet está em `data/cache/emb/` e `ingerir --modelos e5-base,bge-m3` roda ENTÃO o sistema DEVE carregar `emb_bge_m3` sem recodificar nenhum trecho cujo sha1 bate.
+2. QUANDO o parquet está em `data/cache/emb/`, tem identidade de codificação compatível e `ingerir --modelos e5-base,bge-m3` roda ENTÃO o sistema DEVE carregar `emb_bge_m3` sem recodificar nenhum trecho cujo sha1 bate.
 3. QUANDO o parquet tem sha1 diferente para um trecho ENTÃO o sistema DEVE recodificar esse trecho localmente e registrar a quantidade no log.
 4. `notebooks/gerar_embeddings_colab.ipynb` DEVE conter só: clonar o repositório, instalar, rodar `embeddar` e baixar o parquet.
 
@@ -108,21 +108,24 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 4. QUANDO `embeddar --modelo jina` roda sem `--confirmar` ENTÃO o sistema DEVE imprimir a estimativa e sair sem gerar.
 5. QUANDO a API responde 429 ou 5xx ENTÃO o sistema DEVE tentar de novo até 5 vezes com espera exponencial (1, 2, 4, 8, 16 s) e, se falhar, sair com código ≠ 0 mantendo no parquet os lotes já gerados.
 6. QUANDO o comando roda de novo depois de uma falha ENTÃO o sistema DEVE retomar só os trechos ausentes do cache.
-7. QUANDO o `JINA_MODEL` atual difere do gravado em `modelo_emb` ENTÃO `ingerir` e a busca com `jina` DEVEM falhar com mensagem pedindo para regenerar.
+7. QUANDO a identidade atual da Jina diverge dos metadados do parquet ENTÃO `embeddar` sem `--regenerar` e `ingerir` DEVEM rejeitar o cache antes de reutilizar vetores, inclusive sem banco ou com banco vazio, mesmo que dimensão e textos coincidam. Parquet sem metadados também DEVE ser rejeitado.
+8. QUANDO a identidade do cache validado diverge da identidade publicada em `modelo_emb` ENTÃO busca e ingestão normal DEVEM rejeitar a configuração. Após gerar um cache compatível, `ingerir --modelos jina --substituir-modelo` DEVE substituir tabela, índice e metadados na mesma transação, inclusive se a dimensão mudou; falha DEVE preservar a versão anterior.
+9. `ingerir --modelos jina` DEVE apenas importar um cache completo e validado para os trechos atuais. Se faltarem vetores, DEVE pedir `embeddar --modelo jina --confirmar`, sem chamar a API nem consumir tokens implicitamente.
 
-**Independent Test**: Testes unitários com cliente HTTP falso (429 duas vezes e depois 200; falha definitiva; retomada).
+**Independent Test**: Cliente falso para retry e retomada; cache do modelo A com configuração B de mesma dimensão rejeitado sem banco e na primeira ingestão; substituição explícita bem-sucedida e rollback de falha simulada.
 
 ---
 
 ### P2: BM25 de referência (RF10)
 
-**User Story**: Como avaliador, quero um BM25 calculado do mesmo jeito que o do artigo, para saber se a diferença vem do método ou da implementação.
+**User Story**: Como avaliador, quero um BM25 com os parâmetros publicados no artigo e diferenças de preparação explícitas, para interpretar a comparação.
 
 **Acceptance Criteria**:
 
 1. QUANDO `avaliar` roda ENTÃO o modo `bm25` DEVE aparecer em `metricas.csv` com `modelo = "-"`.
-2. O índice BM25 DEVE ser salvo em `data/cache/bm25/` e reaproveitado quando o hash do corpus não mudou.
-3. A tokenização usada DEVE estar descrita no README e na docstring do módulo.
+2. O índice BM25 DEVE ser salvo em `data/cache/bm25/` e reaproveitado apenas se corpus, tokenização e parâmetros de pontuação mantiverem a mesma identidade.
+3. Tokenização, variante e parâmetros usados DEVEM estar descritos no README e na docstring, distinguindo o que foi confirmado no artigo das escolhas do projeto.
+4. A construção DEVE passar explicitamente `k1=1.2`, `b=0.75` e `method="lucene"` ao `bm25s`; não DEVE depender dos valores padrão da biblioteca. Mudança de qualquer parâmetro ou da tokenização DEVE invalidar o índice salvo.
 
 ---
 
@@ -144,19 +147,20 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 | --------- | ---------- |
 | Input validation & bounds | Slug validado no registro; dimensão Jina ≤ 2.000; `n_lex`, `n_densa` ≥ k |
 | Failure / partial-failure states | Jina: lotes gravados incrementalmente no parquet; falha preserva progresso (P2 Jina 5) |
-| Idempotency / retry / duplicate handling | Cache por sha1 para todos os modelos; retomada da Jina; índice BM25 por hash do corpus |
+| Idempotency / retry / duplicate handling | Identidade no parquet antes do sha1 do texto; retomada Jina somente na mesma identidade; cache BM25 identificado por corpus, tokenização e pontuação |
 | Auth boundaries & rate limits | `JINA_API_KEY` só lida de ambiente, nunca logada; retry exponencial em 429 |
 | Concurrency / ordering | N/A because comandos são de processo único; desempate determinístico do RRF |
-| Data lifecycle / expiry | Parquets e índice BM25 em `data/cache/`, fora do git; `modelo_emb` registra origem dos vetores |
+| Data lifecycle / expiry | Parquets e índice BM25 em `data/cache/`, fora do git; `modelo_emb` publica identidade apenas de modelos com vetores válidos para todos os trechos atuais |
 | Observability | Log de progresso por lote; tokens consumidos pela Jina impressos ao fim; `avisos.txt` |
 | External-dependency failure | API Jina fora do ar: retry e saída com código ≠ 0; busca padrão não depende dela (AD-001) |
-| State-transition integrity | Troca de `JINA_MODEL` sem regenerar é bloqueada (P2 Jina 7) |
+| State-transition integrity | Regeneração de cache e substituição de modelo explícitas; publicação atômica. Reingestão invalida modelos não atualizados que ficaram sem vetores válidos para algum trecho atual |
 
 ---
 
 ## Edge Cases
 
 - QUANDO um modelo não tem tabela `emb_<slug>` carregada ENTÃO `avaliar` DEVE pulá-lo e registrar em `avisos.txt`, sem falhar.
+- QUANDO uma reingestão altera/adiciona trechos sem atualizar um modelo já carregado ENTÃO sua linha de disponibilidade em `modelo_emb` DEVE ser removida na transação; avaliação e API DEVEM tratá-lo como indisponível até uma carga completa e compatível.
 - QUANDO a densa retorna menos de `n_densa` documentos (muitos trechos do mesmo documento) ENTÃO a híbrida DEVE funcionar com a lista menor.
 - QUANDO `results/artigo.csv` não existe ENTÃO `comparacao.md` DEVE ser gerado só com nossas linhas e um aviso.
 
@@ -179,6 +183,6 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 
 ## Success Criteria
 
-- [ ] Tabela completa: 3 modos × ≥ 2 modelos × 3 grupos + BM25, ao lado do artigo (critério de aceite do PRD).
+- [ ] Tabela completa: `(2 + 2 × M) × 3` linhas para M ≥ 2 modelos, sem duplicar lexical/BM25 por modelo; 18 linhas com dois modelos, 24 com três, ao lado do artigo.
 - [ ] Meta mínima: algum modo com nDCG@10 > 27,5 no G1; se nenhum, `analise_erros.ipynb` explica por quê.
 - [ ] Recall do HNSW ≥ 95% com o `ef_search` escolhido, ou troca documentada em `avisos.txt` e no README.

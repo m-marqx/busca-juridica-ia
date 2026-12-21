@@ -53,7 +53,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ### Phase 2: Integração (Sequential)
 
 ```
-T2 ──→ T6 ──→ T7 (+T1) ──→ T8 (+T4) ──→ T9 ──→ T10
+T2, T3 ──→ T6 ──→ T7 (+T1) ──→ T8 (+T4, T5) ──→ T9 ──→ T10
 ```
 
 ### Phase 3: Dados reais e análise (Sequential)
@@ -68,6 +68,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T1: Função RRF [P]
 
+**Effort**: medium
 **What**: `busca.rrf(listas, k=60)`.
 **Where**: `src/projeto_b/busca.py`, `tests/unit/test_rrf.py`
 **Depends on**: None (feature 01)
@@ -88,6 +89,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T2: Registro de bge-m3 e jina [P]
 
+**Effort**: medium
 **What**: Entradas `bge-m3` e `jina` em `modelos.py`; `modelo_id` da Jina lido de `JINA_MODEL`.
 **Where**: `src/projeto_b/modelos.py`, `tests/unit/test_modelos.py`
 **Depends on**: None
@@ -108,6 +110,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T3: Cliente Jina com retry e estimativa [P]
 
+**Effort**: high
 **What**: `jina.codificar` e `jina.estimar`.
 **Where**: `src/projeto_b/jina.py`, `tests/unit/test_jina.py`
 **Depends on**: None
@@ -130,6 +133,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T4: Judged@10 nas métricas [P]
 
+**Effort**: high
 **What**: Acrescentar `Judged@10` em `avaliacao.metricas`.
 **Where**: `src/projeto_b/avaliacao.py`, `tests/unit/test_metricas.py`
 **Depends on**: None
@@ -149,7 +153,8 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T5: BM25 de referência [P]
 
-**What**: `bm25.construir` e `BM25Ref.buscar` com cache por hash do corpus; tokenização alinhada ao artigo (ler a seção de métodos de arXiv:2503.08379).
+**Effort**: xhigh
+**What**: `bm25.construir` e `BM25Ref.buscar` com `k1=1.2`, `b=0.75`, `method="lucene"` explícitos; cache identificado por corpus, tokenização e pontuação. Registrar diferenças de preparação não confirmadas no artigo.
 **Where**: `src/projeto_b/bm25.py`, `tests/unit/test_bm25.py`
 **Depends on**: None
 **Requirement**: RF10
@@ -159,6 +164,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 **Done when**:
 - [ ] Mini-corpus: consulta com termo exclusivo de um documento → esse documento em 1º
 - [ ] 2ª construção com mesmo corpus lê o cache (sem reindexar); corpus alterado reindexa
+- [ ] Construtor recebe explicitamente k1=1.2, b=0.75 e method=lucene; trocar parâmetro ou tokenização invalida cache mesmo com corpus idêntico
 - [ ] Tokenização documentada na docstring
 - [ ] Gate check passes: quick
 - [ ] Test count: ≥ 3 tests pass
@@ -170,17 +176,22 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T6: Provedores no gerador de embeddings e tabela `modelo_emb`
 
-**What**: `embeddings.gerar` despacha para sentence-transformers (com `--dispositivo`) ou Jina; gravação incremental no parquet; tabela `modelo_emb`; checagem de `JINA_MODEL` divergente na ingestão.
-**Where**: `src/projeto_b/embeddings.py`, `src/projeto_b/ingestao.py`, `sql/schema.sql`, `tests/integration/test_ingestao_modelos.py`
-**Depends on**: T2
-**Requirement**: RF03.1–RF03.3, RF04 (P2 Jina 6, 7)
+**Effort**: high
+**What**: `embeddings.gerar` despacha para sentence-transformers (com `--dispositivo`) ou Jina; persiste cada lote com identidade no parquet; `modelo_emb` publica identidade e disponibilidade. Acrescentar flags de estimativa/confirmação/regeneração e `ingerir --substituir-modelo` à CLI; importar Jina sem chamadas remotas na ingestão.
+**Where**: `src/projeto_b/embeddings.py`, `src/projeto_b/ingestao.py`, `src/projeto_b/__main__.py`, `sql/schema.sql`, `tests/integration/test_ingestao_modelos.py`
+**Depends on**: T2, T3
+**Requirement**: RF03.1–RF03.3, RF04 (P2 Jina 3–9), edge case de modelo incompleto após reingestão
 
 **Tools**: MCP: Context7 (sentence-transformers device) · Skill: NONE
 
 **Done when**:
-- [ ] Parquet gerado "em outro ambiente" (fixture) carrega com 0 recodificações; sha1 alterado → recodifica 1
+- [ ] Parquet local compatível gerado "em outro ambiente" carrega com 0 recodificações; sha1 alterado → recodifica 1; identidade ausente/divergente → rejeição
 - [ ] Falha da Jina simulada no meio → parquet mantém lotes já feitos; nova execução codifica só o resto
-- [ ] `JINA_MODEL` diferente do gravado → ingestão falha com mensagem de regeneração
+- [ ] Cache Jina A com configuração B da mesma dimensão é rejeitado sem banco e na primeira carga; a identidade é lida do parquet, nunca inferida da variável de ambiente
+- [ ] Regeneração com confirmação grava identidade B sem reutilizar vetores A; interrupção preserva cada lote B já concluído e retoma sem `--regenerar`
+- [ ] Cache B validado com banco A: ingestão normal rejeita; `--substituir-modelo` troca vetores/índice/metadados atomicamente, incluindo mudança de dimensão; falha simulada mantém A completo
+- [ ] Ingestão Jina com cache incompleto faz 0 chamadas HTTP; flags `--estimar`, `--confirmar`, `--dispositivo` e `--regenerar` chegam ao fluxo correto
+- [ ] Reingestão que altera um trecho com e5-base e bge-m3 carregados, atualizando só e5-base, invalida o vetor bge-m3 antigo e sua disponibilidade; avaliação pula o modelo até completar nova carga
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 4 tests pass
 
@@ -191,6 +202,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T7: Busca híbrida
 
+**Effort**: high
 **What**: `busca.hibrida` sobre `lexical` + `densa` + `rrf`.
 **Where**: `src/projeto_b/busca.py`, `tests/integration/test_busca_hibrida.py`
 **Depends on**: T6, T1
@@ -211,9 +223,10 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T8: Avaliação completa e latência
 
+**Effort**: high
 **What**: `avaliar` cobre lexical, bm25, densa e híbrida para todo modelo carregado, com `Judged@10` e `results/latencia.csv`.
 **Where**: `src/projeto_b/avaliacao.py`, `tests/integration/test_avaliar.py`
-**Depends on**: T7, T4
+**Depends on**: T7, T4, T5
 **Requirement**: RF09.1, RF09.2, edge case de modelo sem tabela
 
 **Tools**: MCP: NONE · Skill: NONE
@@ -221,6 +234,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 **Done when**:
 - [ ] Mini-corpus com e5-base e um 2º modelo falso: linhas = (lexical + bm25 + 2×densa + 2×hibrida) × 3 grupos
 - [ ] Modelo registrado sem tabela é pulado com aviso
+- [ ] Modelo com tabela mas sem linha de disponibilidade em `modelo_emb` também é pulado; empates do RRF/BM25 preservam a ordem de `busca.*` nas métricas
 - [ ] `latencia.csv` com p50 ≤ p95 para cada linha
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 3 tests pass
@@ -232,6 +246,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T9: Recall do HNSW e escolha do `ef_search`
 
+**Effort**: xhigh
 **What**: `busca.densa_trechos` (índice/exata) e `avaliar --hnsw` gravando `hnsw_recall.csv` e a regra de escolha do `ef_search`.
 **Where**: `src/projeto_b/busca.py`, `src/projeto_b/avaliacao.py`, `tests/integration/test_hnsw.py`
 **Depends on**: T8
@@ -253,6 +268,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T10: Tabela comparativa com o artigo
 
+**Effort**: medium
 **What**: `results/artigo.csv` transcrito do artigo (todas as linhas da tabela de resultados; nenhuma estimada) e geração de `results/comparacao.md`.
 **Where**: `results/artigo.csv`, `src/projeto_b/avaliacao.py`, `tests/integration/test_comparacao.py`
 **Depends on**: T9
@@ -273,6 +289,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T11: Notebook do Colab e geração do bge-m3
 
+**Effort**: medium
 **What**: `notebooks/gerar_embeddings_colab.ipynb` e execução real; parquet do bge-m3 trazido para `data/cache/emb/`.
 **Where**: `notebooks/gerar_embeddings_colab.ipynb`
 **Depends on**: T6
@@ -293,6 +310,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T12: Geração Jina (estimar → confirmar → carregar)
 
+**Effort**: medium
 **What**: Rodar `embeddar --modelo jina --estimar`, decidir com o usuário se a cota comporta, rodar com `--confirmar`, `ingerir --modelos e5-base,bge-m3,jina`.
 **Where**: `results/jina_uso.json` (versionado: `JINA_MODEL`, dimensão, trechos, tokens consumidos); `data/cache/emb/jina.parquet` fica fora do git
 **Depends on**: T11, T3
@@ -313,6 +331,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T13: Avaliação completa no JurisTCU
 
+**Effort**: medium
 **What**: `avaliar --hnsw` no corpus completo; atualizar `EF_SEARCH` com a escolha; rodar `avaliar` de novo; versionar CSVs e `comparacao.md`.
 **Where**: `results/`, `src/projeto_b/modelos.py`
 **Depends on**: T12, T5, T10
@@ -321,7 +340,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] `metricas.csv` com 3 modos × 3 modelos × 3 grupos + bm25 + lexical
+- [ ] `metricas.csv` com 24 linhas: (lexical + bm25 + 3×densa + 3×hibrida) × 3 grupos; sem duplicar lexical/bm25 por modelo
 - [ ] `EF_SEARCH` gravado por modelo; recall ≥ 0,95 ou aviso documentado
 - [ ] Resultado da meta mínima (nDCG@10 G1 > 27,5?) anotado na mensagem do commit
 - [ ] Gate check passes: build
@@ -333,6 +352,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T14: Revisão manual do gabarito
 
+**Effort**: low
 **What**: `avaliar --revisao` gera `revisao_julgados.csv` (20 consultas); o usuário preenche `nota_manual`; rodar de novo para o percentual.
 **Where**: `src/projeto_b/avaliacao.py`, `tests/integration/test_revisao.py`, `results/revisao_julgados.csv`
 **Depends on**: T13
@@ -354,6 +374,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ### T15: Notebook de análise de erros
 
+**Effort**: medium
 **What**: `notebooks/analise_erros.ipynb` conforme P2 Análise 3.
 **Where**: `notebooks/analise_erros.ipynb`
 **Depends on**: T14
@@ -375,7 +396,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ```
 Phase 1:  { T1 [P], T2 [P], T3 [P], T4 [P], T5 [P] }
-Phase 2:  T2 → T6 → T7 (+T1) → T8 (+T4) → T9 → T10
+Phase 2:  T2, T3 → T6 → T7 (+T1) → T8 (+T4, T5) → T9 → T10
 Phase 3:  T6 → T11 → T12 (+T3) → T13 (+T5, T10) → T14 → T15
 ```
 
@@ -396,9 +417,9 @@ Phase 3:  T6 → T11 → T12 (+T3) → T13 (+T5, T10) → T14 → T15
 | Task | Depends On (task body) | Diagram Shows | Status |
 | ---- | ---------------------- | ------------- | ------ |
 | T1–T5 | None | Phase 1 sem setas | ✅ Match |
-| T6 | T2 | T2 → T6 | ✅ Match |
+| T6 | T2, T3 | T2, T3 → T6 | ✅ Match |
 | T7 | T6, T1 | T6 → T7 (+T1) | ✅ Match |
-| T8 | T7, T4 | T7 → T8 (+T4) | ✅ Match |
+| T8 | T7, T4, T5 | T7 → T8 (+T4, T5) | ✅ Match |
 | T9 | T8 | T8 → T9 | ✅ Match |
 | T10 | T9 | T9 → T10 | ✅ Match |
 | T11 | T6 | T6 → T11 | ✅ Match |

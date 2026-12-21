@@ -15,10 +15,10 @@ graph LR
     P[pergunta] --> H[busca.hibrida k=5]
     H -->|vazio| R0[recusa sem LLM]
     H --> PR[rag.montar_prompt]
-    PR --> C{cache llm<br/>sha256}
+    PR --> C{cache llm<br/>modelo + prompts + parâmetros}
     C -->|hit| PA
     C -->|miss| L1[OpenRouter<br/>OPENROUTER_MODEL]
-    L1 -->|429/5xx/timeout| L2[OPENROUTER_MODEL_FALLBACK]
+    L1 -->|429/5xx/timeout e permitir_fallback| L2[OPENROUTER_MODEL_FALLBACK]
     L1 & L2 --> GR[grava cache]
     GR --> PA[rag.analisar_resposta<br/>citações, recusa]
     PA --> OUT[RespostaRAG]
@@ -45,9 +45,12 @@ graph LR
 - **Purpose**: Chamar o OpenRouter com cache e fallback.
 - **Location**: `src/projeto_b/llm.py`
 - **Interfaces**:
-  - `gerar(sistema: str, usuario: str, modelo: str | None = None) -> Geracao` — `Geracao(texto, modelo, tokens_entrada, tokens_saida, do_cache: bool)`
+  - `gerar(sistema: str, usuario: str, modelo: str | None = None, permitir_fallback: bool = True, parametros: dict | None = None) -> Geracao` — `Geracao(texto, modelo, tokens_entrada, tokens_saida, do_cache: bool, geracao_id: str)`
+  - `identidade_geracao(modelo, sistema, usuario, parametros) -> str` — sha256 de JSON canônico com versão do formato e os argumentos; parâmetros resolvidos incluem temperature, max_tokens e qualquer opção de raciocínio enviada
   - `class LLMIndisponivel(Exception)` — com `status: int | None`
-- **Notas**: `temperature=0`, `max_tokens=600`, `timeout=60`; cache em `data/cache/llm/<sha256(modelo\nsistema\nusuario)>.json` escrito em arquivo temporário + `os.replace`; sem retry além do fallback único (o limite por minuto é tratado pelo chamador).
+- **Notas**: padrões temperature=0, max_tokens=600, timeout=60; cache em `data/cache/llm/<geracao_id>.json`, escrito por temporário + `os.replace`, incluindo identidade completa e modelo efetivo no conteúdo. Validar metadados no cache hit; ignorar formato antigo/incompatível. A mesma função de identidade é usada na avaliação.
+- **Fallback e cache**: consultar/gravar a chave de cada modelo efetivamente tentado. Uma resposta do reserva nunca é gravada sob a chave do principal. Com `permitir_fallback=false`, não consultar cache do reserva nem chamá-lo. Com modelo explícito, apenas a variável correspondente a esse modelo e a chave precisam existir; não exigir `OPENROUTER_MODEL` para avaliar exclusivamente o reserva.
+- **Limite**: desabilitar retries automáticos do SDK e controlar ≥ 4 s entre inícios de tentativas remotas no cliente, incluindo o fallback, com relógio monotônico e proteção contra concorrência no processo. Cache hit não espera. Isso cobre API e avaliação no mesmo caminho; não coordena processos separados, que devem ser executados sem tráfego concorrente durante o benchmark.
 - **Dependencies**: `openai`
 
 ### rag
@@ -58,7 +61,8 @@ graph LR
   - `RECUSA: str` — frase fixa
   - `montar_prompt(pergunta: str, docs: list[Documento]) -> tuple[str, str]`
   - `analisar_resposta(texto: str, docs: list[Documento]) -> Analise` — `citacoes`, `citacoes_invalidas`, `recusou`, `sem_citacao`
-  - `responder(conn, pergunta: str, modelo_emb="e5-base", modelo_llm: str | None = None) -> RespostaRAG`
+  - `recuperar_documentos(conn, pergunta, modelo_emb="e5-base") -> list[Documento]` — busca híbrida e leitura dos cinco documentos, compartilhada por responder e avaliação
+  - `responder(conn, pergunta: str, modelo_emb="e5-base", modelo_llm: str | None = None, permitir_fallback: bool = True, parametros: dict | None = None, documentos_preparados: list[Documento] | None = None) -> RespostaRAG` — None chama recuperar_documentos; lista fornecida é usada diretamente, inclusive lista vazia. O parâmetro é interno, não aceito no corpo HTTP
 - **Regex de citação**: `\[(\d+(?:\s*,\s*\d+)*)\]`
 - **Prompt de sistema (rascunho)**:
   > Você é um assistente de pesquisa de jurisprudência do TCU. Responda em português, em no máximo 5 frases, usando apenas os documentos numerados fornecidos. Depois de cada afirmação, cite o documento entre colchetes, por exemplo [2]. Não use conhecimento externo. Se os documentos não sustentarem uma resposta, responda exatamente: "Não encontrei base na jurisprudência recuperada para responder a esta pergunta."
@@ -68,9 +72,12 @@ graph LR
 - **Purpose**: `avaliar-rag` e `avaliar-rag --revisao`.
 - **Location**: `src/projeto_b/avaliacao_rag.py`
 - **Interfaces**:
-  - `avaliar_rag(modelo_llm: Literal["principal", "fallback"] = "principal", revisao: bool = False) -> int` — retorna código de saída (0, ou 2 na cota)
+  - `avaliar_rag(modelo_llm: Literal["principal", "fallback"] = "principal", revisao: bool = False) -> int` — retorna 0 em sucesso, 2 em 429 e 1 em outras falhas
   - `precisao_citacoes(respostas, qrels) -> dict`
-- **Notas**: `time.sleep` para manter ≥ 4 s entre chamadas não cacheadas; `rag_respostas.jsonl` com uma linha por (modelo_llm, consulta_id), lido na retomada.
+- **Modelo fixo**: resolver principal/reserva para um slug concreto uma vez por rodada e chamar `rag.responder` com esse slug e `permitir_fallback=false`. Exigir modelo efetivo igual ao alvo em toda geração; recusa sem LLM pode ter modelo efetivo null. A API continua usando o padrão `permitir_fallback=true` da mesma função (AD-004).
+- **Identidade e retomada**: antes de gerar respostas, calcular `execucao_id` por JSON canônico do slug alvo, parâmetros resolvidos, configuração de recuperação, hash do gabarito e lista ordenada de `(consulta_id, geracao_id)` dos prompts/contextos atuais. Para isso, reutilizar `rag.recuperar_documentos` e `rag.montar_prompt`; `rag.responder` deve receber/reutilizar essa mesma recuperação preparada, sem buscar novamente durante a rodada. Guardar a identidade mesmo nas recusas sem LLM. Não alterar corpus/índice durante a avaliação.
+- `rag_respostas.jsonl` tem uma linha por `(execucao_id, consulta_id)` e guarda `geracao_id`, `modelo_alvo` e modelo efetivo. Retomar somente essa execução; mudança de max_tokens, raciocínio, prompts, documentos recuperados ou gabarito produz outra identidade. Escrita interrompida não pode invalidar linhas já concluídas: detectar e descartar somente a última linha incompleta antes de retomar.
+- `rag_metricas.csv` recebe upsert por execucao_id somente após as 60 respostas completas (ou conjunto reduzido da fixture). `rag_revisao.csv` usa `(execucao_id, consulta_id)` e preserva outras execuções/notas. Revisão padrão seleciona a execução completa da configuração/modelo escolhido; nunca mistura principal e reserva nem configurações antigas. O cliente LLM controla o intervalo, sem segundo sleep no avaliador.
 
 ### CLI (modificado)
 
@@ -98,14 +105,14 @@ class RespostaRAG:
     sem_citacao: bool
     citacoes_invalidas: int
     modelo_llm: str | None         # None quando recusou sem chamar o LLM
-    uso: dict                      # tokens_entrada, tokens_saida, do_cache
+    uso: dict                      # tokens_entrada, tokens_saida, do_cache; geracao_id quando houve LLM
 ```
 
 ```text
-data/cache/llm/<sha256>.json      {modelo, texto, tokens_entrada, tokens_saida, criado_em}
-results/rag_respostas.jsonl       uma RespostaRAG por linha + consulta_id, grupo, modelo_alvo
-results/rag_metricas.csv          ver spec RF12.3 (+ pct_fiel, pct_citacoes_corretas)
-results/rag_revisao.csv           consulta_id, pergunta, resposta, citacoes, fiel, citacoes_corretas, observacao
+data/cache/llm/<geracao_id>.json  {versao_formato, modelo, sistema, usuario, parametros, texto, tokens_entrada, tokens_saida, criado_em}
+results/rag_respostas.jsonl       uma RespostaRAG por linha + execucao_id, geracao_id, consulta_id, grupo, modelo_alvo
+results/rag_metricas.csv          ver spec RF12.3; chave execucao_id (+ pct_fiel, pct_citacoes_corretas)
+results/rag_revisao.csv           execucao_id, modelo_alvo, consulta_id, pergunta, resposta, citacoes, fiel, citacoes_corretas, observacao
 tests/fixtures/fora_dominio.json  ["...", x10]
 ```
 
@@ -115,9 +122,9 @@ tests/fixtures/fora_dominio.json  ["...", x10]
 
 | Error Scenario | Handling | User Impact |
 | -------------- | -------- | ----------- |
-| Variáveis do OpenRouter ausentes | `LLMIndisponivel` com nome da variável | Avaliação sai ≠ 0; API → 503 (feature 04) |
-| 429/5xx/timeout no principal | Uma tentativa no fallback | Transparente; `modelo_llm` mostra quem respondeu |
-| Falha dupla | `LLMIndisponivel(status)` | Avaliação: código 2 + progresso salvo |
+| Chave ou variável do modelo selecionado ausente | `LLMIndisponivel` com nome da variável | Avaliação sai ≠ 0; API → 503 (feature 04) |
+| 429/5xx/timeout no principal | Fallback apenas se permitir_fallback=true | Atendimento registra modelo efetivo; avaliação não troca de modelo |
+| Tentativas permitidas esgotadas | `LLMIndisponivel(status)` | Avaliação salva progresso; 429 → exit 2, timeout/5xx → exit 1 |
 | Resposta vazia | `sem_citacao = true` | Contada como falha na métrica |
 | Busca sem documentos | Recusa sem LLM | Recusa padrão |
 
@@ -127,9 +134,9 @@ tests/fixtures/fora_dominio.json  ["...", x10]
 
 | Concern | Location | Impact | Mitigation |
 | ------- | -------- | ------ | ---------- |
-| Limite de 20 req/min e cota de 1.000 req/dia (10 créditos comprados, confirmado em 2026-12-21) | `avaliacao_rag` | Sem impacto esperado: 2 modelos × 60 chamadas cabem num dia | Intervalo de 4 s entre chamadas; cache + retomada para falhas do provedor |
+| Limite de 20 req/min e cota de 1.000 req/dia (10 créditos comprados, confirmado em 2026-12-21) | `llm` | 2 modelos × 60 chamadas cabem num dia sem outras cargas | ≥ 4 s por tentativa remota no cliente; avaliação sem tráfego concorrente; cache + retomada |
 | Modelos gratuitos mudam ou saem do catálogo | `OPENROUTER_MODEL` | Resposta diferente ou 404 | Slug por variável; cache preserva a avaliação feita; registrar o slug em `rag_metricas.csv` |
-| Modelo de raciocínio pode gastar `max_tokens` pensando e devolver conteúdo vazio | `llm.gerar` | Respostas vazias | Detectado como `sem_citacao`; se acontecer, subir `max_tokens` ou desativar raciocínio via parâmetro do OpenRouter (verificar na documentação na T1) |
+| Modelo de raciocínio pode gastar `max_tokens` pensando e devolver conteúdo vazio | `llm.gerar` | Respostas vazias | Detectar sem_citacao; alterar max_tokens/raciocínio após conferir a documentação. A nova configuração muda geracao_id e execucao_id, sem reaproveitar a avaliação/revisão antiga |
 | Prompt injection dentro do excerto | `montar_prompt` | Resposta desviada | Baixo (fonte é jurisprudência oficial); documentos ficam no prompt do usuário, delimitados, e as regras no prompt de sistema |
 | Precisão das citações depende de gabarito incompleto | métrica | Subestima a qualidade | Reportar `pct_citacoes_nao_julgadas` e a revisão manual |
 
@@ -140,5 +147,5 @@ tests/fixtures/fora_dominio.json  ["...", x10]
 | Decision | Choice | Rationale |
 | -------- | ------ | --------- |
 | Recusa | Frase fixa detectada por prefixo | Testável; sem segundo LLM como juiz |
-| Fallback | Uma tentativa, sem backoff | Mantém a API rápida; cota diária não melhora com espera |
-| Cache | Arquivo por hash | Simples, sem tabela nova; atômico por `os.replace` |
+| Fallback | Uma tentativa no atendimento, desabilitado na avaliação | Resiliência sem contaminar a comparação entre modelos |
+| Cache | Arquivo por hash de modelo efetivo, prompts e parâmetros | Mudar a geração invalida o cache; escrita atômica por os.replace |
