@@ -89,10 +89,10 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 - Skill: NONE
 
 **Done when**:
-- [ ] `uv sync` instala dependências fixadas: sqlalchemy, psycopg[binary], pgvector, pandas, pyarrow, numpy, huggingface_hub, sentence-transformers, ir_measures; dev: pytest, ruff
-- [ ] `[tool.pytest.ini_options] markers = ["integration: precisa de PostgreSQL"]`
-- [ ] Gate check passes: `uv run ruff check . && uv run pytest -m "not integration" -q`
-- [ ] Test count: 1 test passes
+- [x] `uv sync` instala dependências fixadas: sqlalchemy, psycopg[binary], pgvector, pandas, pyarrow, numpy, huggingface_hub, sentence-transformers, ir_measures; dev: pytest, ruff
+- [x] `[tool.pytest.ini_options] markers = ["integration: precisa de PostgreSQL"]`
+- [x] Gate check passes: `uv run ruff check . && uv run pytest -m "not integration" -q`
+- [x] Test count: 1 test passes
 
 **Tests**: none (config) — o smoke test só prova o gate
 **Gate**: quick (Compose só passa a existir na T2)
