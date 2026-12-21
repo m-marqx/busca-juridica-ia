@@ -72,6 +72,11 @@ Conferir via Context7, antes de codificar, a assinatura atual de `hf_hub_downloa
   - `ler(raw: Path) -> Corpus` — `Corpus(docs: DataFrame, consultas: DataFrame, qrels: DataFrame)` com colunas renomeadas para o esquema (`id`, `numacordao`, ...)
   - `validar(c: Corpus) -> None` — levanta `DadosInvalidos(msg)` com contagem e até 20 exemplos
 - **Constantes**: `DATASET = "LeandroRibeiro/JurisTCU"`, `REVISAO = "<commit hash>"` (preenchido na T6), mapeamento de colunas lido do cabeçalho real
+- **Mapeamento real** (T5, revisão `3315ff726bd0870cf857623a4c88860c9c60ec6a`; arquivos na raiz do repositório; UTF-8 sem BOM, vírgula, LF; constantes `COLUNAS_DOC`, `COLUNAS_CONSULTA`, `COLUNAS_QREL`, `GRUPOS` em `dados.py`):
+  - `doc.csv` (21 colunas): `KEY→id`, `NUMACORDAO→numacordao`, `ANOACORDAO→anoacordao`, `AREA→area`, `TEMA→tema`, `SUBTEMA→subtema`, `ENUNCIADO→enunciado`, `EXCERTO→excerto`. As demais (`COLEGIADO`, `NUMSUMULA`, `DATASESSAOFORMATADA`, ... `PARADIGMATICO`) são descartadas. `NUMACORDAO`/`ANOACORDAO` vêm como `"358.0"`/`"2020.0"` e são nulos em 207 linhas: `numacordao` vira texto sem `.0`, `anoacordao` vira inteiro anulável. Campo vazio vira nulo (`EXCERTO` vazio = sem excerto); `ENUNCIADO` e `EXCERTO` trazem HTML (`<b>`, `</p><p>`), mantido como está.
+  - `query.csv`: `ID→id`, `TEXT→texto`, `SOURCE→grupo` (ver regra do grupo em Data Models).
+  - `qrel.csv`: `QUERY_ID→consulta_id`, `DOC_ID→documento_id`, `SCORE→nota` (inteiro). `ENGINE` e `RANK` são descartadas.
+  - IDs são lidos como texto. Contagem de IDs faltantes em `validar` = IDs distintos; notas inválidas = linhas.
 - **Dependencies**: `huggingface_hub`, `pandas`
 
 ### fatiamento
@@ -239,6 +244,8 @@ CREATE INDEX IF NOT EXISTS trecho_documento ON trecho (documento_id);
 ```
 
 O grupo da consulta (G1/G2/G3) vem de `query.csv`; se o arquivo não tiver a coluna, a T5 deriva da faixa de IDs documentada no artigo e registra a regra aqui.
+
+**Regra do grupo (T5)**: `query.csv` não tem coluna de grupo; a coluna `SOURCE` o identifica, conforme o README do dataset: `"search log"` → G1 (consultas reais), `"expression from LLM question"` → G2 (palavras-chave sintéticas), `"LLM"` → G3 (perguntas completas). Na revisão fixada isso coincide com os IDs 1–50, 51–100 e 101–150. `SOURCE` desconhecido levanta `DadosInvalidos`.
 
 ---
 

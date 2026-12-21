@@ -181,11 +181,11 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: Context7 (huggingface_hub) · Skill: NONE
 
 **Done when**:
-- [ ] Mapeamento de colunas real documentado em `dados.py` e no design
-- [ ] `validar` levanta `DadosInvalidos` para documento_id faltante, consulta_id faltante e nota 4, com contagem e no máximo 20 exemplos
-- [ ] Mini-corpus válido passa sem erro
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 6 tests pass
+- [x] Mapeamento de colunas real documentado em `dados.py` e no design
+- [x] `validar` levanta `DadosInvalidos` para documento_id faltante, consulta_id faltante e nota 4, com contagem e no máximo 20 exemplos
+- [x] Mini-corpus válido passa sem erro
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 6 tests pass
 
 **Tests**: unit
 **Gate**: quick
