@@ -164,3 +164,28 @@ def test_ler_remove_html_de_enunciado_e_excerto(tmp_path):
     assert d.excerto.startswith("Relatório: a unidade técnica apontou")
     assert d.excerto.endswith("competitividade da licitação ( Acórdão 1.252/2010 Plenário ).")
     assert "<" not in d.excerto and ">" not in d.excerto
+
+
+def test_url_escapada_vira_texto_literal_e_nao_some_como_tag(tmp_path):
+    # AD-009: tags saem antes de decodificar as entidades; "&lt;url&gt;" fica como texto.
+    raw = _copia(tmp_path)
+    doc = (raw / "doc.csv").read_text(encoding="utf-8")
+    doc = doc.replace(
+        '"Relatório: a unidade',
+        '"<p>Ver &lt;https://exemplo.gov.br/a?b=1&amp;c=2&gt;.</p> Relatório: a unidade',
+    )
+    (raw / "doc.csv").write_text(doc, encoding="utf-8")
+
+    excerto = ler(raw).docs.set_index("id").loc["10001", "excerto"]
+
+    assert excerto.startswith("Ver <https://exemplo.gov.br/a?b=1&c=2>. Relatório: a unidade")
+
+
+def test_mesmo_documento_id_faltante_em_duas_linhas_conta_uma_vez(tmp_path):
+    raw = _copia(tmp_path)
+    _anexar_qrels(raw, ["1,99901,2,BM25+LLM,9", "2,99901,1,BM25+LLM,9"])
+
+    with pytest.raises(DadosInvalidos) as erro:
+        validar(ler(raw))
+
+    assert str(erro.value) == "1 documento_id de qrel.csv ausentes em doc.csv; exemplos: 99901"
