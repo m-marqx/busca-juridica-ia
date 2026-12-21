@@ -34,7 +34,7 @@ Gerar respostas citadas a partir dos 5 melhores documentos da busca híbrida, re
 
 ## Specific References
 
-- Limites do OpenRouter para variantes `:free`: 20 req/min; 50 req/dia com menos de 10 créditos comprados, 1.000 req/dia com 10 ou mais (documentação do OpenRouter, via Context7, 2026-12-20).
+- Limites do OpenRouter para variantes `:free`: 20 req/min; 50 req/dia com menos de 10 créditos comprados, 1.000 req/dia com 10 ou mais (documentação do OpenRouter, via Context7, 2026-12-20). A conta do projeto tem 10 créditos comprados: limite diário de 1.000 confirmado na chave em 2026-12-21.
 
 ---
 

@@ -127,7 +127,7 @@ tests/fixtures/fora_dominio.json  ["...", x10]
 
 | Concern | Location | Impact | Mitigation |
 | ------- | -------- | ------ | ---------- |
-| Cota de 50 req/dia sem créditos | `avaliacao_rag` | Avaliação de 2 modelos leva ~3 dias | Cache + retomada; opção de comprar 10 créditos (1.000/dia) é decisão do usuário |
+| Limite de 20 req/min e cota de 1.000 req/dia (10 créditos comprados, confirmado em 2026-12-21) | `avaliacao_rag` | Sem impacto esperado: 2 modelos × 60 chamadas cabem num dia | Intervalo de 4 s entre chamadas; cache + retomada para falhas do provedor |
 | Modelos gratuitos mudam ou saem do catálogo | `OPENROUTER_MODEL` | Resposta diferente ou 404 | Slug por variável; cache preserva a avaliação feita; registrar o slug em `rag_metricas.csv` |
 | Modelo de raciocínio pode gastar `max_tokens` pensando e devolver conteúdo vazio | `llm.gerar` | Respostas vazias | Detectado como `sem_citacao`; se acontecer, subir `max_tokens` ou desativar raciocínio via parâmetro do OpenRouter (verificar na documentação na T1) |
 | Prompt injection dentro do excerto | `montar_prompt` | Resposta desviada | Baixo (fonte é jurisprudência oficial); documentos ficam no prompt do usuário, delimitados, e as regras no prompt de sistema |

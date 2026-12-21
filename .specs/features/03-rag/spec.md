@@ -39,7 +39,7 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 | Parâmetros de geração | `temperature = 0`, `max_tokens = 600`, timeout de 60 s | Respostas estáveis e curtas | n |
 | Citação não julgada | Conta como não relevante na precisão e é reportada à parte | Mesma regra do gabarito na busca | n |
 | Perguntas fora do domínio | 10 perguntas fixas em `tests/fixtures/fora_dominio.json` (ex.: culinária, esporte, geografia, programação); meta 10/10 recusas | PRD | n |
-| Limite do OpenRouter gratuito | 20 req/min; 50 req/dia sem créditos, 1.000 com 10 créditos (documentação do OpenRouter, 2026-12-20). Avaliação de um modelo = 60 chamadas, então pode levar 2 dias sem créditos | Evitar surpresa de cota | y |
+| Limite do OpenRouter gratuito | 20 req/min e 1.000 req/dia: a conta tem 10 créditos comprados, confirmado em `GET /api/v1/key` (`free_model_daily_requests.limit = 1000`, 2026-12-21). Avaliação de um modelo = 60 chamadas; os dois modelos cabem num dia | Evitar surpresa de cota | y |
 | Privacidade | As perguntas vão para o provedor do OpenRouter, que pode registrar o conteúdo em modelos gratuitos; o README avisa | Transparência (RNF06) | n |
 
 **Open questions:** none — all resolved or logged above.

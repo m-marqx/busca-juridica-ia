@@ -5,7 +5,7 @@
 ### AD-001
 - **Decision**: A busca padrão roda 100% com modelos abertos e locais (multilingual-e5-base). Os modelos da Jina AI entram apenas como terceiro modelo de comparação (RF04), via `JINA_API_KEY` e `JINA_MODEL`, e substituem o Qwen3-Embedding-0.6B do PRD.
 - **Reason**: Decisão do usuário na sessão de especificação (2026-12-20). Mantém o RNF03 do PRD ("nenhuma chave de API exigida para buscar") e acrescenta um modelo comercial de referência.
-- **Trade-off**: O Qwen3-Embedding-0.6B sai da comparação. A busca com o modelo Jina depende de rede e de cota da API, então fica fora da meta de latência (RNF02).
+- **Trade-off**: O Qwen3-Embedding-0.6B sai da comparação. A busca com o modelo Jina depende de rede e do saldo de tokens da conta paga, então fica fora da meta de latência (RNF02).
 - **Scope**: features 02-comparacao-modelos, 04-api-entrega
 - **Date**: 2026-12-20
 - **Status**: active
@@ -13,7 +13,7 @@
 ### AD-002
 - **Decision**: A geração do RAG usa o SDK `openai` apontado para o OpenRouter (`https://openrouter.ai/api/v1`), com modelos gratuitos (`:free`) definidos em `OPENROUTER_MODEL` (principal) e `OPENROUTER_MODEL_FALLBACK` (reserva). Os modelos indicados pelo usuário são o Nemotron 3.5 Super VL e o GLM 5.3; os slugs exatos são conferidos em `GET /api/v1/models` antes do uso.
 - **Reason**: Decisão do usuário (2026-12-20). Custo zero e troca de modelo por variável de ambiente.
-- **Trade-off**: Modelos gratuitos têm limite baixo (20 req/min; 50 req/dia sem créditos comprados, 1000 req/dia com 10 créditos, segundo a documentação do OpenRouter). Por isso a avaliação do RAG exige cache em disco e execução retomável.
+- **Trade-off**: Modelos gratuitos têm limite de 20 req/min e cota diária. A conta tem 10 créditos comprados; `GET /api/v1/key` em 2026-12-21 confirmou `free_model_daily_requests.limit = 1000`, e os 60 pedidos por modelo da avaliação cabem num dia. Cache em disco e execução retomável continuam, para o limite por minuto e para falhas do provedor.
 - **Scope**: features 03-rag, 04-api-entrega
 - **Date**: 2026-12-20
 - **Status**: active

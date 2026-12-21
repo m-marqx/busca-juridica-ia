@@ -33,7 +33,7 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 | --------------------- | -------------- | --------- | ---------- |
 | Modelo Jina | Definido por `JINA_MODEL`; sugestão `jina-embeddings-v5-text-small` (documentação atual da Jina lista v5-text-small e v5-text-nano) | Usuário pediu escolha por variável de ambiente | y (modelo exato: n) |
 | Slug e tabela da Jina | Slug fixo `jina`, tabela `emb_jina`; a tabela `modelo_emb` guarda o `JINA_MODEL` usado. Se o `JINA_MODEL` atual difere do gravado, busca e ingestão falham com mensagem pedindo reingestão | Evita misturar vetores de modelos diferentes | n |
-| Cota da chave Jina | Desconhecida; `embeddar --modelo jina --estimar` mede tokens numa amostra de 200 trechos e extrapola; a geração completa exige `--confirmar` | Não citar cota de memória; corpus pode ter milhões de tokens | n |
+| Cota da chave Jina | Conta paga (limite de requisições de usuário pagante); saldo de tokens finito e ainda não comparado ao corpus. `embeddar --modelo jina --estimar` mede tokens numa amostra de 200 trechos e extrapola; a geração completa exige `--confirmar` | Ver o custo em tokens contra o saldo antes de gastar; corpus pode ter milhões de tokens | y (conta paga, 2026-12-21) |
 | Dimensão Jina | A do retorno da API; acima de 2.000 o comando falha pedindo modelo menor (limite do HNSW para `vector` no pgvector — conferir na execução) | Índice HNSW obrigatório (RF05) | n |
 | bge-m3 | Vetor denso via sentence-transformers, sem prefixo, gerado no Colab/Kaggle com GPU e trazido como parquet | PRD | y |
 | Listas da híbrida | `n_lex = 100`, `n_densa = 100`, `k_rrf = 60`, todos configuráveis | PRD (k = 60, tamanhos configuráveis) | n |

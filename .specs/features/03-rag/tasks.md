@@ -237,7 +237,7 @@ T8 ──→ T9 ──→ T10
 
 ### T9: Avaliação real do RAG
 
-**What**: Rodar `avaliar-rag` (principal) no JurisTCU até completar as 60 perguntas, em quantos dias a cota exigir; depois `--modelo-llm fallback` se houver cota.
+**What**: Rodar `avaliar-rag` (principal) no JurisTCU até completar as 60 perguntas; depois `--modelo-llm fallback`. Com 1.000 req/dia, os dois cabem num dia.
 **Where**: `results/rag_respostas.jsonl`, `results/rag_metricas.csv`
 **Depends on**: T8
 **Requirement**: RF12, critério de aceite do RAG

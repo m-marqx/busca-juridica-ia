@@ -145,7 +145,7 @@ results/revisao_julgados.csv  consulta_id, grupo, posicao, documento_id, enuncia
 
 | Concern | Location | Impact | Mitigation |
 | ------- | -------- | ------ | ---------- |
-| Corpus pode ter milhões de tokens e estourar a cota da chave Jina | `jina.estimar` | Geração incompleta | Estimativa + `--confirmar`; retomada; endpoint batch como ideia adiada |
+| Corpus pode ter milhões de tokens e consumir boa parte do saldo da conta paga da Jina | `jina.estimar` | Geração incompleta | Estimativa + `--confirmar`; retomada; endpoint batch como ideia adiada |
 | Latência da Jina inclui rede | `avaliacao` latência | Comparação injusta com modelos locais | Coluna reportada, mas fora do RNF02 (AD-001) |
 | GPU gratuita do Colab pode não estar disponível | geração do bge-m3 | Atraso | Kaggle como alternativa; em último caso CPU com `--batch-size` menor durante a noite |
 | BM25 do artigo pode usar outra tokenização | `bm25.py` | Diferença atribuída ao método errado | Ler a seção de métodos; documentar a diferença |
