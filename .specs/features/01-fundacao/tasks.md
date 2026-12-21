@@ -138,7 +138,7 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 - Skill: NONE
 
 **Done when**:
-- [ ] Workflow roda verde no push da branch
+- [x] Workflow roda verde no push da branch
 - [x] Gate check passes: build gate
 
 **Tests**: none
