@@ -1,0 +1,48 @@
+[project]
+name = "projeto-b"
+version = "0.1.0"
+description = "Busca lexical, densa e híbrida sobre o JurisTCU"
+requires-python = "==3.12.*"
+dependencies = [
+    "huggingface-hub>=2.8.0",
+    "ir-measures>=0.4.3",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.10",
+    "pyarrow>=27.0.0",
+    "sentence-transformers>=6.3.0",
+    "sqlalchemy>=2.1.10",
+    "torch>=2.16.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.8.22,<0.9.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+# Embeddings rodam em CPU (PRD); evita baixar as rodas CUDA no CI.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: precisa de PostgreSQL"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [".specs"]  # blocos de código das specs são ilustrativos
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
