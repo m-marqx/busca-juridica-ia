@@ -270,13 +270,13 @@ T13, T14, T15 ──→ T16 ──→ T17 (+T12) ──→ T18 (+T2)
 **Tools**: MCP: Context7 (sentence-transformers encode, normalize_embeddings) · Skill: NONE
 
 **Done when**:
-- [ ] Codificador falso registra chamadas: 2ª execução codifica 0 textos; texto alterado → codifica só 1
-- [ ] Prefixos `passage: ` / `query: ` chegam ao codificador
-- [ ] Vetores com norma 1 ± 1e-3
-- [ ] Parquet contém identidade de codificação; sem banco, modelo/revisão/parâmetros divergentes ou metadados ausentes causam erro antes de codificar, mesmo com textos e dimensões iguais
-- [ ] Regeneração explícita cria cache com identidade nova sem reutilizar linhas antigas; escrita atômica preserva o arquivo anterior se falhar antes da substituição
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 5 tests pass
+- [x] Codificador falso registra chamadas: 2ª execução codifica 0 textos; texto alterado → codifica só 1
+- [x] Prefixos `passage: ` / `query: ` chegam ao codificador
+- [x] Vetores com norma 1 ± 1e-3
+- [x] Parquet contém identidade de codificação; sem banco, modelo/revisão/parâmetros divergentes ou metadados ausentes causam erro antes de codificar, mesmo com textos e dimensões iguais
+- [x] Regeneração explícita cria cache com identidade nova sem reutilizar linhas antigas; escrita atômica preserva o arquivo anterior se falhar antes da substituição
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 5 tests pass
 
 **Tests**: unit
 **Gate**: quick
