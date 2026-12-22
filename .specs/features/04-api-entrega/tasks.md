@@ -308,11 +308,11 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 
 **Done when**:
 - [ ] `conferir` passa com as 12 chaves da grade base: contagens exatas e diferença máxima de 0,5 ponto por métrica e chave
-- [ ] Comparar nomes e hashes de todos os arquivos de `results/` antes e depois de ingerir, avaliar, medir e gerar gráfico. Exigir diretório idêntico antes da publicação
-- [ ] Sem SQL manual: API saudável com banco vazio, busca 503 antes da carga e 200 após ingerir, sem reiniciar o serviço
-- [ ] Nenhuma chave de API no ambiente do contêiner
+- [x] Comparar nomes e hashes de todos os arquivos de `results/` antes e depois de ingerir, avaliar, medir e gerar gráfico. Exigir diretório idêntico antes da publicação
+- [x] Sem SQL manual: API saudável com banco vazio, busca 503 antes da carga e 200 após ingerir, sem reiniciar o serviço
+- [x] Nenhuma chave de API no ambiente do contêiner
 - [ ] Geração de embeddings do zero comprovada no contêiner, e o README diz o que não foi gerado do zero
-- [ ] Cada modelo local tem sua série válida em CPU, p95 e veredito independente. Publicar a causa medida se ≥ 500 ms e identificar série ausente como pendente
+- [x] Cada modelo local tem sua série válida em CPU, p95 e veredito independente. Publicar a causa medida se ≥ 500 ms e identificar série ausente como pendente
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build
