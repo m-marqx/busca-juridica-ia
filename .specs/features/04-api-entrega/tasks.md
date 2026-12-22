@@ -286,9 +286,9 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 
 **Done when**:
 - [ ] CI verde no push
-- [ ] Testar a regra com listas simuladas contendo .env, dados, caches, os três arquivos de revisão/respostas e notebook com output. Confirmar que as referências autorizadas e fixtures sintéticas passam
-- [ ] Smoke no CI (Linux): `docker compose up -d --wait`, `/saude` 200, `/buscar` 503 `dados ainda não ingeridos` e escrita em `data/` pelo usuário da aplicação
-- [ ] Simular uma publicação com conteúdo sentinela no corpus e falhar se ele aparecer em um artefato versionável
+- [x] Testar a regra com listas simuladas contendo .env, dados, caches, os três arquivos de revisão/respostas e notebook com output. Confirmar que as referências autorizadas e fixtures sintéticas passam
+- [x] Smoke no CI (Linux): `docker compose up -d --wait`, `/saude` 200, `/buscar` 503 `dados ainda não ingeridos` e escrita em `data/` pelo usuário da aplicação
+- [x] Simular uma publicação com conteúdo sentinela no corpus e falhar se ele aparecer em um artefato versionável
 - [ ] Gate check passes: build
 
 **Tests**: unit (regra de artefatos) · **Gate**: build

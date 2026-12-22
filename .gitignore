@@ -18,7 +18,9 @@ results/*
 !results/hnsw_recall.csv
 !results/jina_uso.json
 !results/latencia.csv
+!results/latencia_api.csv
 !results/metricas.csv
+!results/ndcg10.png
 !results/rag_metricas.csv
 !results/truncamento_bge-m3.csv
 !results/truncamento_e5-base.csv
