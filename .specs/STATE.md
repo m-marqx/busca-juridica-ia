@@ -125,6 +125,14 @@
 - **Date**: 2026-12-22
 - **Status**: active
 
+### AD-015
+- **Decision**: `conferir` aceita até 0,5 ponto de diferença na lexical e no BM25 e até 4 pontos na densa e na híbrida, em cada métrica e grupo.
+- **Reason**: Decisão do usuário (2026-12-22), com base na T9 da feature 04. O pgvector sorteia os níveis do grafo HNSW, então cada construção devolve vizinhos um pouco diferentes. Às vezes uma consulta perde o top 10 inteiro, e uma consulta em 50 vale até 2 pontos. Em 10 reconstruções com os mesmos vetores, só 2 ficaram em 0,5 e a maior diferença foi 4,0.
+- **Trade-off**: Um erro que mude a densa ou a híbrida em menos de 4 pontos passa pela conferência. As referências publicadas não mudaram. Comparar pela busca exata seria mais sensível, mas pede código e referências novas.
+- **Scope**: feature 04-api-entrega
+- **Date**: 2026-12-22
+- **Status**: active
+
 ## Handoff
 
 - **Feature**: `.specs/features/03-rag`: T1–T11 concluídas. A revisão da T14 da feature 02 também está concluída.

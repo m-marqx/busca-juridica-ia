@@ -80,7 +80,7 @@ graph LR
 
 - **Purpose**: Comparar a reprodução local com as referências publicadas.
 - **Location**: `src/projeto_b/conferencia.py` (comando `conferir`)
-- **Notas**: lê `data/resultados/metricas.csv` e `results/metricas.csv` e exige na saída local as 12 chaves da grade base (lexical, bm25, densa e híbrida bge-m3 × G1, G2, G3). Chave ausente ou duplicada em qualquer lado, `n_consultas` diferente ou diferença absoluta acima de 0,5 em qualquer métrica é erro (código 1), com a lista do que falhou. Linhas extras são ignoradas dos dois lados, então serve para referências de 18 e de 24 linhas.
+- **Notas**: lê `data/resultados/metricas.csv` e `results/metricas.csv` e exige na saída local as 12 chaves da grade base (lexical, bm25, densa e híbrida bge-m3 × G1, G2, G3). Chave ausente ou duplicada em qualquer lado, `n_consultas` diferente ou diferença absoluta acima do limite em qualquer métrica (0,5 ponto na lexical e no BM25, 4 na densa e na híbrida, AD-015) é erro (código 1), com a lista do que falhou. Linhas extras são ignoradas dos dois lados, então serve para referências de 18 e de 24 linhas.
 - **Dependencies**: `pandas`
 
 ### grafico

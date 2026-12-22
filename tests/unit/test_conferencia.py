@@ -102,19 +102,28 @@ def test_contagem_diferente(capsys):
 
 
 @pytest.mark.parametrize("metrica", METRICAS)
-@pytest.mark.parametrize("delta", [0.6, -0.6])
-def test_diferenca_acima_da_tolerancia(metrica, delta, capsys):
+@pytest.mark.parametrize("sinal", [1, -1])
+@pytest.mark.parametrize(
+    ("modo", "modelo", "limite"),
+    [("lexical", "-", 0.5), ("bm25", "-", 0.5), ("densa", "bge-m3", 4), ("hibrida", "bge-m3", 4)],
+)
+def test_diferenca_no_limite_passa_e_acima_dele_falha(metrica, sinal, modo, modelo, limite, capsys):
     valor = _grade()[metrica][0]
-    _alterar(LOCAL, metrica, round(valor + delta, 1))
+    _alterar(LOCAL, metrica, round(valor + sinal * limite, 1), modo=modo, modelo=modelo)
+    assert main(["conferir"]) == 0
+    capsys.readouterr()
+
+    _alterar(LOCAL, metrica, round(valor + sinal * (limite + 0.1), 1), modo=modo, modelo=modelo)
     [falha] = _falhas(capsys)
-    assert falha.startswith(f"densa/bge-m3/G2: {metrica}: ")
+    assert falha.startswith(f"{modo}/{modelo}/G2: {metrica}: ")
+    assert falha.endswith(f"(diferença máxima {limite})")
 
 
 @pytest.mark.parametrize(("local", "referencia"), [(BAIXO, ALTO), (ALTO, BAIXO)])
-def test_diferenca_de_exatamente_meio_ponto_passa(local, referencia):
-    assert ALTO - BAIXO > 0.5  # o erro de ponto flutuante que não pode reprovar
-    _alterar(LOCAL, "nDCG@10", local)
-    _alterar(REFERENCIA, "nDCG@10", referencia)
+def test_erro_de_ponto_flutuante_no_limite_nao_reprova(local, referencia):
+    assert ALTO - BAIXO > 0.5
+    _alterar(LOCAL, "nDCG@10", local, modo="bm25", modelo="-")
+    _alterar(REFERENCIA, "nDCG@10", referencia, modo="bm25", modelo="-")
     assert main(["conferir"]) == 0
 
 

@@ -18,7 +18,11 @@ GRADE_BASE = [
     ]
     for grupo in ("G1", "G2", "G3")
 ]
-TOLERANCIA = 0.5
+TOLERANCIA = {"lexical": 0.5, "bm25": 0.5}
+# O HNSW muda a cada construção e pode perder consultas inteiras. Numa média de 50 consultas, cada
+# uma vale até 2 pontos; em 10 reconstruções com os mesmos vetores, a maior diferença foi 4
+# (AD-015).
+TOLERANCIA |= {"densa": 4.0, "hibrida": 4.0}
 
 
 def _ler(caminho, falhas: list[str]) -> pd.DataFrame | None:
@@ -55,11 +59,11 @@ def conferir() -> int:
             for coluna in ["n_consultas", *METRICAS]:
                 # Sem arredondar, 0,5 exato entre valores de uma casa pode dar 0,5000000001.
                 diferenca = round(abs(aqui[coluna] - la[coluna]), 6)
-                limite = 0 if coluna == "n_consultas" else TOLERANCIA
+                limite = 0 if coluna == "n_consultas" else TOLERANCIA[chave[0]]
                 if not diferenca <= limite:  # assim NaN também falha
                     falhas.append(
                         f"{nome}: {coluna}: local {aqui[coluna]:g}, referência {la[coluna]:g} "
-                        f"(diferença máxima {limite})"
+                        f"(diferença máxima {limite:g})"
                     )
                 elif coluna != "n_consultas":
                     diferencas.append((diferenca, f"{nome}, {coluna}"))
