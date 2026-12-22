@@ -1,18 +1,80 @@
 """API HTTP da busca e do RAG (RF13). Só traduz HTTP: a lógica fica em `busca` e `rag` (AD-004)."""
 
 import logging
+import os
 import threading
+import time
 from contextlib import asynccontextmanager
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
+from pydantic import BaseModel, BeforeValidator, ConfigDict
+from sqlalchemy import Connection, text
 from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError
 
-from projeto_b import config, db, embeddings
+from projeto_b import busca, config, db, embeddings, jina
+from projeto_b.modelos import MODELOS
 
 log = logging.getLogger(__name__)
+
+EXEMPLO_BUSCA = {
+    "consulta": "dispensa de licitação por valor",
+    "modo": "densa",
+    "modelo": "bge-m3",
+    "k": 1,
+    "latencia_ms": 87.4,
+    "resultados": [
+        {
+            "posicao": 1,
+            "documento_id": "10005",
+            "numacordao": "105",
+            "anoacordao": 2020,
+            "area": "Licitação",
+            "tema": "Dispensa",
+            "subtema": "Valor",
+            "enunciado": "Enunciado fictício sobre dispensa de licitação em razão do valor.",
+            "score": 0.71,
+        }
+    ],
+}
+
+
+class ResultadoBusca(BaseModel):
+    posicao: int
+    documento_id: str
+    numacordao: str | None
+    anoacordao: int | None
+    area: str | None
+    tema: str | None
+    subtema: str | None
+    enunciado: str
+    score: float
+
+
+class RespostaBusca(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [EXEMPLO_BUSCA]})
+
+    consulta: str
+    modo: Literal["lexical", "densa", "hibrida"]
+    modelo: str | None  # None na lexical
+    k: int
+    latencia_ms: float
+    resultados: list[ResultadoBusca]
+
+
+class ErroCampo(BaseModel):
+    loc: list[str | int]
+    msg: str
+
+
+class ErroEntrada(BaseModel):
+    detail: str | list[ErroCampo]
+
+
+class ErroIndisponivel(BaseModel):
+    detail: str
 
 
 def _pre_carregar() -> None:
@@ -49,8 +111,139 @@ def _banco_indisponivel(_request: Request, erro: Exception) -> JSONResponse:
     return JSONResponse({"detail": "banco indisponível"}, status_code=503)
 
 
+@app.exception_handler(jina.ErroJina)
+def _jina_falhou(_request: Request, erro: jina.ErroJina) -> JSONResponse:
+    log.warning("%s", erro)
+    detalhe = "modelo jina indisponível: falha na API da Jina"
+    return JSONResponse({"detail": detalhe}, status_code=503)
+
+
+@app.exception_handler(db.ModeloIndisponivel)
+def _modelo_indisponivel(_request: Request, erro: db.ModeloIndisponivel) -> JSONResponse:
+    log.warning("%s", erro)  # o motivo traz as identidades inteiras: fica só no log
+    detalhe = "modelo indisponível: configuração ausente ou diferente da carga publicada"
+    return JSONResponse({"detail": detalhe}, status_code=503)
+
+
 @app.get("/saude")
 def saude(request: Request) -> dict[str, str]:
     with request.app.state.engine.connect() as conn:
         conn.execute(text("SELECT 1"))
     return {"status": "ok"}
+
+
+def _falta_chave(slug: str) -> str | None:
+    if MODELOS[slug].provedor != "jina":
+        return None
+    try:
+        jina._chave()
+    except RuntimeError:
+        return "JINA_API_KEY inválida" if os.environ.get("JINA_API_KEY") else "JINA_API_KEY ausente"
+    return None
+
+
+def _exigir_modelo(conn: Connection, modelo: str) -> None:
+    """422 sem carga ativa, 503 sem a chave do provedor. A identidade quem confere é `busca`."""
+    if modelo not in MODELOS or not db.tem_carga_ativa(conn, modelo):
+        utilizaveis = [
+            s for s in MODELOS if not _falta_chave(s) and not db.motivo_indisponivel(conn, s)
+        ]
+        lista = ", ".join(utilizaveis) or "nenhum"
+        raise HTTPException(422, f"modelo desconhecido ou sem carga ativa; disponíveis: {lista}")
+    if falta := _falta_chave(modelo):
+        raise HTTPException(503, f"modelo {modelo} indisponível: {falta}")
+
+
+@app.get(
+    "/buscar",
+    summary="Busca acórdãos",
+    responses={
+        422: {
+            "model": ErroEntrada,
+            "description": "Parâmetro inválido (lista) ou modelo sem carga ativa (texto)",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "parametro": {
+                            "value": {
+                                "detail": [
+                                    {
+                                        "loc": ["query", "k"],
+                                        "msg": "Input should be less than or equal to 50",
+                                    }
+                                ]
+                            }
+                        },
+                        "modelo": {
+                            "value": {
+                                "detail": "modelo desconhecido ou sem carga ativa; "
+                                "disponíveis: bge-m3"
+                            }
+                        },
+                    }
+                }
+            },
+        },
+        503: {
+            "model": ErroIndisponivel,
+            "description": "Banco fora do ar, corpus ainda não ingerido ou modelo indisponível",
+            "content": {"application/json": {"example": {"detail": "dados ainda não ingeridos"}}},
+        },
+    },
+)
+def buscar(
+    request: Request,
+    q: Annotated[
+        str,
+        BeforeValidator(str.strip),
+        Query(
+            min_length=1,
+            max_length=500,
+            pattern=r"^[^\x00]*$",  # o PostgreSQL não aceita NUL em text
+            description="Texto da consulta. O tamanho é contado sem os espaços das bordas.",
+        ),
+    ],
+    modo: Annotated[
+        Literal["lexical", "densa", "hibrida"],
+        Query(description="A lexical usa só o texto e ignora `modelo`."),
+    ] = "densa",
+    modelo: Annotated[
+        str, Query(description=f"Modelo de embedding já ingerido: {', '.join(MODELOS)}.")
+    ] = "bge-m3",
+    k: Annotated[int, Query(ge=1, le=50, description="Número máximo de resultados.")] = 10,
+) -> RespostaBusca:
+    """Busca nos enunciados e excertos, do mais relevante para o menos relevante."""
+    with request.app.state.engine.connect() as conn:
+        # Um só retrato do banco para checagens, busca e campos, mesmo com uma ingestão no meio.
+        conn.execution_options(isolation_level="REPEATABLE READ")
+        if not db.tem_corpus(conn):
+            raise HTTPException(503, "dados ainda não ingeridos")
+        if modo != "lexical":
+            _exigir_modelo(conn, modelo)
+        inicio = time.perf_counter()
+        if modo == "lexical":
+            achados = busca.lexical(conn, q, k)
+        elif modo == "densa":
+            achados = busca.densa(conn, q, modelo, k, dispositivo="cuda")
+        else:
+            achados = busca.hibrida(conn, q, modelo, k, dispositivo="cuda")
+        latencia_ms = (time.perf_counter() - inicio) * 1000
+        campos = conn.execute(
+            text(
+                "SELECT id AS documento_id, numacordao, anoacordao, area, tema, subtema, enunciado "
+                "FROM documento WHERE id = ANY(:ids)"
+            ),
+            {"ids": [r.documento_id for r in achados]},
+        ).mappings()
+        documentos = {c["documento_id"]: c for c in campos}
+    return RespostaBusca(
+        consulta=q,
+        modo=modo,
+        modelo=None if modo == "lexical" else modelo,
+        k=k,
+        latencia_ms=latencia_ms,
+        resultados=[
+            ResultadoBusca(**documentos[r.documento_id], posicao=r.posicao, score=r.score)
+            for r in achados
+        ],
+    )

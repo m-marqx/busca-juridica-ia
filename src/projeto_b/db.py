@@ -82,6 +82,19 @@ def _publicacao(conn: Connection, slug: str) -> Publicacao:
     return Publicacao(tabela, *(linha or (None, False)))
 
 
+def tem_corpus(conn: Connection) -> bool:
+    # Em duas consultas: ler a tabela ausente abortaria a transação de quem chama.
+    return conn.scalar(text("SELECT to_regclass('documento') IS NOT NULL")) and conn.scalar(
+        text("SELECT EXISTS (SELECT 1 FROM documento)")
+    )
+
+
+def tem_carga_ativa(conn: Connection, slug: str) -> bool:
+    """Tabela presente e linha ativa, sem conferir a identidade como `motivo_indisponivel`."""
+    publicada = _publicacao(conn, slug)
+    return publicada.tabela and publicada.disponivel
+
+
 def _divergencia(slug: str, publicada: Publicacao, atual: dict) -> str | None:
     """Por que só uma substituição explícita serve; None na primeira carga ou identidade igual."""
     if publicada.identidade == atual or publicada == (False, None, False):
