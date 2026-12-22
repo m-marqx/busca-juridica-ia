@@ -189,13 +189,13 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: Context7 (PyTorch, CUDA e sincronização) · Skill: NONE
 
 **Done when**:
-- [ ] Codificadores falsos recebem os mesmos textos, na mesma ordem e com os mesmos parâmetros, primeiro CPU e depois GPU. Testar 0, 7 e mais de 32 textos distintos, sem ler ou alterar o parquet
-- [ ] Relógio falso comprova aquecimento descartado, três rodadas por dispositivo, sincronização e medianas. Tempos CPU [80, 120, 100] e GPU [60, 50, 40] ms dão aceleração 2×. Cobrir CPU mais rápida e empate
-- [ ] Runtime sem CUDA, falha de inicialização, falta de memória ou vetores GPU inválidos levam à CPU com motivo e sem tempo GPU inventado. Erro da CPU interrompe a medição
-- [ ] Preferência compatível é reutilizada. Mudança de modelo, lote ou ambiente invalida a escolha. Uma falha transitória permite usar a GPU de novo após recuperação
-- [ ] Relatório local contém identificação da amostra sem texto, metadados, medianas, vazões, razão e preferência. CI executa sem hardware CUDA
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 6 tests pass
+- [x] Codificadores falsos recebem os mesmos textos, na mesma ordem e com os mesmos parâmetros, primeiro CPU e depois GPU. Testar 0, 7 e mais de 32 textos distintos, sem ler ou alterar o parquet
+- [x] Relógio falso comprova aquecimento descartado, três rodadas por dispositivo, sincronização e medianas. Tempos CPU [80, 120, 100] e GPU [60, 50, 40] ms dão aceleração 2×. Cobrir CPU mais rápida e empate
+- [x] Runtime sem CUDA, falha de inicialização, falta de memória ou vetores GPU inválidos levam à CPU com motivo e sem tempo GPU inventado. Erro da CPU interrompe a medição
+- [x] Preferência compatível é reutilizada. Mudança de modelo, lote ou ambiente invalida a escolha. Uma falha transitória permite usar a GPU de novo após recuperação
+- [x] Relatório local contém identificação da amostra sem texto, metadados, medianas, vazões, razão e preferência. CI executa sem hardware CUDA
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 6 tests pass
 
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(embeddings): benchmark local generation devices on a shared sample`
