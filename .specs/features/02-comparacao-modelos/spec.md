@@ -1,6 +1,6 @@
 # 02 — Comparação de modelos, busca híbrida e análise de erros — Specification
 
-**Status**: Implementado e verificado (2026-12-22, `validation.md`). Pendente: notas humanas da T14
+**Status**: Implementado e verificado (2026-12-22, `validation.md`). Pendente: confirmar a revisão humana das notas da T14, atribuídas por LLM (Claude Opus 5.6)
 **PRD**: RF03 (bge-m3), RF04 (Jina, substitui Qwen3 — AD-001), RF08, RF09 (restante), RF10; critérios de aceite "tabela completa", "meta mínima", "Julgados@10", "recall do HNSW"
 **Depends on**: 01-fundacao
 **Scope**: Complex (modelo externo por API, métricas comparadas com artigo)
@@ -45,7 +45,7 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 | Latência do `--hnsw` | `hnsw_recall.csv` descarta uma passada inteira de consultas por configuração, e não só 10 | Com 10, a primeira configuração de cada modelo pagava a leitura do índice em disco: p95 de 83 e 226 ms com `ef_search` 40, contra 12 a 15 ms com o cache quente | n (acrescentado na T13, 2026-12-21) |
 | Divisor de Judged@10 | Número de documentos devolvidos, quando são menos de 10. Ranking vazio conta como 0 | É a definição do `ir_measures` | n (acrescentado) |
 | Recall do HNSW | Recall@300 de trechos contra busca exata, com planos verificados para `ef_search` ∈ {40, 100, 200, 400} | Medir o índice efetivamente utilizado | n (aplicado) |
-| Revisão manual de Julgados | Menor média de Judged@10 por (modo, modelo), desempate pela ordem alfabética do par. Sortear 7 G1, 7 G2 e 6 G3 com semente 42. Notas 0–3 para itens sem julgamento | Preservar as 20 consultas, inclusive as sem itens a anotar. "Consultas avaliadas" são as que têm itens e nenhum pendente | n (aplicado; o par sorteado foi a lexical, com 184 itens) |
+| Revisão manual de Julgados | Menor média de Judged@10 por (modo, modelo), desempate pela ordem alfabética do par. Sortear 7 G1, 7 G2 e 6 G3 com semente 42. Notas 0–3 para itens sem julgamento | Preservar as 20 consultas, inclusive as sem itens a anotar. "Consultas avaliadas" são as que têm itens e nenhum pendente | n (aplicado; o par escolhido foi a lexical, com 184 itens; notas atribuídas por LLM, Claude Opus 5.6, com 40,2% positivas; revisão humana não confirmada) |
 | Meta ambiciosa (≈ 47,3 no G1) | Não é critério de aceite; só reportada | Não verificável como pass/fail | y |
 
 **Open questions:** none — all resolved or logged above.
@@ -187,7 +187,7 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 | RF09 (Judged, latência, HNSW, comparação) | P1: Métricas completas | Execute (T4, T8, T9, T10, T13) | Verified |
 | RF04 (Jina) | P2: Jina | Execute (T3, T6, T12, T13) | Verified |
 | RF10 | P2: BM25 | Execute (T5) | Verified |
-| CA-Julgados (revisão de 20 consultas) | P2: Análise de erros | Execute (T14, T15) | Verified; notas humanas pendentes |
+| CA-Julgados (revisão de 20 consultas) | P2: Análise de erros | Execute (T14, T15) | Verified; notas atribuídas por LLM (Claude Opus 5.6), revisão humana não confirmada |
 
 **Coverage:** 6 total, 6 mapped to tasks, 0 unmapped.
 

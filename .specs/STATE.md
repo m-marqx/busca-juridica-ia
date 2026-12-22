@@ -102,10 +102,11 @@
 
 ## Handoff
 
-- **Feature**: `.specs/features/02-comparacao-modelos`: T1–T16 implementadas. Falta só um passo humano, as notas da T14.
+- **Feature**: `.specs/features/02-comparacao-modelos`: T1–T16 implementadas. Falta só confirmar a revisão humana das notas da T14, que foram atribuídas por um LLM.
 - **Phase / Task**: Execute concluído; Verifier PASS na terceira passada, em `e5bf811..67001a7` (`.specs/features/02-comparacao-modelos/validation.md`): 37 de 37 critérios e 141 de 141 mutantes mortos.
 - **Completed**: um commit por task, de `8e75da1` (T1) a `8ec1b48` (rodada da T13 com a Jina), mais quatro correções (`72c0a3f`, tolerância da norma da Jina; `c492ffc`, aquecimento do `--hnsw`; `1357a36` e `67001a7`, testes pedidos pelo Verifier) e `cc8cfb8` (Jina na conclusão do notebook). Decisões novas: AD-010 e AD-011.
 - **Resultados** (`results/`, 24 linhas, nDCG@10 em G1 / G2 / G3): densa bge-m3 43,3 / 60,1 / 63,7; densa jina 28,7 / 46,8 / 54,3; densa e5-base 28,6 / 46,5 / 51,3; BM25 de referência 28,2 / 56,1 / 53,0; lexical 8,4 / 15,1 / 11,7. As híbridas ficam abaixo da densa do mesmo modelo. Meta mínima atingida (27,5 no G1). O recall do HNSW não chega a 95% em nenhum modelo; todos usam `ef_search` 400, com aviso publicado.
+- **Revisão do gabarito (T14)**: `r4e3a9dde117b29bd`, busca lexical, 20 consultas, 184 de 184 itens com nota, 40,2% positivas. Notas atribuídas por LLM (Claude Opus 5.6), a pedido do autor; revisão humana não confirmada. Não confundir com as notas do JurisTCU, geradas pelo GPT-4 e revisadas por especialista, as únicas usadas nas métricas.
 - **Validation**: build gate verde com 486 testes (307 unitários, 179 de integração). O CI não rodou, porque o branch não está no remoto.
 - **O que a feature 03 precisa saber**:
   - **Busca padrão (AD-011).** `busca.densa(conn, consulta, "bge-m3", k)`. As specs de 03, 04 e 05 ainda não refletem o AD-011; cada feature alinha a sua.
@@ -118,7 +119,7 @@
   - **Publicação.** `.gitignore` ignora `results/*` e libera uma lista explícita. Todo arquivo novo em `results/` precisa entrar nela.
 - **In-progress** (file:line): none
 - **Next step**: feature 03-rag, a partir deste branch, começando por alinhar a spec dela ao AD-011.
-- **Pendente do usuário**: preencher `nota_manual` (0 a 3) em `data/revisoes/julgados/r4e3a9dde117b29bd/revisao_julgados.csv` (184 itens, 20 consultas; o texto das consultas está em `manifesto.json`, na mesma pasta). Depois, rodar `avaliar --modelos e5-base,bge-m3,jina --hnsw --revisao`, copiar `avisos.txt` para `results/` e marcar a última caixa da T14.
+- **Pendente do usuário**: dizer se revisou pessoalmente as notas de `data/revisoes/julgados/r4e3a9dde117b29bd/revisao_julgados.csv`. Se sim, registrar a revisão do autor ao lado da origem por LLM e marcar a caixa aberta da T14. Se não, registrar que a revisão foi só por LLM. Se alguma nota mudar, rodar `avaliar --modelos e5-base,bge-m3,jina --hnsw --revisao`, copiar `avisos.txt` para `results/` e repor a última linha, com a origem das notas, que é escrita à mão.
 - **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env`). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo.
 - **Uncommitted files**: none
 - **Branch**: `claude/02-comparacao-modelos-855555`, só local.

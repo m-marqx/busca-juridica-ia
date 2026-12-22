@@ -9,6 +9,8 @@
 - Rodada 2, em `cc8cfb8`: ❌ FAIL. Cobriu `1357a36` (testes), `2ce2721` (T12), `8ec1b48` (T13) e `cc8cfb8` (notebook). Um mutante novo sobreviveu, o N7.
 - Rodada 3, em `67001a7`: ✅ PASS. Cobriu o teste que faltava e as correções nos documentos.
 
+**Atualização depois do veredito (2026-12-22)**, feita pelo orquestrador, sem nova passada do verificador e sem mudança de código: as 184 notas da T14 foram preenchidas, e o percentual está em `results/avisos.txt` (40,2% positivas). Elas foram atribuídas por um LLM (Claude Opus 5.6), a pedido do autor, e a revisão humana não está confirmada. `avaliar --modelos e5-base,bge-m3,jina --hnsw --revisao` foi repetido: mesmo `revisao_id` (`r4e3a9dde117b29bd`) e CSV sem mudança de bytes. Dos arquivos dessa repetição, só `avisos.txt` foi publicado, com uma linha escrita à mão sobre a origem das notas. Fora os itens pendentes, atualizados aqui, o relatório descreve o estado em `67001a7`.
+
 ## Veredito: ✅ PASS
 
 Nenhum defeito foi encontrado no código nem nos dados publicados. As lacunas de teste das rodadas 1 e 2 estão fechadas, e nenhum mutante válido continua vivo. Falta o passo humano da T14.
@@ -23,7 +25,7 @@ Nenhum defeito foi encontrado no código nem nos dados publicados. As lacunas de
 
 **Pendente, sem contar como falha:**
 
-- **T14, passo humano:** 184 itens sem nota em 20 consultas, e o percentual ainda por publicar.
+- **T14, passo humano:** confirmar a revisão humana das 184 notas, atribuídas por LLM (Claude Opus 5.6). No veredito, os itens ainda estavam sem nota.
 - **CI:** o branch não está no remoto, então não há execução do CI para este código.
 
 ---
@@ -317,5 +319,5 @@ A contradição da rodada 1 sobre o `avisos.txt` está resolvida: o arquivo sai 
 
 ## O que falta
 
-1. As notas da T14 e a publicação do percentual em `avisos.txt`.
+1. A confirmação da revisão humana das notas da T14, atribuídas por LLM (Claude Opus 5.6). O percentual já está em `avisos.txt`.
 2. O CI, depois do push.
