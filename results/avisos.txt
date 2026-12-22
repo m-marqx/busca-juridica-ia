@@ -1,2 +1,4 @@
 hnsw: modelo 'e5-base': nenhum ef_search atingiu recall médio de 0.95; usar 400
 hnsw: modelo 'bge-m3': nenhum ef_search atingiu recall médio de 0.95; usar 400
+hnsw: modelo 'jina': nenhum ef_search atingiu recall médio de 0.95; usar 400
+revisao r4e3a9dde117b29bd (lexical -): consultas sorteadas: 20; consultas com itens: 20; consultas avaliadas (sem item pendente): 0; itens pendentes: 184; itens avaliados: 0; notas positivas: indefinido

@@ -4,6 +4,8 @@ Valores de nDCG@10 × 100 (de 0 a 100), média das consultas de cada grupo.
 
 Linhas `artigo`: JurisTCU, [arXiv:2503.08379v2](https://arxiv.org/abs/2503.08379v2), Tabelas 5 (G1), 6 (G2) e 7 (G3).
 
+Modelo `jina`: vetores do `jina-embeddings-v4` reduzidos a 1024 dimensões.
+
 | origem | método | modelo | G1 | G2 | G3 |
 | --- | --- | --- | ---: | ---: | ---: |
 | projeto | lexical | - | 8.4 | 15.1 | 11.7 |
@@ -12,6 +14,8 @@ Linhas `artigo`: JurisTCU, [arXiv:2503.08379v2](https://arxiv.org/abs/2503.08379
 | projeto | hibrida | e5-base | 20.4 | 36.6 | 36.8 |
 | projeto | densa | bge-m3 | 43.3 | 60.1 | 63.7 |
 | projeto | hibrida | bge-m3 | 25.7 | 39.8 | 40.8 |
+| projeto | densa | jina | 28.7 | 46.8 | 54.3 |
+| projeto | hibrida | jina | 19.3 | 37.3 | 36.4 |
 | artigo | BM25 (baseline) | - | 27.5 | 51.1 | 53.3 |
 | artigo | BM25.dT5q | - | 38.5 | 54.6 | 55.6 |
 | artigo | BM25.Syn(GPT3.5) | - | 30.1 | 54.4 | 54.6 |
