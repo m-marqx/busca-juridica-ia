@@ -14,6 +14,11 @@ def database_url() -> str:
     return url
 
 
+def cors_origins() -> list[str]:
+    origens = os.environ.get("CORS_ORIGINS", "http://localhost:3000")
+    return [origem.strip() for origem in origens.split(",")]
+
+
 def pasta_resultados() -> Path:
     """Destino de tudo que a CLI gera; criado se faltar."""
     pasta = DATA_DIR / "resultados"

@@ -27,11 +27,13 @@ class Publicacao(NamedTuple):
 def engine() -> Engine:
     eng = create_engine(config.database_url())
 
-    @event.listens_for(eng, "connect")
-    def _registrar_vector(dbapi_conn, _registro):
-        # Banco novo ainda sem a extensão: criar_esquema registra depois de criá-la.
-        if TypeInfo.fetch(dbapi_conn, "vector") is not None:
+    # No checkout, e não no connect: outro processo pode criar a extensão depois que a conexão já
+    # está no pool. `info` dura o mesmo que a conexão do driver, então o registro ocorre uma vez.
+    @event.listens_for(eng, "checkout")
+    def _registrar_vector(dbapi_conn, registro, _proxy):
+        if "vector" not in registro.info and TypeInfo.fetch(dbapi_conn, "vector") is not None:
             register_vector(dbapi_conn)
+            registro.info["vector"] = True
 
     return eng
 
