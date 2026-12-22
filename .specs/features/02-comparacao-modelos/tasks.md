@@ -101,10 +101,10 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: Context7 (bge-m3 no sentence-transformers) · Skill: NONE
 
 **Done when**:
-- [ ] `tabela("bge-m3") == "emb_bge_m3"`, `tabela("jina") == "emb_jina"`
-- [ ] `modelo_id("jina")` sem `JINA_MODEL` → erro nomeando a variável
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 3 new tests pass
+- [x] `tabela("bge-m3") == "emb_bge_m3"`, `tabela("jina") == "emb_jina"`
+- [x] `modelo_id("jina")` sem `JINA_MODEL` → erro nomeando a variável
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 3 new tests pass
 
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(modelos): register bge-m3 and jina models`

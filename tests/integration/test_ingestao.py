@@ -163,7 +163,7 @@ def test_qrel_adulterado_em_banco_vazio_nao_grava_nada(mini, db):
 
 
 def test_slug_desconhecido_falha_antes_de_preparar(mini, db):
-    with pytest.raises(KeyError, match="válidos: e5-base"):
+    with pytest.raises(KeyError, match="válidos: bge-m3, e5-base, jina"):
         ingestao.ingerir(["nao-existe"])
 
     with db.connect() as conn:
