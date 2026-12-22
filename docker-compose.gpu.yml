@@ -1,0 +1,24 @@
+# Modo GPU, opcional: PyTorch CUDA e GPU NVIDIA na api, para consultas e geração de embeddings.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+#
+# Exige driver NVIDIA 580 ou mais novo e, no Linux, o NVIDIA Container Toolkit
+# (no Windows, o Docker Desktop com WSL 2 já o inclui).
+services:
+  # Usa a mesma imagem da api. O nome próprio evita que os modos CPU e GPU se sobrescrevam.
+  permissoes:
+    image: ${COMPOSE_PROJECT_NAME}-api-gpu
+
+  api:
+    build:
+      args:
+        # Índice de rodas do PyTorch; a versão vem do uv.lock.
+        TORCH_CUDA: cu132
+    image: ${COMPOSE_PROJECT_NAME}-api-gpu
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

@@ -244,8 +244,8 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 **Tools**: MCP: Context7 (Compose GPU) · Skill: NONE
 
 **Done when**:
-- [ ] Sem o override, a imagem continua com PyTorch de CPU
-- [ ] Com o override, `torch.cuda.is_available()` é verdadeiro na `api` e uma consulta vetorial usa a GPU
+- [x] Sem o override, a imagem continua com PyTorch de CPU
+- [x] Com o override, `torch.cuda.is_available()` é verdadeiro na `api` e uma consulta vetorial usa a GPU
 - [ ] Gate check passes: build
 
 **Tests**: none (smoke registrado no commit) · **Gate**: build

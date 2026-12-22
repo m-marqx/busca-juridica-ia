@@ -18,18 +18,28 @@ RUN useradd --create-home --uid 1000 app \
     && mkdir -p /app/data /home/app/.cache/huggingface \
     && chown -R app:app /app/data /home/app
 
+# Modo GPU (docker-compose.gpu.yml): índice de rodas CUDA do PyTorch, como cu132. Vazio: PyTorch de CPU.
+ARG TORCH_CUDA=
+
 # Só as dependências: mudar o código não refaz esta camada. uv e cache vêm por mount, fora da imagem.
 COPY pyproject.toml uv.lock ./
 RUN --mount=from=uv,source=/uv,target=/bin/uv \
     --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-install-project
+    uv sync --frozen --no-dev --no-install-project ${TORCH_CUDA:+--no-install-package torch}
 
 # Instalação editável: o código acha sql/ a partir de /app/src.
 COPY sql/ sql/
 COPY src/ src/
 RUN --mount=from=uv,source=/uv,target=/bin/uv \
     --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev
+    uv sync --frozen --no-dev ${TORCH_CUDA:+--no-install-package torch}
+
+# Depois do último uv sync, que removeria as dependências CUDA. A versão é a do uv.lock.
+RUN --mount=from=uv,source=/uv,target=/bin/uv \
+    [ -z "$TORCH_CUDA" ] || { \
+        versao=$(python -c "import tomllib; print(next(p['version'].split('+')[0] for p in tomllib.load(open('uv.lock', 'rb'))['package'] if p['name'] == 'torch'))") \
+        && uv pip install --no-cache --index-url "https://download.pytorch.org/whl/$TORCH_CUDA" "torch==$versao"; \
+    }
 
 USER app
 EXPOSE 8000
