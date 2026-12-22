@@ -132,16 +132,16 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] LLM falso: 200 com o formato de `RespostaRAG`
-- [ ] 422 para vazia, só espaços, 501 caracteres
-- [ ] `LLMIndisponivel(429)` → 503 com `LLM indisponível (HTTP 429)`; sem status, `LLM indisponível`; sem a chave na resposta
-- [ ] Com LLM fora, `/buscar` continua 200
-- [ ] Nenhuma conexão do pool fica em uso durante a chamada ao LLM
-- [ ] Corpus ainda ausente → 503 dados ainda não ingeridos, sem chamar LLM; atendimento permite fallback; documentos_preparados ou outros campos extras enviados pelo cliente → 422
-- [ ] Inativar bge-m3 mantendo corpus e e5-base. `/perguntar` dá 503 de recuperação sem LLM e a lexical continua em 200. Reativar e repetir sem reiniciar
-- [ ] `/openapi.json` descreve endpoints, limites e formatos de `detail`. Validar exemplos de 422 com lista e de 503 com texto
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 6 tests pass
+- [x] LLM falso: 200 com o formato de `RespostaRAG`
+- [x] 422 para vazia, só espaços, 501 caracteres
+- [x] `LLMIndisponivel(429)` → 503 com `LLM indisponível (HTTP 429)`; sem status, `LLM indisponível`; sem a chave na resposta
+- [x] Com LLM fora, `/buscar` continua 200
+- [x] Nenhuma conexão do pool fica em uso durante a chamada ao LLM
+- [x] Corpus ainda ausente → 503 dados ainda não ingeridos, sem chamar LLM; atendimento permite fallback; documentos_preparados ou outros campos extras enviados pelo cliente → 422
+- [x] Inativar bge-m3 mantendo corpus e e5-base. `/perguntar` dá 503 de recuperação sem LLM e a lexical continua em 200. Reativar e repetir sem reiniciar
+- [x] `/openapi.json` descreve endpoints, limites e formatos de `detail`. Validar exemplos de 422 com lista e de 503 com texto
+- [x] Gate check passes: full
+- [x] Test count: ≥ 6 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(api): POST /perguntar with cited answers`
