@@ -9,8 +9,8 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/03-rag/design.md`
-**Status**: Draft
-**Pré-requisito**: busca híbrida local da feature 02 verificada. A rodada comercial da Jina não bloqueia o RAG.
+**Status**: Em implementação (2026-12-22)
+**Pré-requisito**: busca densa com bge-m3 da feature 02 verificada (AD-011). A rodada comercial da Jina não bloqueia o RAG.
 
 ---
 
@@ -21,6 +21,8 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 | Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command |
 | ---------- | ------------------ | -------------------- | ---------------- | ----------- |
 | Lógica pura (`rag.montar_prompt`, `rag.analisar_resposta`, `avaliacao_rag.precisao_citacoes`) | unit | Todos os ramos; 1:1 com ACs; todos os edge cases | `tests/unit/test_rag*.py` | `uv run pytest -m "not integration" -q` |
+| Codificação da consulta (`embeddings.codificar_consulta`) | unit (CUDA e modelos falsos) | Todos os ramos: GPU utilizável, ausente, falha na carga, falha na consulta, erro que não é da GPU | `tests/unit/test_embeddings.py` | `uv run pytest -m "not integration" -q` |
+| Repasse do dispositivo (`busca`, `avaliacao`) | integration (mini-corpus) | Padrão na CPU, repasse na densa e na híbrida, `revisao_id` inalterado | `tests/integration/test_busca_*.py`, `test_revisao.py` | `uv run pytest -m integration -q` |
 | Cliente externo (`llm`) | unit (cliente OpenAI falso) | Identidade de cache, fallback permitido/proibido, intervalo por tentativa, variáveis ausentes, bloqueio de variantes pagas, chave fora de logs | `tests/unit/test_llm.py` | `uv run pytest -m "not integration" -q` |
 | Orquestração com banco (`rag.responder`, `avaliacao_rag.avaliar_rag`, CLI) | integration (LLM falso + mini-corpus) | Modelo fixo, retomada por execução, exit 2 em 429/exit 1 em indisponibilidade, revisão isolada | `tests/integration/test_rag*.py` | `uv run pytest -m integration -q` |
 | Fixtures e execuções reais | none | — | — | build gate |
@@ -48,13 +50,13 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 
 ```
 T1 ──→ T2
-{ T3 [P] → T4, T5 [P] }
+{ T3 [P] → T4, T5 [P], T11 [P] }
 ```
 
 ### Phase 2: Orquestração (Sequential)
 
 ```
-T2, T3, T4 ──→ T6 ──→ T7 (+T5) ──→ T8
+T2, T3, T4, T11 ──→ T6 ──→ T7 (+T5) ──→ T8
 ```
 
 ### Phase 3: Execução real (Sequential)
@@ -70,7 +72,7 @@ T8 ──→ T9 ──→ T10
 ### T1: Confirmar slugs no OpenRouter e `.env.example`
 
 **Effort**: low
-**What**: Consultar `GET https://openrouter.ai/api/v1/models`, achar os slugs `:free` do Nemotron 3.5 Super VL e do GLM 5.3, confirmar com o usuário e acrescentar `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_MODEL_FALLBACK` ao `.env.example` (sem valores secretos). Conferir também se algum deles é modelo de raciocínio e como desativar o raciocínio.
+**What**: Consultar `GET https://openrouter.ai/api/v1/models`, achar os slugs `:free` do Nemotron 3.5 Super VL e do GLM 5.3, confirmar com o usuário (feito em 2026-12-21) e acrescentar `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_MODEL_FALLBACK` ao `.env.example` (sem valores secretos). Conferir também se algum deles é modelo de raciocínio e como desativar o raciocínio.
 **Where**: `.env.example`
 **Depends on**: None
 **Requirement**: AD-002
@@ -103,6 +105,9 @@ T8 ──→ T9 ──→ T10
 - [ ] 2ª chamada igual → `do_cache = True` e 0 chamadas ao cliente falso
 - [ ] Principal 429 → fallback responde e `modelo` = fallback; sem fallback definido → `LLMIndisponivel(429)`
 - [ ] Falha dupla → `LLMIndisponivel` com último status
+- [ ] Timeout e perda de conexão no principal → fallback; 400, 401 e 404 → `LLMIndisponivel(status)` sem fallback
+- [ ] HTTP 200 com `error`, sem `choices` ou com `finish_reason = "error"` → mesma falha que o status em `error.code`, sem gravar cache
+- [ ] Principal e reserva recebem cada um os próprios parâmetros: raciocínio desligado e 600 tokens por padrão; esforço `low` e 4.000 tokens no `z-ai/glm-5.3:free`
 - [ ] Valor da chave ausente de logs (caplog), mensagens e arquivo de cache
 - [ ] Arquivo de cache escrito de forma atômica
 - [ ] Alterar max_tokens, temperature ou opções de raciocínio muda geracao_id e chama o cliente; cache antigo sem identidade completa é ignorado
@@ -187,9 +192,9 @@ T8 ──→ T9 ──→ T10
 ### T6: `rag.responder`
 
 **Effort**: high
-**What**: Orquestração recuperar_documentos (busca híbrida compartilhada) → prompt → LLM → análise, repassando modelo, parâmetros e permitir_fallback; aceitar documentos_preparados somente como argumento interno.
+**What**: Orquestração recuperar_documentos (busca densa com bge-m3 e consulta na GPU, compartilhada) → prompt → LLM → análise, repassando modelo, parâmetros e permitir_fallback; aceitar documentos_preparados somente como argumento interno.
 **Where**: `src/projeto_b/rag.py`, `tests/integration/test_rag_responder.py`
-**Depends on**: T2, T3, T4
+**Depends on**: T2, T3, T4, T11
 **Requirement**: RF11 (P1 Resposta 1, 3, 7)
 
 **Tools**: MCP: NONE · Skill: NONE
@@ -197,6 +202,7 @@ T8 ──→ T9 ──→ T10
 **Done when**:
 - [ ] Mini-corpus + LLM falso que cita [1] e [3] → `citacoes` com os documentos 1 e 3 da busca, `documentos` com 5
 - [ ] Com dois documentos, o prompt só contém 1 e 2. Resposta com `[1, 3][2]` é analisada sem acesso à posição ausente
+- [ ] Padrão: `busca.densa` com `bge-m3`, k = 5 e `dispositivo="cuda"`. `modo="hibrida"` e `modelo_emb="e5-base"` funcionam quando pedidos
 - [ ] Busca vazia → recusa e 0 chamadas ao LLM; `modelo_llm = None`
 - [ ] Avaliação passa documentos_preparados e não executa outra recuperação; a ordem usada no prompt coincide com a identidade calculada antes da geração
 - [ ] permitir_fallback=false chega ao cliente; padrão do atendimento continua true
@@ -236,7 +242,7 @@ T8 ──→ T9 ──→ T10
 ### T8: Revisão manual (`--revisao`)
 
 **Effort**: medium
-**What**: Geração e leitura de `data/revisoes/rag/rag_revisao.csv`.
+**What**: Geração e leitura de `data/revisoes/rag/rag_revisao.csv` e do `.md` com os documentos de cada linha.
 **Where**: `src/projeto_b/avaliacao_rag.py`, `tests/integration/test_rag_revisao.py`
 **Depends on**: T7
 **Requirement**: RF12 (P1 Revisão 1–3)
@@ -246,6 +252,8 @@ T8 ──→ T9 ──→ T10
 **Done when**:
 - [ ] 1ª execução: 30 linhas (ou todas as G3 do mini-corpus), semente 42, colunas da spec vazias
 - [ ] Com `s`/`n` preenchidos: `pct_fiel` e `pct_citacoes_corretas` corretos sobre as linhas preenchidas
+- [ ] `rag_revisao_<execucao_id>.md` traz pergunta, resposta e documentos do prompt das linhas sorteadas
+- [ ] Valor diferente de s, n ou vazio → exit 1, sem alterar arquivos
 - [ ] Execução seguinte não sobrescreve as notas já preenchidas
 - [ ] Notas de outro execucao_id/modelo não entram nas métricas atuais; criar revisão para nova configuração preserva as notas antigas e inicia as novas vazias
 - [ ] Gate check passes: full
@@ -260,7 +268,7 @@ T8 ──→ T9 ──→ T10
 
 **Effort**: medium
 **What**: Rodar `avaliar-rag` (principal) no JurisTCU até completar 60 perguntas; depois `--modelo-llm fallback`, cada rodada sem troca automática de modelo. Executar sem tráfego concorrente da API/outros processos. Com 1.000 req/dia e sem outras cargas, os dois cabem num dia.
-**Where**: `data/revisoes/rag/rag_respostas.jsonl` e `data/resultados/rag_metricas.csv`. Publicar somente `results/rag_metricas.csv`
+**Where**: `data/revisoes/rag/rag_respostas.jsonl` e `data/resultados/rag_metricas.csv`. Publicar somente `results/rag_metricas.csv`, liberado por nome no `.gitignore`
 **Depends on**: T8
 **Requirement**: RF12, critério de aceite do RAG
 
@@ -269,6 +277,7 @@ T8 ──→ T9 ──→ T10
 **Done when**:
 - [ ] `rag_metricas.csv` com a linha do modelo principal e `recusas_fora_dominio`
 - [ ] Linhas principal/reserva com execucao_id distintos e n_g3=50; em cada execução, toda geração foi feita pelo slug alvo
+- [ ] Dispositivo e ambiente da rodada registrados aqui, com a comparação dos cinco documentos entre GPU e CPU nas 60 perguntas
 - [ ] Verificar que o texto sentinela de uma pergunta e de um documento não aparece nos arquivos publicados. Confirmar que respostas e cache permanecem ignorados pelo Git
 - [ ] Gate check passes: build
 
@@ -297,11 +306,39 @@ T8 ──→ T9 ──→ T10
 
 ---
 
+### T11: Codificação da consulta na GPU [P]
+
+**Effort**: medium
+**What**: `embeddings.codificar_consulta` com `dispositivo="cuda"` e volta para a CPU, repassado por `busca.densa` e `busca.hibrida`. O padrão continua `"cpu"`. O número segue a ordem de criação: a task roda na fase 1, antes da T6.
+**Where**: `src/projeto_b/embeddings.py`, `src/projeto_b/busca.py`, `src/projeto_b/avaliacao.py` (só `_parametros`), `tests/unit/test_embeddings.py`, `tests/integration/test_busca_densa.py`, `tests/integration/test_busca_hibrida.py`, `tests/integration/test_revisao.py`
+**Depends on**: None
+**Requirement**: RF11 (P1 GPU 1–6), AD-011
+
+**Tools**: MCP: NONE · Skill: NONE
+
+**Done when**:
+- [ ] CUDA utilizável → a consulta, com o prefixo do modelo, chega ao codificador da GPU e a CPU não é usada
+- [ ] CUDA ausente ou reprovada em `verificar_cuda` → CPU, sem erro
+- [ ] Falha própria da GPU na carga ou na 2ª consulta → a mesma consulta sai da CPU, a memória é liberada e a consulta seguinte não tenta a GPU
+- [ ] Erro que não é da GPU é propagado, sem passar para a CPU
+- [ ] Várias consultas → uma verificação e uma carga por modelo; o dispositivo e o motivo da volta são impressos uma vez
+- [ ] Sem o argumento, `codificar_consulta`, `busca.densa` e `busca.hibrida` usam a CPU mesmo com CUDA utilizável; a Jina ignora a opção
+- [ ] `_parametros` da densa e da híbrida tem as mesmas chaves e valores de antes, e o `revisao_id` não muda
+- [ ] Rodada real na RTX 3070, fora dos testes: p50 por consulta na GPU e na CPU e cosseno mínimo entre as duas
+- [ ] Os 486 testes anteriores continuam verdes, sem alteração
+- [ ] Gate check passes: full
+- [ ] Test count: ≥ 7 tests pass
+
+**Tests**: unit, integration · **Gate**: full
+**Commit**: `feat(embeddings): encode queries on the gpu with cpu fallback`
+
+---
+
 ## Parallel Execution Map
 
 ```
-Phase 1:  T1 → T2        { T3 [P] → T4, T5 [P] }
-Phase 2:  T2, T3, T4 ──→ T6 ──→ T7 (+T5) ──→ T8
+Phase 1:  T1 → T2        { T3 [P] → T4, T5 [P], T11 [P] }
+Phase 2:  T2, T3, T4, T11 ──→ T6 ──→ T7 (+T5) ──→ T8
 Phase 3:  T8 ──→ T9 ──→ T10
 ```
 
@@ -319,6 +356,7 @@ Phase 3:  T8 ──→ T9 ──→ T10
 | T7 | 1 comando | ✅ Granular |
 | T8 | 1 opção do comando | ✅ Granular |
 | T9, T10 | 1 execução cada | ✅ Granular |
+| T11 | 1 função e o repasse do argumento | ✅ Granular |
 
 ## Diagram-Definition Cross-Check
 
@@ -326,9 +364,9 @@ Phase 3:  T8 ──→ T9 ──→ T10
 | ---- | ---------------------- | ------------- | ------ |
 | T1 | None | — | ✅ Match |
 | T2 | T1 | T1 → T2 | ✅ Match |
-| T3, T5 | None | Phase 1 [P] | ✅ Match |
+| T3, T5, T11 | None | Phase 1 [P] | ✅ Match |
 | T4 | T3 | T3 → T4 | ✅ Match |
-| T6 | T2, T3, T4 | T2, T3, T4 → T6 | ✅ Match |
+| T6 | T2, T3, T4, T11 | T2, T3, T4, T11 → T6 | ✅ Match |
 | T7 | T6, T5 | T6 → T7 (+T5) | ✅ Match |
 | T8 | T7 | T7 → T8 | ✅ Match |
 | T9 | T8 | T8 → T9 | ✅ Match |
@@ -348,3 +386,4 @@ Phase 3:  T8 ──→ T9 ──→ T10
 | T8 | Orquestração | integration | integration | ✅ OK |
 | T9 | Execução real | none | none | ✅ OK |
 | T10 | Execução real | none | none | ✅ OK |
+| T11 | Codificação da consulta + repasse | unit, integration | unit, integration | ✅ OK |

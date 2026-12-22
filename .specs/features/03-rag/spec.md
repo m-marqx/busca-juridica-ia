@@ -1,8 +1,8 @@
 # 03 — RAG com citações verificáveis — Specification
 
-**Status**: Draft
+**Status**: Em implementação (2026-12-22)
 **PRD**: RF11, RF12; critério de aceite "precisão das citações do RAG reportada e recusa correta em 10 perguntas fora do domínio"
-**Depends on**: 02-comparacao-modelos (busca híbrida)
+**Depends on**: 02-comparacao-modelos (busca densa com bge-m3, AD-011)
 **Scope**: Complex (LLM externo com limite de uso, avaliação parcialmente manual)
 
 ## Problem Statement
@@ -32,11 +32,14 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 | Assumption / decision | Chosen default | Rationale | Confirmed? |
 | --------------------- | -------------- | --------- | ---------- |
 | Cliente do LLM | SDK `openai` com `base_url="https://openrouter.ai/api/v1"` e `OPENROUTER_API_KEY` | Decisão do usuário | y |
-| Modelos | Variantes `:free` escolhidas em `OPENROUTER_MODEL` e `OPENROUTER_MODEL_FALLBACK`. Conferir Nemotron 3.5 Super VL e GLM 5.3 em `GET /api/v1/models` na T1 e validar o identificador antes de cada uso | Evitar chamadas pagas após mudanças de configuração | y (slugs: n) |
-| Recuperação | Busca híbrida com o modelo padrão (e5-base), até 5 documentos | PRD: "5 melhores documentos" | n |
+| Modelos | Variantes `:free` escolhidas em `OPENROUTER_MODEL` e `OPENROUTER_MODEL_FALLBACK`. Conferir Nemotron 3.5 Super VL e GLM 5.3 em `GET /api/v1/models` na T1 e validar o identificador antes de cada uso | Evitar chamadas pagas após mudanças de configuração | y (slugs confirmados em 2026-12-21: `nvidia/nemotron-3.5-super-vl:free` e `z-ai/glm-5.3:free`) |
+| Recuperação | Busca densa com bge-m3, até 5 documentos. Híbrida e e5-base só como escolha explícita | AD-011; PRD: "5 melhores documentos" | y |
+| Dispositivo da consulta | GPU quando a CUDA é utilizável, com volta para a CPU. Só o caminho do RAG pede a GPU; `avaliar` continua na CPU. O dispositivo não entra no `execucao_id`, porque os documentos recuperados já entram, mas é registrado junto da rodada publicada | AD-011; protocolo publicado da feature 02 | y |
 | Tamanho do contexto | Enunciado completo + primeiras 300 palavras do excerto por documento | Limita o prompt a poucos milhares de tokens | n |
 | Recusa | Frase fixa “Não encontrei base na jurisprudência recuperada para responder a esta pergunta.” Comparar o conteúdo inteiro, ignorando caixa, espaços nas bordas e diferenças na quantidade de espaços | Impedir falso acerto quando o modelo continua respondendo | n |
-| Parâmetros de geração | `temperature = 0`, `max_tokens = 600`, timeout de 60 s | Respostas estáveis e curtas | n |
+| Parâmetros de geração | `temperature = 0`, `max_tokens = 600` e raciocínio desligado; timeout de 60 s. Exceção por modelo: `z-ai/glm-5.3:free` usa `max_tokens = 4000` e raciocínio `low` | Respostas estáveis e curtas | n |
+| Raciocínio | `reasoning: {"enabled": false}` por padrão. No GLM 5.3, `reasoning: {"effort": "low"}`, o menor nível que ele aceita. Os parâmetros são resolvidos para cada modelo tentado, inclusive o reserva | Conferido em 2026-12-22 no catálogo, na documentação e na API. Nemotron: `mandatory: false`; em uma pergunta de teste, o padrão gastou 507 tokens só pensando, de 600, e desligado gastou 0. GLM: `mandatory: true`; desligar devolve HTTP 400, e o padrão é o esforço máximo. Um modelo novo que exija raciocínio falha com 400, em vez de devolver resposta vazia | n |
+| Denominadores das métricas | Citações contadas depois de deduplicar dentro de cada resposta. `pct_citacoes_nao_julgadas` sobre as citações válidas; `pct_sem_citacao` e `pct_recusa_g3` sobre `n_g3`; `pct_fiel` e `pct_citacoes_corretas` sobre as linhas com a respectiva coluna preenchida. Denominador zero dá célula vazia. Percentuais com uma casa. Tokens somam as 60 perguntas, inclusive as respondidas pelo cache, e no GLM incluem o raciocínio | Evitar duas leituras do mesmo número | n |
 | Avaliação por modelo | Resolver principal/reserva para um slug concreto e desabilitar fallback na rodada; atendimento mantém fallback | Comparar modelos sem misturar autores das respostas | y (AD-008) |
 | Identidade de cache e execução | Cache inclui modelo efetivo, prompts e parâmetros; execucao_id distingue modelo-alvo, prompts/contextos efetivos, parâmetros, recuperação e gabarito | Mudar limites ou raciocínio não reutiliza respostas/revisões antigas como novas | y (AD-008) |
 | Citação não julgada | Conta como não relevante na precisão e é reportada à parte | Mesma regra do gabarito na busca | n |
@@ -56,7 +59,7 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 
 **Acceptance Criteria** (RF11):
 
-1. `responder(pergunta)` DEVE recuperar até cinco documentos da híbrida. Para N documentos, numerar de 1 a N na ordem recuperada, com número/ano do acórdão quando disponíveis, área, tema, enunciado e até 300 palavras do excerto.
+1. `responder(pergunta)` DEVE recuperar até cinco documentos por `busca.densa(conn, pergunta, "bge-m3", k=5)`, com a consulta codificada na GPU quando possível (P1 GPU). `modo="hibrida"` e `modelo_emb="e5-base"` DEVEM funcionar como escolha explícita. Para N documentos, numerar de 1 a N na ordem recuperada, com número/ano do acórdão quando disponíveis, área, tema, enunciado e até 300 palavras do excerto.
 2. O prompt de sistema DEVE instruir: responder só com base nos documentos; citar [n] após cada afirmação; se os documentos não sustentarem a resposta, responder exatamente a frase de recusa.
 3. QUANDO o LLM responde com citações ENTÃO o sistema DEVE retornar `resposta`, `citacoes` (lista de `{n, documento_id, numacordao, anoacordao}` sem repetição, na ordem da primeira aparição), `documentos` (os N recuperados, na ordem do prompt), `recusou = false`, `sem_citacao`, `citacoes_invalidas`, `modelo_llm` e `uso` (tokens).
 4. O parser DEVE aceitar `[1]`, `[1, 2]` e `[1][2]`, validar cada número contra `1..N` antes de acessar a lista e contar cada ocorrência inválida em `citacoes_invalidas`. Nenhuma referência inexistente DEVE entrar em `citacoes` ou nas métricas como válida.
@@ -68,6 +71,23 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 
 ---
 
+### P1: Consulta codificada na GPU ⭐ MVP
+
+**User Story**: Como gestor público, quero que a pergunta use a GPU quando houver uma, para esperar menos pela resposta.
+
+**Acceptance Criteria** (RF11, AD-011):
+
+1. QUANDO o RAG recupera documentos e a CUDA é utilizável ENTÃO a consulta DEVE ser codificada na GPU, com o mesmo modelo, revisão, precisão e prefixo da CPU.
+2. QUANDO a CUDA está ausente ou não passa em `dispositivos.verificar_cuda` ENTÃO a consulta DEVE ser codificada na CPU, sem erro.
+3. QUANDO a GPU falha ao carregar o modelo ou ao codificar (`dispositivos.falha_cuda`) ENTÃO a mesma consulta DEVE ser refeita na CPU, a memória da GPU liberada, e as consultas seguintes do modelo DEVEM ficar na CPU até o fim do processo. Erro que não é da GPU DEVE ser propagado.
+4. Verificar a CUDA e carregar o modelo na GPU DEVE acontecer uma vez por processo e modelo, não a cada consulta. O dispositivo escolhido e o motivo da volta para a CPU DEVEM ser impressos nesse momento.
+5. Sem pedido explícito da GPU, `codificar_consulta`, `busca.densa` e `busca.hibrida` DEVEM usar a CPU, como em `avaliar`. A opção nova NÃO DEVE mudar o `revisao_id` da revisão manual da feature 02.
+6. Na Jina, a opção não tem efeito.
+
+**Independent Test**: CUDA falsa utilizável, ausente, com falha na carga, com falha na 2ª consulta e com erro que não é da GPU.
+
+---
+
 ### P1: Cliente LLM resiliente com cache ⭐ MVP
 
 **User Story**: Como autor, quero que as respostas fiquem em cache e que a falha do modelo principal use o reserva, para avaliar dentro do limite gratuito.
@@ -76,12 +96,14 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 
 1. QUANDO `OPENROUTER_API_KEY` ou a variável do modelo selecionado não está definida ENTÃO `responder`/avaliação DEVE levantar `LLMIndisponivel` nomeando a variável. Sem modelo explícito, exigir `OPENROUTER_MODEL`; avaliar exclusivamente o reserva não exige a variável do principal.
 2. QUANDO a mesma combinação (versão do formato, modelo efetivo, prompts de sistema/usuário e todos os parâmetros de geração, incluindo temperature, max_tokens e opções de raciocínio) já foi respondida ENTÃO o sistema DEVE devolver a resposta de `data/cache/llm/<sha256>.json` sem chamar a API. Mudar qualquer campo DEVE mudar a chave; cache antigo sem esses metadados DEVE ser ignorado.
-3. QUANDO o principal responde 429, 5xx ou estoura o timeout e `permitir_fallback=true` ENTÃO o sistema DEVE tentar uma vez o `OPENROUTER_MODEL_FALLBACK`, se definido, registrando o modelo que respondeu. Com `permitir_fallback=false`, DEVE propagar a falha sem chamar o reserva.
+3. QUANDO o principal responde 429, 5xx, estoura o timeout ou perde a conexão e `permitir_fallback=true` ENTÃO o sistema DEVE tentar uma vez o `OPENROUTER_MODEL_FALLBACK`, se definido, registrando o modelo que respondeu. Com `permitir_fallback=false`, DEVE propagar a falha sem chamar o reserva.
 4. QUANDO principal e reserva falham ENTÃO o sistema DEVE levantar `LLMIndisponivel` com o último status HTTP.
 5. A chave NÃO DEVE aparecer em logs, mensagens de erro nem no cache.
 6. Resposta do reserva DEVE ser armazenada apenas sob a identidade do reserva, nunca sob a do principal. Avaliação do principal NÃO DEVE consumir uma resposta gerada pelo reserva, mesmo com os mesmos prompts.
 7. Cada tentativa remota, inclusive fallback, DEVE respeitar intervalo mínimo de 4 s no processo; hits de cache não consomem intervalo. O SDK NÃO DEVE adicionar retries automáticos às tentativas definidas aqui.
 8. O cliente DEVE rejeitar identificadores vazios, pagos ou sem o sufixo literal `:free` antes de consultar o cache ou enviar aquela tentativa. Validar o principal, o alvo explícito e a reserva quando selecionados. Usar `LLMIndisponivel` com erro de configuração, sem repetir nem substituir um modelo inválido. Um alvo de avaliação válido independe das variáveis dos demais modelos.
+9. Os parâmetros de geração DEVEM ser resolvidos para cada modelo tentado: o reserva usa os dele, nunca os do principal. `parametros` explícitos têm prioridade.
+10. QUANDO a API responde HTTP 200 com um objeto `error`, sem `choices` ou com `finish_reason = "error"` ENTÃO o cliente DEVE tratar como falha com o status de `error.code`, sem gravar cache. 429 e 5xx seguem o AC 3.
 
 **Independent Test**: Cliente falso para cache hit, mudança de parâmetros, fallback, falha dupla e avaliação sem fallback; relógio falso para espaçar cada tentativa; cache do reserva nunca atende avaliação do principal.
 
@@ -110,8 +132,8 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 
 **Acceptance Criteria** (RF12):
 
-1. QUANDO `avaliar-rag --revisao` roda pela 1ª vez para uma execução completa ENTÃO o sistema DEVE gravar em `data/revisoes/rag/rag_revisao.csv` 30 consultas do G3 sorteadas com semente 42 e colunas `execucao_id, modelo_alvo, consulta_id, pergunta, resposta, citacoes, fiel, citacoes_corretas, observacao` (as três últimas vazias). A chave é `(execucao_id, consulta_id)`; execuções anteriores e notas preenchidas DEVEM ser preservadas.
-2. QUANDO fiel e citacoes_corretas estão preenchidas com s/n ENTÃO o sistema DEVE atualizar pct_fiel e pct_citacoes_corretas somente na linha do mesmo `execucao_id` em `rag_metricas.csv`, calculadas sobre as linhas preenchidas dessa execução.
+1. QUANDO `avaliar-rag --revisao` roda pela 1ª vez para uma execução completa ENTÃO o sistema DEVE gravar em `data/revisoes/rag/rag_revisao.csv` 30 consultas do G3 sorteadas com semente 42 e colunas `execucao_id, modelo_alvo, consulta_id, pergunta, resposta, citacoes, fiel, citacoes_corretas, observacao` (as três últimas vazias), em UTF-8 com BOM e separador `;`, que o Excel em português abre em colunas. DEVE gravar também `data/revisoes/rag/rag_revisao_<execucao_id>.md`, com a pergunta, a resposta e os documentos do prompt de cada linha: sem eles não dá para julgar a fidelidade. A chave é `(execucao_id, consulta_id)`; execuções anteriores e notas preenchidas DEVEM ser preservadas.
+2. `fiel = s` quando tudo o que a resposta afirma está nos documentos do prompt; `citacoes_corretas = s` quando cada citação sustenta a afirmação que ela acompanha. QUANDO fiel e citacoes_corretas estão preenchidas com s/n ENTÃO o sistema DEVE atualizar pct_fiel e pct_citacoes_corretas somente na linha do mesmo `execucao_id` em `rag_metricas.csv`, calculadas sobre as linhas preenchidas dessa execução. Valor diferente de s, n ou vazio DEVE parar o comando com erro, sem alterar arquivos.
 3. Perguntas, respostas, documentos, citações individuais e anotações DEVEM permanecer em `data/`. A publicação em `results/` inclui somente métricas agregadas e metadados de execução sem conteúdo do corpus.
 
 ---
@@ -157,12 +179,13 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
 | RF11 (prompt, citações, recusa) | P1: Resposta citada | Tasks | Pending |
+| RF11 (consulta na GPU, AD-011) | P1: Consulta na GPU | Tasks | Pending |
 | RF11 (cliente, cache, fallback) | P1: Cliente LLM | Tasks | Pending |
 | RF12 (precisão, fora do domínio) | P1: Avaliação | Tasks | Pending |
 | RF12 (revisão de 30) | P1: Revisão manual | Tasks | Pending |
 | RF12 (modelo reserva) | P2: Modelo reserva | Tasks | Pending |
 
-**Coverage:** 5 total, 5 mapped to tasks, 0 unmapped.
+**Coverage:** 6 total, 6 mapped to tasks, 0 unmapped.
 
 ---
 

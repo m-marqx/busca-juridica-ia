@@ -8,7 +8,7 @@
 
 ## Feature Boundary
 
-Gerar respostas citadas a partir de até cinco documentos da busca híbrida, recusar sem base e medir a precisão das citações e a recusa fora do domínio.
+Gerar respostas citadas a partir de até cinco documentos da busca densa com bge-m3 (AD-011), recusar sem base e medir a precisão das citações e a recusa fora do domínio.
 
 ---
 
@@ -19,10 +19,17 @@ Gerar respostas citadas a partir de até cinco documentos da busca híbrida, rec
 - SDK `openai` apontado para o OpenRouter, com modelos gratuitos.
 - O usuário indicou dois modelos: Nemotron 3.5 Super VL e GLM 5.3.
 - Ficam em `OPENROUTER_MODEL` (principal) e `OPENROUTER_MODEL_FALLBACK` (reserva).
-- Os slugs exatos são confirmados na T1 consultando `GET https://openrouter.ai/api/v1/models` e filtrando `:free`.
+- Slugs confirmados pelo usuário e presentes em `GET https://openrouter.ai/api/v1/models` em 2026-12-22: `nvidia/nemotron-3.5-super-vl:free` (principal) e `z-ai/glm-5.3:free` (reserva).
 - Na execução, limitar cada chamada a uma variante `:free`, inclusive a tentativa de reserva e a avaliação com alvo explícito.
 
+### Recuperação (AD-011)
+
+- Padrão: `busca.densa` com bge-m3 e k = 5, com a consulta codificada na GPU e volta para a CPU. Híbrida e e5-base continuam disponíveis como escolha explícita.
+- `avaliar` (feature 02) continua codificando consultas na CPU: é o protocolo das tabelas publicadas.
+
 ### Agent's Discretion
+
+- Raciocínio do LLM: desligado no Nemotron; no GLM, que não permite desligar, esforço `low` com limite de tokens maior. Motivo na tabela de premissas da spec.
 
 - A recusa exige igualdade integral com a frase normalizada. As citações só podem apontar para posições presentes no prompt. Respostas e revisões ficam locais e só os resultados agregados são publicados.
 - Intervalo mínimo no cliente para cada tentativa remota, inclusive fallback; retomada vinculada à identidade da execução.
