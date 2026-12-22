@@ -1,6 +1,6 @@
 # 01 — Fundação: ingestão, índices e primeira métrica — Specification
 
-**Status**: Draft
+**Status**: Implementado e verificado (2026-12-21, `validation.md`)
 **PRD**: Projeto B — busca semântica em jurisprudência do TCU (RF01, RF02, RF03, RF05, RF06, RF07, RF09 parcial, RNF04 parcial)
 **Scope**: Large (fatia vertical: dados → banco → busca → métrica)
 

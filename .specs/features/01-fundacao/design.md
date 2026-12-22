@@ -1,7 +1,7 @@
 # 01 — Fundação — Design
 
 **Spec**: `.specs/features/01-fundacao/spec.md`
-**Status**: Draft
+**Status**: Implementado e verificado (2026-12-21, `validation.md`)
 
 ---
 

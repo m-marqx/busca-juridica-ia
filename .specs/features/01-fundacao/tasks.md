@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/01-fundacao/design.md`
-**Status**: Draft
+**Status**: Implementado e verificado (2026-12-21, `validation.md`)
 
 ---
 
