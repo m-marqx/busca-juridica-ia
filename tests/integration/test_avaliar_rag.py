@@ -2,6 +2,7 @@ import csv
 import dataclasses
 import inspect
 import json
+import os
 import re
 import shutil
 import time
@@ -130,6 +131,46 @@ def test_grava_cada_resposta_com_os_campos_da_spec(corpus_bge, db, cliente_falso
     assert "1/12" in saida and "12/12" in saida
     assert not any(p in saida for p in perguntas.values())
     assert "Afirmação" not in saida
+
+
+def test_cada_resposta_esta_no_disco_antes_da_pergunta_seguinte(
+    corpus_bge, cliente_falso, monkeypatch
+):
+    cliente_falso(*[TEXTO] * 12)
+    completions = llm._cliente().chat.completions
+    create, gravadas = completions.create, []
+
+    def espiado(**pedido):
+        gravadas.append([r["consulta_id"] for r in _respostas()])
+        return create(**pedido)
+
+    monkeypatch.setattr(completions, "create", espiado)
+
+    assert main(["avaliar-rag"]) == 0
+
+    assert gravadas == [IDS[:n] for n in range(12)]
+
+
+def test_metricas_e_avisos_trocados_de_forma_atomica(corpus_bge, cliente_falso, monkeypatch):
+    # Uma falha durante a escrita não pode apagar as notas da revisão nem os avisos de `avaliar`.
+    antigos = {_csv(): f"{CABECALHO}\n", _avisos(): "7\tG1\n"}
+    _csv().parent.mkdir(parents=True, exist_ok=True)
+    for caminho, conteudo in antigos.items():
+        caminho.write_text(conteudo, encoding="utf-8", newline="\n")
+    trocas, trocar = {}, os.replace
+
+    def espiado(origem, destino):
+        if destino in antigos:
+            trocas[destino] = destino.read_bytes().decode(), origem.read_bytes()
+        trocar(origem, destino)
+
+    monkeypatch.setattr(os, "replace", espiado)
+    cliente_falso(*[TEXTO] * 12)
+
+    assert main(["avaliar-rag"]) == 0
+
+    assert trocas == {c: (antigo, c.read_bytes()) for c, antigo in antigos.items()}
+    assert all(c.read_bytes().decode() != antigo for c, antigo in antigos.items())
 
 
 def test_linha_exata_das_metricas(corpus_bge, db, cliente_falso):
