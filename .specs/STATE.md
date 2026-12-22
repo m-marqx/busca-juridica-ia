@@ -153,4 +153,4 @@
 - **Pendente do usuário**: nada.
 - **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env`). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo nesse banco.
 - **Uncommitted files**: none
-- **Branch**: `claude/03-revisao-autor`, local, a partir de `main`. O [PR #2](https://github.com/m-marqx/projeto-b-juristcu/pull/2) levou as features 01, 02 e 03 para `main` por rebase: 69 ids curtos de commit citados nos documentos não estão no histórico de `main` e são encontrados por esse PR.
+- **Branch**: `claude/03-revisao-autor`, no remoto, a partir de `main`, com PR para `main`. O [PR #2](https://github.com/m-marqx/projeto-b-juristcu/pull/2) levou as features 01, 02 e 03 para `main` por rebase: 69 ids curtos de commit citados nos documentos não estão no histórico de `main` e são encontrados por esse PR.
