@@ -1,4 +1,4 @@
-"""CLI: python -m projeto_b ingerir | embeddar | avaliar | avaliar-rag | conferir.
+"""CLI: python -m projeto_b ingerir | embeddar | avaliar | avaliar-rag | conferir | grafico.
 
 Código de saída: 0 ok; 1 erro conhecido (dados inválidos, cache ou modelo publicado incompatível,
 falha da API da Jina, medição do HNSW sem validade, revisão manual inválida, LLM indisponível,
@@ -20,6 +20,7 @@ from projeto_b import (
     dados,
     db,
     embeddings,
+    grafico,
     ingestao,
     jina,
     llm,
@@ -165,6 +166,11 @@ def main(argv: list[str] | None = None) -> int:
         help="compara data/resultados/metricas.csv com as referências publicadas em results/",
     )
     p.set_defaults(fn=lambda a: conferencia.conferir(), banco=False)
+    p = sub.add_parser(
+        "grafico",
+        help="desenha em ndcg10.png o nDCG@10 do G1 de data/resultados/metricas.csv",
+    )
+    p.set_defaults(fn=lambda a: grafico.gerar(), banco=False)
     args = parser.parse_args(argv)
     if args.comando == "embeddar":
         _conferir_opcoes(embeddar, args)
