@@ -1,0 +1,2 @@
+hnsw: modelo 'e5-base': nenhum ef_search atingiu recall médio de 0.95; usar 400
+hnsw: modelo 'bge-m3': nenhum ef_search atingiu recall médio de 0.95; usar 400

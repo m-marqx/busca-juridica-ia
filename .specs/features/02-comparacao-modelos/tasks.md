@@ -377,10 +377,10 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 
 **Done when**:
 - [ ] Rodada local com e5-base e bge-m3, sem chamadas à Jina, produz 18 linhas. Após T12, a rodada comercial exige 24 para concluir RF04. Nunca duplicar lexical ou BM25
-- [ ] Publicação seleciona apenas métricas, latências, recall, comparação e avisos revisados. Uma reprodução local não substitui a versão publicada
-- [ ] `EF_SEARCH` gravado por modelo; recall ≥ 0,95 ou aviso documentado
-- [ ] Resultado da meta mínima (nDCG@10 G1 > 27,5?) anotado na mensagem do commit
-- [ ] Gate check passes: build
+- [x] Publicação seleciona apenas métricas, latências, recall, comparação e avisos revisados. Uma reprodução local não substitui a versão publicada
+- [x] `EF_SEARCH` gravado por modelo; recall ≥ 0,95 ou aviso documentado
+- [x] Resultado da meta mínima (nDCG@10 G1 > 27,5?) anotado na mensagem do commit
+- [x] Gate check passes: build
 
 **Tests**: none (execução real; código já testado) · **Gate**: build
 **Commit**: `chore(results): full comparison on JurisTCU`

@@ -1,0 +1,7 @@
+modo,modelo,n,p50_ms,p95_ms
+lexical,-,150,79.85,380.09
+bm25,-,150,0.42,0.8
+densa,e5-base,150,38.78,44.42
+hibrida,e5-base,150,135.78,330.41
+densa,bge-m3,150,81.46,89.28
+hibrida,bge-m3,150,203.29,375.01
