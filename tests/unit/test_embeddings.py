@@ -811,6 +811,33 @@ def test_consultas_simultaneas_carregam_o_modelo_da_cpu_uma_vez(monkeypatch):
     assert cod.chamadas == [["query: um"], ["query: um"]]
 
 
+def test_consultas_simultaneas_na_cpu_sao_codificadas_uma_de_cada_vez(monkeypatch):
+    em_curso, sobrepostas, segunda = [], [], threading.Event()
+
+    class Lento(Codificador):
+        def encode(self, textos, **kwargs):
+            em_curso.append(textos)
+            if len(em_curso) > 1:
+                sobrepostas.append(textos)
+                segunda.set()
+            segunda.wait(0.3)  # dá tempo de a outra thread entrar também, se puder
+            em_curso.remove(textos)
+            return super().encode(textos, **kwargs)
+
+    cod = Lento()
+    monkeypatch.setattr(embeddings, "_modelo", lambda slug: cod)
+    threads = [
+        threading.Thread(target=codificar_consulta, args=("e5-base", t)) for t in ("um", "dois")
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert sobrepostas == []
+    assert sorted(cod.chamadas) == [["query: dois"], ["query: um"]]
+
+
 @pytest.mark.parametrize("argumentos", [(), ("cpu",)])
 def test_consulta_sem_pedir_a_gpu_usa_a_cpu(consultas, argumentos):
     codificar_consulta("e5-base", "um", "cuda")  # nem com o modelo já carregado na GPU

@@ -105,16 +105,16 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 **Tools**: MCP: Context7 (FastAPI Query validation) · Skill: NONE
 
 **Done when**:
-- [ ] Sem parâmetros, usa `modo=densa` e `modelo=bge-m3`; `dispositivo="cuda"` chega à densa e à híbrida
-- [ ] 200 nos três modos com o formato da spec; `modelo = None` no lexical
-- [ ] 422 para q vazio, só espaços, 501 caracteres após strip, modo=x, k=0 e k=51. Em modo vetorial, testar slug desconhecido, tabela ausente e registro inativo. Validar o erro de corpus ausente antes de validar o modelo
-- [ ] 200 com 500 caracteres exatos; 200 com `&|!:` em `q`; 200 com lista vazia só com stopwords
-- [ ] Em modo vetorial, Jina ativa sem chave → 503 com a mensagem exata. Sem carga ativa → 422. Configuração incompatível → 503. Em modo lexical, Jina sem chave e slug desconhecido → 200 com `modelo=null` e zero tentativas de codificação
-- [ ] Nenhuma variável de chave definida no teste do caminho feliz (RNF03)
-- [ ] Mesma instância de API: esquema ausente → /buscar 503 dados ainda não ingeridos; ingerir cria esquema/corpus → /buscar densa 200 sem reinício, pela conexão que já estava no pool
-- [ ] Ingestão de novo modelo e invalidação de modelo incompleto aparecem na requisição seguinte; não há cache da disponibilidade no startup
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 14 tests pass
+- [x] Sem parâmetros, usa `modo=densa` e `modelo=bge-m3`; `dispositivo="cuda"` chega à densa e à híbrida
+- [x] 200 nos três modos com o formato da spec; `modelo = None` no lexical
+- [x] 422 para q vazio, só espaços, 501 caracteres após strip, modo=x, k=0 e k=51. Em modo vetorial, testar slug desconhecido, tabela ausente e registro inativo. Validar o erro de corpus ausente antes de validar o modelo
+- [x] 200 com 500 caracteres exatos; 200 com `&|!:` em `q`; 200 com lista vazia só com stopwords
+- [x] Em modo vetorial, Jina ativa sem chave → 503 com a mensagem exata. Sem carga ativa → 422. Configuração incompatível → 503. Em modo lexical, Jina sem chave e slug desconhecido → 200 com `modelo=null` e zero tentativas de codificação
+- [x] Nenhuma variável de chave definida no teste do caminho feliz (RNF03)
+- [x] Mesma instância de API: esquema ausente → /buscar 503 dados ainda não ingeridos; ingerir cria esquema/corpus → /buscar densa 200 sem reinício, pela conexão que já estava no pool
+- [x] Ingestão de novo modelo e invalidação de modelo incompleto aparecem na requisição seguinte; não há cache da disponibilidade no startup
+- [x] Gate check passes: full
+- [x] Test count: ≥ 14 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(api): GET /buscar with validation`
