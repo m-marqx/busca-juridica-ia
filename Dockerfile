@@ -3,7 +3,10 @@ FROM ghcr.io/astral-sh/uv:0.8.22 AS uv
 
 FROM python:3.12.16-slim-trixie
 
+# DISABLE_SAFETENSORS_CONVERSION: sem ela, o transformers baixa os pesos do bge-m3 duas vezes (.bin e
+# depois, em segundo plano, o .safetensors do PR de conversão).
 ENV PATH=/app/.venv/bin:$PATH \
+    DISABLE_SAFETENSORS_CONVERSION=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UV_LINK_MODE=copy \
