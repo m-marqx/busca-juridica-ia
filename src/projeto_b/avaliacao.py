@@ -162,12 +162,13 @@ def _medir(
     consultas: Sequence,
     relogio: Callable[[], float],
     conferir: Callable[[str], None] = lambda texto: None,
+    aquecimento: int = AQUECIMENTO,
 ) -> tuple[dict[str, list], list[float]]:
     """Rankings por consulta e tempo de cada busca em ms, numa só passada após o aquecimento.
 
     `conferir` roda depois de cada busca medida, fora do tempo.
     """
-    for consulta in consultas[:AQUECIMENTO]:
+    for consulta in consultas[:aquecimento]:
         buscar(consulta.texto)
     rankings, tempos_ms = {}, []
     for consulta in consultas:
@@ -183,7 +184,9 @@ def _medir_hnsw(
 ) -> list[dict]:
     """Linhas de hnsw_recall.csv, sem arredondar: uma por modelo e ef_search.
 
-    O tempo é o de `busca.densa_trechos`, sem a codificação da consulta. A referência exata não
+    O tempo é o de `busca.densa_trechos`, sem a codificação da consulta. O aquecimento é uma
+    passada inteira: com 10 consultas, a primeira configuração de cada modelo pagava a leitura do
+    índice em disco, e o ef_search 40 parecia o mais lento da grade. A referência exata não
     depende do ef_search: roda uma vez por modelo, e o p95 dela se repete nas linhas do modelo.
     """
     vetores = {
@@ -216,6 +219,7 @@ def _medir_hnsw(
                 consultas,
                 relogio,
                 functools.partial(conferir, slug, ef),
+                aquecimento=len(consultas),
             )
         exatos, tempos_exata = medidas.pop(None)
         for ef, (aproximados, tempos_indice) in medidas.items():
