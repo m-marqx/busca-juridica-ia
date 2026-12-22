@@ -151,11 +151,12 @@ O comando responde as 50 consultas do G3 e [10 perguntas fora do domínio](tests
 
 | Modelo | Precisão das citações | Citações não julgadas | Respostas sem citação | Recusas no G3 | Recusas fora do domínio |
 | ------ | ---: | ---: | ---: | ---: | ---: |
-| `nvidia/nemotron-3.5-super-vl:free` | 77,8% | 21,0% | 0,0% | 0,0% | 10/10 |
+| `nvidia/nemotron-3.5-super-vl:free` (principal) | 77,8% | 21,0% | 0,0% | 0,0% | 10/10 |
+| `nvidia/nemotron-3-ultra-550b-a55b:free` (reserva) | 81,1% | 18,9% | 0,0% | 0,0% | 10/10 |
 
 - **Precisão das citações** é a parte das citações cujo documento tem nota 2 ou 3 no gabarito. Um documento que ninguém julgou conta como errado, então o número tende a subestimar a qualidade.
 - **A métrica não lê a resposta.** Ela diz se o documento citado é relevante para a pergunta, não se ele sustenta a frase. Isso depende da revisão manual.
-- Rodada de 2026-12-22, com consultas na GPU. Tabela completa: [`rag_metricas.csv`](results/rag_metricas.csv).
+- Rodadas de 2026-12-22, com consultas na GPU. Tabela completa: [`rag_metricas.csv`](results/rag_metricas.csv).
 
 ### Revisão manual das respostas
 

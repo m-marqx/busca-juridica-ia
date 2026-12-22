@@ -2,7 +2,7 @@
 
 **Spec**: `.specs/features/03-rag/spec.md`
 **Context**: `.specs/features/03-rag/context.md`
-**Status**: Implementada e verificada (2026-12-22). Pendente: notas da T10 (passo do usuário) e a rodada do modelo reserva, parada em 3 de 60 por limite do provedor
+**Status**: Implementada e verificada (2026-12-22). Pendente: notas da T10 (passo do usuário)
 
 Decisões ativas respeitadas: AD-002 (OpenRouter gratuito), AD-004 (avaliação usa `rag.responder`), AD-007 (cache, documentos e respostas individuais fora do Git), AD-011 (busca densa com bge-m3 e consulta na GPU).
 

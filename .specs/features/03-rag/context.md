@@ -17,9 +17,9 @@ Gerar respostas citadas a partir de até cinco documentos da busca densa com bge
 ### LLM da geração
 
 - SDK `openai` apontado para o OpenRouter, com modelos gratuitos.
-- O usuário indicou dois modelos: Nemotron 3.5 Super VL e GLM 5.3.
+- O usuário indicou dois modelos: Nemotron 3.5 Super VL e GLM 5.3. Em 2026-12-22, trocou o reserva para o Nemotron 3 Ultra (AD-014).
 - Ficam em `OPENROUTER_MODEL` (principal) e `OPENROUTER_MODEL_FALLBACK` (reserva).
-- Slugs confirmados pelo usuário e presentes em `GET https://openrouter.ai/api/v1/models` em 2026-12-22: `nvidia/nemotron-3.5-super-vl:free` (principal) e `z-ai/glm-5.3:free` (reserva).
+- Slugs confirmados pelo usuário e presentes em `GET https://openrouter.ai/api/v1/models` em 2026-12-22: `nvidia/nemotron-3.5-super-vl:free` (principal) e `z-ai/glm-5.3:free` (reserva até a troca pelo `nvidia/nemotron-3-ultra-550b-a55b:free`, no mesmo dia).
 - Na execução, limitar cada chamada a uma variante `:free`, inclusive a tentativa de reserva e a avaliação com alvo explícito.
 
 ### Recuperação (AD-011)
@@ -29,7 +29,7 @@ Gerar respostas citadas a partir de até cinco documentos da busca densa com bge
 
 ### Agent's Discretion
 
-- Raciocínio do LLM: desligado no Nemotron; no GLM, que não permite desligar, esforço `low` com limite de tokens maior. Motivo na tabela de premissas da spec.
+- Raciocínio do LLM: desligado nos dois Nemotron; no GLM, reserva anterior, que não permite desligar, esforço `low` com limite de tokens maior. Motivo na tabela de premissas da spec.
 
 - A recusa exige igualdade integral com a frase normalizada. As citações só podem apontar para posições presentes no prompt. Respostas e revisões ficam locais e só os resultados agregados são publicados.
 - Intervalo mínimo no cliente para cada tentativa remota, inclusive fallback; retomada vinculada à identidade da execução.
