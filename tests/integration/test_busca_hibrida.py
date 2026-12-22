@@ -1,7 +1,10 @@
+from types import SimpleNamespace
+
+import numpy as np
 import pytest
 from sqlalchemy import text
 
-from projeto_b import busca
+from projeto_b import busca, dispositivos, embeddings
 from projeto_b import db as db_mod
 
 pytestmark = pytest.mark.integration
@@ -155,3 +158,27 @@ def test_modelo_indisponivel_nao_vira_busca_so_lexical(corpus_mini, db):
     # A lexical acha "licitação"; bge-m3 não foi ingerido.
     with pytest.raises(db_mod.ModeloIndisponivel, match="bge-m3"):
         _buscar(db, "licitação", modelo="bge-m3")
+
+
+def test_dispositivo_cuda_funde_a_densa_da_gpu_e_o_padrao_a_da_cpu(corpus_mini, db, monkeypatch):
+    # Só stopwords: a lexical é vazia e vale a ordem densa. A GPU falsa devolve o vetor de `alvo`.
+    consulta = "de a o que"
+    with db.connect() as conn:
+        alvo = conn.scalar(text("SELECT texto FROM trecho WHERE id = '10027:1'"))
+        da_cpu = _ids(busca.densa(conn, consulta, "e5-base", 10))
+        da_gpu = _ids(busca.densa(conn, alvo, "e5-base", 10))
+    assert da_gpu[0] == "10027" and da_gpu != da_cpu
+    recebidos = []
+
+    def encode(textos, **kwargs):
+        recebidos.extend(textos)
+        return np.stack([corpus_mini.vetor(alvo)])
+
+    monkeypatch.setattr(embeddings, "_gpu_consultas", {})
+    monkeypatch.setattr(dispositivos, "verificar_cuda", lambda: None)
+    monkeypatch.setattr(embeddings, "_carregar", lambda *args: SimpleNamespace(encode=encode))
+
+    assert _ids(_buscar(db, consulta)) == da_cpu
+    assert recebidos == []
+    assert _ids(_buscar(db, consulta, dispositivo="cuda")) == da_gpu
+    assert recebidos == ["query: " + consulta]

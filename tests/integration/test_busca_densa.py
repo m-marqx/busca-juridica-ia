@@ -1,8 +1,10 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from sqlalchemy import event, text
 
-from projeto_b import busca, modelos
+from projeto_b import busca, dispositivos, embeddings, modelos
 
 pytestmark = pytest.mark.integration
 
@@ -137,3 +139,28 @@ def test_n_trechos_maior_que_ef_search_agrega_os_n_trechos_exatos(corpus_mini, d
 
     assert [r.documento_id for r in res] == [d for d, _ in esperado]
     assert [r.score for r in res] == pytest.approx([s for _, s in esperado], abs=1e-5)
+
+
+def test_dispositivo_cuda_busca_com_o_vetor_da_gpu_e_o_padrao_com_o_da_cpu(
+    corpus_mini, db, monkeypatch
+):
+    # A GPU falsa devolve sempre o vetor do trecho 10027:1; a CPU, o do texto recebido.
+    alvo, consulta = _texto(db, "10027:1"), _texto(db, "10020:0")
+    recebidos = []
+
+    def encode(textos, **kwargs):
+        recebidos.extend(textos)
+        return np.stack([corpus_mini.vetor(alvo)])
+
+    monkeypatch.setattr(embeddings, "_gpu_consultas", {})
+    monkeypatch.setattr(dispositivos, "verificar_cuda", lambda: None)
+    monkeypatch.setattr(embeddings, "_carregar", lambda *args: SimpleNamespace(encode=encode))
+
+    padrao = _buscar(db, consulta, k=1)
+    assert recebidos == []
+    gpu = _buscar(db, consulta, k=1, dispositivo="cuda")
+
+    assert [r.documento_id for r in padrao] == ["10020"]
+    assert [r.documento_id for r in gpu] == ["10027"]
+    assert gpu[0].score == pytest.approx(1.0, abs=1e-5)
+    assert recebidos == ["query: " + consulta]

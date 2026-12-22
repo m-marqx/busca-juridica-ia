@@ -1,6 +1,7 @@
 import hashlib
 import json
 import sys
+import threading
 import weakref
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,7 +12,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from projeto_b import dispositivos, embeddings
+from projeto_b import dispositivos, embeddings, jina
 from projeto_b.embeddings import CacheIncompativel, codificar_consulta, gerar
 from projeto_b.fatiamento import Trecho
 from projeto_b.modelos import MODELOS
@@ -608,3 +609,204 @@ def test_carregar_usa_revisao_limite_e_precisao_iguais_nos_dois_dispositivos(
             "model_kwargs": {"dtype": "float32"},
         },
     )
+
+
+# Consulta codificada na GPU (feature 03, P1 GPU)
+
+
+@pytest.fixture
+def consultas(monkeypatch):
+    """Máquina com GPU utilizável e nenhuma consulta feita; a semente do vetor diz quem o gerou."""
+    monkeypatch.setattr(embeddings, "_gpu_consultas", {})
+    maquina = Maquina(monkeypatch, vencedor="cpu")  # a medição gravada não é consultada
+    maquina.carregar_gpu = lambda: Codificador(semente=1)
+    return maquina
+
+
+def _da_gpu(vetor, texto) -> None:
+    np.testing.assert_allclose(vetor, _unit("query: " + texto, semente=1), atol=1e-6)
+
+
+def _da_cpu(vetor, texto) -> None:
+    np.testing.assert_allclose(vetor, _unit("query: " + texto), atol=1e-6)
+
+
+def _linhas(capsys) -> list[str]:
+    return [x for x in capsys.readouterr().out.splitlines() if x.startswith("e5-base: ")]
+
+
+def test_consultas_na_gpu_com_uma_verificacao_e_uma_carga(consultas, monkeypatch, capsys):
+    monkeypatch.setattr(dispositivos, "escolher", lambda *a: pytest.fail("comparação na consulta"))
+
+    for texto in ("um", "dois", "três"):
+        _da_gpu(codificar_consulta("e5-base", texto, "cuda"), texto)
+
+    assert consultas.textos_gpu == [["query: um"], ["query: dois"], ["query: três"]]
+    assert consultas.cpu.textos == []
+    assert consultas.verificacoes == 1 and len(consultas.gpus) == 1
+    assert _linhas(capsys) == ["e5-base: consultas usando cuda"]
+
+
+def _cuda_ausente(maquina):
+    maquina.cuda_disponivel = False
+    return "CUDA indisponível no PyTorch instalado"
+
+
+def _cuda_reprovada(maquina):
+    def ones(formato, device):
+        raise RuntimeError("no kernel image is available")
+
+    maquina.torch.ones = ones
+    return "RuntimeError: no kernel image is available"
+
+
+@pytest.mark.parametrize("quebrar", [_cuda_ausente, _cuda_reprovada])
+def test_consulta_sem_cuda_utilizavel_sai_da_cpu(consultas, capsys, quebrar):
+    motivo = quebrar(consultas)
+
+    _da_cpu(codificar_consulta("e5-base", "um", "cuda"), "um")
+    consultas.cuda_disponivel = True
+    consultas.torch.ones = consultas._ones
+    _da_cpu(codificar_consulta("e5-base", "dois", "cuda"), "dois")  # não verifica de novo
+
+    assert consultas.gpus == [] and consultas.verificacoes == 0
+    assert _linhas(capsys) == [f"e5-base: consultas usando cpu ({motivo})"]
+
+
+def test_consulta_com_falha_na_carga_da_gpu_fica_na_cpu(consultas, capsys):
+    cargas = []
+
+    def carregar():
+        cargas.append(1)
+        raise FaltaMemoria("CUDA out of memory.\nPilha longa")
+
+    consultas.carregar_gpu = carregar
+
+    for texto in ("um", "dois"):
+        _da_cpu(codificar_consulta("e5-base", texto, "cuda"), texto)
+
+    assert len(cargas) == 1 and consultas.verificacoes == 1
+    assert consultas.vivas_ao_liberar == [0]
+    assert _linhas(capsys) == [
+        "e5-base: a GPU falhou (FaltaMemoria: CUDA out of memory.); consultas usando cpu"
+    ]
+
+
+def test_consulta_que_falha_na_gpu_e_refeita_na_cpu_que_segue(consultas, capsys):
+    class SemMemoria(Codificador):
+        def encode(self, textos, **kwargs):
+            vetores = super().encode(textos, **kwargs)
+            if len(self.chamadas) == 2:
+                raise FaltaMemoria("CUDA out of memory.\nPilha longa")
+            return vetores
+
+    consultas.carregar_gpu = lambda: SemMemoria(semente=1)
+
+    _da_gpu(codificar_consulta("e5-base", "um", "cuda"), "um")
+    _da_cpu(codificar_consulta("e5-base", "dois", "cuda"), "dois")
+    _da_cpu(codificar_consulta("e5-base", "três", "cuda"), "três")
+
+    assert consultas.textos_gpu == [["query: um"], ["query: dois"]]
+    assert consultas.cpu.chamadas == [["query: dois"], ["query: três"]]
+    assert consultas.verificacoes == 1 and len(consultas.gpus) == 1
+    assert consultas.vivas_ao_liberar == [0]  # o modelo da GPU já tinha sido solto
+    assert _linhas(capsys) == [
+        "e5-base: consultas usando cuda",
+        "e5-base: a GPU falhou (FaltaMemoria: CUDA out of memory.); consultas usando cpu",
+    ]
+
+
+def test_erro_da_consulta_que_nao_e_da_gpu_e_propagado_sem_desligar_a_gpu(consultas):
+    consultas.carregar_gpu = lambda: Codificador(semente=1, falhar_na_chamada=1)
+
+    with pytest.raises(RuntimeError, match="codificador caiu"):
+        codificar_consulta("e5-base", "um", "cuda")
+    _da_gpu(codificar_consulta("e5-base", "dois", "cuda"), "dois")
+
+    assert consultas.cpu.textos == [] and consultas.vivas_ao_liberar == []
+    assert consultas.verificacoes == 1 and len(consultas.gpus) == 1
+
+
+def test_erro_da_carga_que_nao_e_da_gpu_e_propagado_sem_desligar_a_gpu(consultas):
+    def carregar():
+        raise OSError("pesos ausentes")
+
+    consultas.carregar_gpu = carregar
+    with pytest.raises(OSError, match="pesos ausentes"):
+        codificar_consulta("e5-base", "um", "cuda")
+    consultas.carregar_gpu = lambda: Codificador(semente=1)
+
+    _da_gpu(codificar_consulta("e5-base", "um", "cuda"), "um")
+    assert consultas.cpu.textos == []
+
+
+def test_cada_modelo_tem_a_sua_gpu_e_a_sua_falha(consultas, monkeypatch):
+    cargas = []
+
+    def carregar(slug, dispositivo):
+        cargas.append((slug, dispositivo))
+        if slug == "e5-base":
+            raise FaltaMemoria("CUDA out of memory")
+        return Codificador(semente=2)
+
+    monkeypatch.setattr(embeddings, "_carregar", carregar)
+
+    _da_cpu(codificar_consulta("e5-base", "um", "cuda"), "um")
+    for _ in range(2):  # o bge-m3 não tem prefixo
+        vetor = codificar_consulta("bge-m3", "um", "cuda")
+        np.testing.assert_allclose(vetor, _unit("um", semente=2), atol=1e-6)
+
+    assert cargas == [("e5-base", "cuda"), ("bge-m3", "cuda")]
+    assert consultas.verificacoes == 2
+
+
+def test_consultas_simultaneas_carregam_o_modelo_uma_vez(consultas):
+    segunda_carga = threading.Event()
+
+    def carregar():
+        if consultas.gpus:
+            segunda_carga.set()
+        else:
+            consultas.gpus.append(lambda: None)
+            segunda_carga.wait(0.3)  # dá tempo de a outra thread carregar também, se puder
+        return Codificador(semente=1)
+
+    consultas.carregar_gpu = carregar
+    threads = [
+        threading.Thread(target=codificar_consulta, args=("e5-base", "um", "cuda"))
+        for _ in range(2)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert not segunda_carga.is_set()
+    assert consultas.textos_gpu == [["query: um"], ["query: um"]]
+
+
+@pytest.mark.parametrize("argumentos", [(), ("cpu",)])
+def test_consulta_sem_pedir_a_gpu_usa_a_cpu(consultas, argumentos):
+    codificar_consulta("e5-base", "um", "cuda")  # nem com o modelo já carregado na GPU
+
+    _da_cpu(codificar_consulta("e5-base", "dois", *argumentos), "dois")
+
+    assert consultas.textos_gpu == [["query: um"]]
+    assert consultas.cpu.textos == ["query: dois"]
+
+
+def test_consulta_da_jina_ignora_o_dispositivo(consultas, monkeypatch, capsys):
+    vetor = _unit("vetor da API")
+    pedidos = []
+
+    def codificar(textos, task):
+        pedidos.append((textos, task))
+        return [vetor], 3
+
+    monkeypatch.setattr(jina, "codificar", codificar)
+    capsys.readouterr()
+
+    assert codificar_consulta("jina", "um", "cuda") is vetor
+    assert pedidos == [(["um"], "retrieval.query")]
+    assert consultas.verificacoes == 0 and consultas.gpus == []
+    assert capsys.readouterr().out == ""
