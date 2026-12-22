@@ -355,10 +355,10 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Estimativa de tokens mostrada ao usuário antes da geração completa
-- [ ] `emb_jina` com contagem igual à de `trecho`; `modelo_emb` registra o `JINA_MODEL`
-- [ ] `results/jina_uso.json` gravado com modelo, dimensão, trechos e tokens
-- [ ] Gate check passes: build
+- [x] Estimativa de tokens mostrada ao usuário antes da geração completa
+- [x] `emb_jina` com contagem igual à de `trecho`; `modelo_emb` registra o `JINA_MODEL`
+- [x] `results/jina_uso.json` gravado com modelo, dimensão, trechos e tokens
+- [x] Gate check passes: build
 
 **Tests**: none · **Gate**: build
 **Commit**: `chore(results): record jina model and token usage` (só metadados; nenhum vetor no git)
