@@ -11,6 +11,8 @@
 - Rodada 3, em `923358b`: ✅ PASS. O commit só acrescenta 408 à lista de status de um teste, e o mutante que sobreviveu na rodada 2 agora morre.
 - Conferência de dados, em `8f802dd`: ✅ Sem mudança em código nem testes. O usuário trocou o modelo reserva (AD-014), e a linha nova confere com as respostas. Duas frases do `STATE.md` precisam de ajuste; ver "Modelo reserva". O gate e o sensor não foram repetidos: o gate dos 820 testes neste commit é do orquestrador.
 
+**Atualização depois do veredito (2026-12-22)**, feita pelo orquestrador, sem nova passada do verificador e sem mudança de código: o autor preencheu as 30 notas da T10, o que fecha os itens marcados abaixo como pendentes. Resultado em `results/rag_metricas.csv`: 76,7% fiéis e 66,7% com citações corretas. A origem das notas está na T10 de `tasks.md`.
+
 ## Veredito: ✅ PASS
 
 Nenhum defeito foi encontrado no código nem nos dados publicados. A única lacuna de teste, da rodada 2, está fechada, e nenhum mutante válido continua vivo.
