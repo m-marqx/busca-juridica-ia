@@ -224,9 +224,9 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 **Tools**: MCP: NONE · Skill: `dataviz`
 
 **Done when**:
-- [ ] CSV de fixture → PNG gerado; a função de dados retorna só linhas do G1 e as referências 27,5 e 47,3
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 2 tests pass
+- [x] CSV de fixture → PNG gerado; a função de dados retorna só linhas do G1 e as referências 27,5 e 47,3
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 2 tests pass
 
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(cli): nDCG@10 chart`
