@@ -398,13 +398,13 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Teste com semente 42 reproduz 7/7/6 no manifesto, incluindo consulta sem itens. CSV contém apenas não julgados. Resolver empate do pior par deterministicamente
-- [ ] Repetir preserva notas. Trocar par, configuração, ranking, corpus ou gabarito cria nova revisão vazia sem apagar a anterior. Rejeitar duplicatas e notas inválidas
-- [ ] Conferir contagens e percentual com revisão parcial, completa e sem notas. Nenhuma pergunta, resposta, trecho ou nota individual entra em `results/`
-- [ ] Substituir a exceção ampla de CSVs por uma lista de artefatos autorizados e ignorar também os antigos caminhos de revisão e respostas em `results/`. `git check-ignore` cobre revisao_julgados.csv, rag_revisao.csv e rag_respostas.jsonl
+- [x] Teste com semente 42 reproduz 7/7/6 no manifesto, incluindo consulta sem itens. CSV contém apenas não julgados. Resolver empate do pior par deterministicamente
+- [x] Repetir preserva notas. Trocar par, configuração, ranking, corpus ou gabarito cria nova revisão vazia sem apagar a anterior. Rejeitar duplicatas e notas inválidas
+- [x] Conferir contagens e percentual com revisão parcial, completa e sem notas. Nenhuma pergunta, resposta, trecho ou nota individual entra em `results/`
+- [x] Substituir a exceção ampla de CSVs por uma lista de artefatos autorizados e ignorar também os antigos caminhos de revisão e respostas em `results/`. `git check-ignore` cobre revisao_julgados.csv, rag_revisao.csv e rag_respostas.jsonl
 - [ ] Revisão humana feita (passo manual do usuário) e percentual versionado
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 2 tests pass
+- [x] Gate check passes: full
+- [x] Test count: ≥ 2 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(avaliacao): manual review of unjudged documents`
