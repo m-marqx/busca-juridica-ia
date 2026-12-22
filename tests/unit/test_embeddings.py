@@ -1,6 +1,9 @@
 import hashlib
 import json
+import sys
+import weakref
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -8,12 +11,13 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from projeto_b import embeddings
+from projeto_b import dispositivos, embeddings
 from projeto_b.embeddings import CacheIncompativel, codificar_consulta, gerar
 from projeto_b.fatiamento import Trecho
 from projeto_b.modelos import MODELOS
 
 CHAVE = b"projeto_b.identidade"
+ESCOLHER, CARREGAR = dispositivos.escolher, embeddings._carregar  # o conftest troca os dois
 REGENERAR = "embeddar --modelo e5-base --regenerar"
 # Spec P1 Embeddings AC1 + design "Identidade do cache", com os valores do registro e5-base.
 IDENTIDADE = {
@@ -338,3 +342,269 @@ def test_falha_no_segundo_bloco_mantem_o_primeiro_e_a_retomada_codifica_o_resto(
     assert list(df.trecho_id) == [t.id for t in trechos]
     for vetor, t in zip(df.vetor, trechos, strict=True):
         np.testing.assert_allclose(vetor, _unit("passage: " + t.texto), atol=1e-6)
+
+
+# Escolha do dispositivo na geração (RF03.5-10)
+
+CINCO = [Trecho(f"{i}:0", str(i), 0, f"Enunciado {i}.", 0) for i in range(5)]
+
+
+class FaltaMemoria(RuntimeError):
+    pass
+
+
+class Maquina:
+    """PyTorch falso e codificadores de CPU e GPU; a medição gravada dá a vitória a `vencedor`."""
+
+    def __init__(self, monkeypatch, vencedor: str, trechos=CINCO):
+        self.cuda_disponivel = True
+        self.verificacoes = 0
+        self.gpus: list[weakref.ref] = []
+        self.vivas_ao_liberar: list[int] = []
+        self.carregar_gpu = Codificador
+        self.textos_gpu: list[list[str]] = []
+        self.torch = SimpleNamespace(
+            __version__="2",
+            version=SimpleNamespace(cuda="13.0"),
+            get_num_threads=lambda: 1,
+            ones=self._ones,
+            cuda=SimpleNamespace(
+                is_available=lambda: self.cuda_disponivel,
+                synchronize=lambda: None,
+                empty_cache=self._liberar,
+                get_device_properties=lambda: SimpleNamespace(name="GPU", total_memory=1),
+                OutOfMemoryError=FaltaMemoria,
+                AcceleratorError=FaltaMemoria,
+                DeferredCudaCallError=FaltaMemoria,
+            ),
+        )
+        monkeypatch.setattr(dispositivos, "_torch", lambda: self.torch)
+        monkeypatch.setattr(dispositivos, "_driver", lambda: "1")
+        monkeypatch.setattr(dispositivos, "_cpu", lambda: "CPU")
+        monkeypatch.setattr(dispositivos, "escolher", ESCOLHER)
+        tempos = {"cpu": 100, "cuda": 50 if vencedor == "cuda" else 200}
+        relogio = iter(
+            t for d in tempos for i in range(4) for t in (i * 10**9, i * 10**9 + tempos[d])
+        )
+        dispositivos.comparar(
+            embeddings.identidade_atual("e5-base"),
+            32,
+            ["passage: " + t.texto for t in trechos],
+            lambda dispositivo: Codificador(),
+            relogio.__next__,
+        )
+        self.verificacoes = 0
+        self.vivas_ao_liberar.clear()
+        self.cpu = _usar(monkeypatch, Codificador())
+        monkeypatch.setattr(embeddings, "_carregar", self._carregar)
+
+    def _ones(self, formato, device):
+        self.verificacoes += 1
+        return np.ones(formato)
+
+    def _liberar(self):
+        self.vivas_ao_liberar.append(sum(ref() is not None for ref in self.gpus))
+
+    def _carregar(self, slug, dispositivo):
+        assert (slug, dispositivo) == ("e5-base", "cuda")
+        gpu = self.carregar_gpu()
+        gpu.ciclo = gpu  # como um módulo real, só o coletor de ciclos o libera
+        self.textos_gpu = gpu.chamadas
+        self.gpus.append(weakref.ref(gpu))
+        return gpu
+
+    @staticmethod
+    def decisao() -> bytes:
+        (arquivo,) = Path("data/cache/dispositivos").iterdir()
+        return arquivo.read_bytes()
+
+
+def _prefixados(trechos) -> list[str]:
+    return ["passage: " + t.texto for t in trechos]
+
+
+def _conferir_vetores(df, trechos) -> None:
+    assert list(df.trecho_id) == [t.id for t in trechos]
+    for vetor, t in zip(df.vetor, trechos, strict=True):
+        np.testing.assert_allclose(vetor, _unit("passage: " + t.texto), atol=1e-6)
+
+
+def test_auto_escolhe_so_com_faltantes_e_pelos_textos_pendentes(tmp_path, monkeypatch):
+    cache = tmp_path / "e5-base.parquet"
+    chamadas = []
+
+    def escolher(identidade, batch_size, textos, carregar):
+        chamadas.append((identidade, batch_size, list(textos), carregar("cuda")))
+        return dispositivos.Escolha("cpu", "cpu", None)
+
+    monkeypatch.setattr(dispositivos, "escolher", escolher)
+    monkeypatch.setattr(embeddings, "_carregar", lambda slug, dispositivo: (slug, dispositivo))
+    _usar(monkeypatch, Codificador())
+    gerar("e5-base", TRECHOS[:1], cache)
+    chamadas.clear()
+
+    gerar("e5-base", TRECHOS, cache, batch_size=8)
+    gerar("e5-base", TRECHOS, cache)  # completo: nenhuma calibração
+
+    assert chamadas == [(IDENTIDADE, 8, _prefixados(TRECHOS[1:]), ("e5-base", "cuda"))]
+
+
+def test_cpu_vencedora_gera_na_cpu_mesmo_com_gpu_disponivel(tmp_path, monkeypatch):
+    maquina = Maquina(monkeypatch, vencedor="cpu")
+
+    df = gerar("e5-base", CINCO, tmp_path / "e5-base.parquet")
+
+    _conferir_vetores(df, CINCO)
+    assert maquina.cpu.textos == _prefixados(CINCO)
+    assert maquina.gpus == [] and maquina.verificacoes == 0
+
+
+def test_gpu_vencedora_e_conferida_e_gera_tudo_na_gpu(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(embeddings, "BLOCO", 2)
+    maquina = Maquina(monkeypatch, vencedor="cuda")
+    capsys.readouterr()
+
+    df = gerar("e5-base", CINCO, tmp_path / "e5-base.parquet")
+
+    _conferir_vetores(df, CINCO)
+    assert maquina.verificacoes == 1
+    assert len(maquina.gpus) == 1  # o mesmo modelo nos três blocos
+    assert [len(lote) for lote in maquina.textos_gpu] == [2, 2, 1]
+    assert maquina.cpu.textos == []
+    assert maquina.vivas_ao_liberar == [0]
+    assert "usando cuda (preferência: cuda)" in capsys.readouterr().out
+
+
+def test_cuda_ausente_gera_na_cpu_sem_mudar_a_preferencia(tmp_path, monkeypatch, capsys):
+    maquina = Maquina(monkeypatch, vencedor="cuda")
+    antes = maquina.decisao()
+    maquina.cuda_disponivel = False
+
+    df = gerar("e5-base", CINCO, tmp_path / "e5-base.parquet")
+
+    _conferir_vetores(df, CINCO)
+    assert maquina.cpu.textos == _prefixados(CINCO) and maquina.gpus == []
+    assert maquina.decisao() == antes
+    saida = capsys.readouterr().out
+    assert "usando cpu (preferência: cuda; CUDA indisponível no PyTorch instalado)" in saida
+
+
+@pytest.mark.parametrize("dispositivo", ["auto", "cuda"])
+def test_sem_memoria_no_segundo_bloco_refaz_so_esse_bloco_na_cpu(
+    tmp_path, monkeypatch, capsys, dispositivo
+):
+    monkeypatch.setattr(embeddings, "BLOCO", 2)
+    cache = tmp_path / "e5-base.parquet"
+    maquina = Maquina(monkeypatch, vencedor="cuda")
+    antes = maquina.decisao()
+
+    class SemMemoria(Codificador):
+        def encode(self, textos, **kwargs):
+            if len(self.chamadas) == 1:
+                self.chamadas.append(list(textos))
+                assert list(pd.read_parquet(cache).trecho_id) == ["0:0", "1:0"]  # 1º bloco salvo
+                raise FaltaMemoria("CUDA out of memory.\nPilha longa")
+            return super().encode(textos, **kwargs)
+
+    maquina.carregar_gpu = SemMemoria
+    capsys.readouterr()
+
+    df = gerar("e5-base", CINCO, cache, dispositivo=dispositivo)
+
+    _conferir_vetores(df, CINCO)
+    _conferir_vetores(pd.read_parquet(cache), CINCO)
+    assert maquina.textos_gpu == [_prefixados(CINCO[:2]), _prefixados(CINCO[2:4])]
+    assert maquina.cpu.chamadas == [_prefixados(CINCO[2:4]), _prefixados(CINCO[4:])]
+    assert maquina.vivas_ao_liberar == [0]  # o modelo da GPU já tinha sido solto
+    assert maquina.decisao() == antes
+    preferencia = "cuda" if dispositivo == "auto" else "não consultada, modo manual"
+    assert (
+        "a GPU falhou (FaltaMemoria: CUDA out of memory.); usando cpu a partir deste bloco "
+        f"(preferência: {preferencia})"
+    ) in capsys.readouterr().out
+
+
+def test_sem_memoria_ao_carregar_o_modelo_gera_tudo_na_cpu(tmp_path, monkeypatch):
+    maquina = Maquina(monkeypatch, vencedor="cuda")
+
+    def carregar():
+        raise FaltaMemoria("CUDA out of memory")
+
+    maquina.carregar_gpu = carregar
+
+    df = gerar("e5-base", CINCO, tmp_path / "e5-base.parquet")
+
+    _conferir_vetores(df, CINCO)
+    assert maquina.cpu.textos == _prefixados(CINCO)
+
+
+def test_erro_que_nao_e_da_gpu_e_propagado(tmp_path, monkeypatch):
+    maquina = Maquina(monkeypatch, vencedor="cuda")
+    maquina.carregar_gpu = lambda: Codificador(falhar_na_chamada=1)
+
+    with pytest.raises(RuntimeError, match="codificador caiu"):
+        gerar("e5-base", CINCO, tmp_path / "e5-base.parquet")
+
+    assert maquina.cpu.textos == []
+
+
+@pytest.mark.parametrize(
+    ("dispositivo", "cuda", "usado", "saida"),
+    [
+        ("cpu", True, "cpu", "usando cpu (preferência: não consultada, modo manual)"),
+        ("cuda", True, "cuda", "usando cuda (preferência: não consultada, modo manual)"),
+        ("cuda", False, "cpu", "modo manual; CUDA indisponível no PyTorch instalado)"),
+    ],
+)
+def test_modo_manual_nao_consulta_nem_altera_a_preferencia(
+    tmp_path, monkeypatch, capsys, dispositivo, cuda, usado, saida
+):
+    # A medição gravada aponta sempre o outro dispositivo.
+    maquina = Maquina(monkeypatch, vencedor="cuda" if dispositivo == "cpu" else "cpu")
+    antes = maquina.decisao()
+    maquina.cuda_disponivel = cuda
+    monkeypatch.setattr(dispositivos, "escolher", lambda *a: pytest.fail("preferência consultada"))
+
+    df = gerar("e5-base", CINCO, tmp_path / "e5-base.parquet", dispositivo=dispositivo)
+
+    _conferir_vetores(df, CINCO)
+    assert (maquina.cpu.textos == _prefixados(CINCO)) == (usado == "cpu")
+    assert len(maquina.gpus) == (usado == "cuda")
+    assert maquina.decisao() == antes
+    assert saida in capsys.readouterr().out
+
+
+def test_consulta_usa_a_cpu_sem_passar_pela_comparacao(monkeypatch):
+    maquina = Maquina(monkeypatch, vencedor="cuda")
+    monkeypatch.setattr(dispositivos, "escolher", lambda *a: pytest.fail("comparação na consulta"))
+
+    codificar_consulta("e5-base", "licitação")
+
+    assert maquina.cpu.textos == ["query: licitação"] and maquina.gpus == []
+
+
+@pytest.mark.parametrize("dispositivo", ["cpu", "cuda"])
+def test_carregar_usa_revisao_limite_e_precisao_iguais_nos_dois_dispositivos(
+    monkeypatch, dispositivo
+):
+    pedidos = []
+
+    def sentence_transformer(modelo, **kwargs):
+        pedidos.append((modelo, kwargs))
+        return SimpleNamespace()
+
+    falso = SimpleNamespace(SentenceTransformer=sentence_transformer)
+    monkeypatch.setitem(sys.modules, "sentence_transformers", falso)
+
+    modelo = CARREGAR("bge-m3", dispositivo)
+
+    assert modelo.max_seq_length == 8192
+    assert CARREGAR("bge-m3", dispositivo) is not modelo  # nunca compartilhado
+    assert pedidos[0] == (
+        "BAAI/bge-m3",
+        {
+            "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+            "device": dispositivo,
+            "model_kwargs": {"dtype": "float32"},
+        },
+    )

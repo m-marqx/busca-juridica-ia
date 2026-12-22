@@ -6,7 +6,7 @@ from typing import NamedTuple
 
 from sqlalchemy import Connection, text
 
-from projeto_b import embeddings, modelos
+from projeto_b import db, embeddings, modelos
 
 SQL_LEXICAL = Path(__file__).resolve().parents[2] / "sql" / "busca_lexical.sql"
 SQL_DENSA = Path(__file__).resolve().parents[2] / "sql" / "busca_densa.sql"
@@ -34,6 +34,8 @@ def densa(
     if not consulta.strip():
         return []
     tabela = modelos.tabela(modelo)  # valida o slug antes de interpolar (AD-003)
+    if motivo := db.motivo_indisponivel(conn, modelo):
+        raise db.ModeloIndisponivel(motivo)
     qv = embeddings.codificar_consulta(modelo, consulta)
     ajuste, sql = SQL_DENSA.read_text(encoding="utf-8").format(tabela=tabela).split(";\n\n")
     # set_config(..., true) só vale na transação atual: os dois comandos rodam na mesma,

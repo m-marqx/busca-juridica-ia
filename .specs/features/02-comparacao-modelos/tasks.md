@@ -213,19 +213,19 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: Context7 (sentence-transformers device) · Skill: NONE
 
 **Done when**:
-- [ ] Parquet local compatível gerado "em outro ambiente" carrega com 0 recodificações; sha1 alterado → recodifica 1; identidade ausente/divergente → rejeição
-- [ ] Em `auto`, calibrar só quando há faltantes sem decisão compatível. Medição explícita funciona com cache completo e não altera os vetores. CPU vencedora gera em CPU mesmo com GPU disponível. Modos manuais não alteram a preferência
-- [ ] GPU vencedora passa por nova checagem antes de gerar. Simular CUDA ausente e erro de memória no segundo bloco. Retomar em CPU sem repetir o primeiro bloco, preservando a preferência e registrando o dispositivo efetivo. Jina e consultas não usam o comparativo
-- [ ] Falha da Jina simulada no meio → parquet mantém lotes já feitos; nova execução codifica só o resto
-- [ ] Rejeitar dimensão Jina acima de 2.000 antes de criar a tabela ou publicar uma carga
-- [ ] Cache Jina A com configuração B da mesma dimensão é rejeitado sem banco e na primeira carga; a identidade é lida do parquet, nunca inferida da variável de ambiente
-- [ ] Regeneração com confirmação grava identidade B sem reutilizar vetores A; interrupção preserva cada lote B já concluído e retoma sem `--regenerar`
-- [ ] Cache B validado com banco A: ingestão normal rejeita; `--substituir-modelo` troca vetores/índice/metadados atomicamente, incluindo mudança de dimensão; falha simulada mantém A completo
-- [ ] Ingestão Jina com cache incompleto faz 0 chamadas HTTP; flags `--estimar`, `--confirmar`, `--dispositivo` e `--regenerar` chegam ao fluxo correto
-- [ ] Atualizar só e5-base após alterar um trecho. A linha bge-m3 permanece com identidade A e `disponivel=false`. Completar A reativa o modelo. Tentar B com dimensões iguais e diferentes exige substituição explícita mesmo após invalidação. Falha restaura A inativo
-- [ ] Tabela física órfã sem metadados também exige reconstrução explícita. Migração de registros existentes preserva a identidade e confere cobertura antes de ativar
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 4 tests pass
+- [x] Parquet local compatível gerado "em outro ambiente" carrega com 0 recodificações; sha1 alterado → recodifica 1; identidade ausente/divergente → rejeição
+- [x] Em `auto`, calibrar só quando há faltantes sem decisão compatível. Medição explícita funciona com cache completo e não altera os vetores. CPU vencedora gera em CPU mesmo com GPU disponível. Modos manuais não alteram a preferência
+- [x] GPU vencedora passa por nova checagem antes de gerar. Simular CUDA ausente e erro de memória no segundo bloco. Retomar em CPU sem repetir o primeiro bloco, preservando a preferência e registrando o dispositivo efetivo. Jina e consultas não usam o comparativo
+- [x] Falha da Jina simulada no meio → parquet mantém lotes já feitos; nova execução codifica só o resto
+- [x] Rejeitar dimensão Jina acima de 2.000 antes de criar a tabela ou publicar uma carga
+- [x] Cache Jina A com configuração B da mesma dimensão é rejeitado sem banco e na primeira carga; a identidade é lida do parquet, nunca inferida da variável de ambiente
+- [x] Regeneração com confirmação grava identidade B sem reutilizar vetores A; interrupção preserva cada lote B já concluído e retoma sem `--regenerar`
+- [x] Cache B validado com banco A: ingestão normal rejeita; `--substituir-modelo` troca vetores/índice/metadados atomicamente, incluindo mudança de dimensão; falha simulada mantém A completo
+- [x] Ingestão Jina com cache incompleto faz 0 chamadas HTTP; flags `--estimar`, `--confirmar`, `--dispositivo` e `--regenerar` chegam ao fluxo correto
+- [x] Atualizar só e5-base após alterar um trecho. A linha bge-m3 permanece com identidade A e `disponivel=false`. Completar A reativa o modelo. Tentar B com dimensões iguais e diferentes exige substituição explícita mesmo após invalidação. Falha restaura A inativo
+- [x] Tabela física órfã sem metadados também exige reconstrução explícita. Migração de registros existentes preserva a identidade e confere cobertura antes de ativar
+- [x] Gate check passes: full
+- [x] Test count: ≥ 4 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(embeddings): support bge-m3 on gpu and jina provider`

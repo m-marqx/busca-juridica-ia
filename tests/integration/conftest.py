@@ -7,8 +7,9 @@ import numpy as np
 import pytest
 from sqlalchemy import create_engine, make_url, text
 
-from projeto_b import config, dados, embeddings, ingestao
+from projeto_b import config, dados, dispositivos, embeddings, ingestao, jina
 from projeto_b import db as db_mod
+from projeto_b.modelos import MODELOS
 
 BANCO_TESTE = "projeto_b_test"
 MINI = Path(__file__).parents[1] / "fixtures" / "mini"
@@ -56,6 +57,9 @@ def db(url_teste, monkeypatch):
         for tabela in emb:
             conn.exec_driver_sql(f'DROP TABLE "{tabela}"')
         conn.exec_driver_sql("TRUNCATE documento, consulta, qrel, trecho")
+        # Recriada, e não truncada: um teste a deixa com o layout anterior.
+        conn.exec_driver_sql("DROP TABLE IF EXISTS modelo_emb")
+        db_mod.criar_esquema(conn)
     yield eng
     eng.dispose()
 
@@ -74,12 +78,13 @@ def vetor_falso(texto: str, dim: int = 768) -> np.ndarray:
 class CodificadorFalso:
     """Imita SentenceTransformer.encode com vetor_falso e registra os textos recebidos."""
 
-    def __init__(self):
+    def __init__(self, dim: int = 768):
+        self.dim = dim
         self.textos: list[str] = []
 
     def encode(self, textos, batch_size=32, normalize_embeddings=True):
         self.textos.extend(textos)
-        return np.stack([vetor_falso(t) for t in textos])
+        return np.stack([vetor_falso(t, self.dim) for t in textos])
 
 
 def _tokenizar(textos, **kwargs):
@@ -89,7 +94,8 @@ def _tokenizar(textos, **kwargs):
 @pytest.fixture
 def mini(db, tmp_path, monkeypatch):
     """Ingestão do mini-corpus isolada: cópia da fixture em tmp/data/raw, cwd e results/ em tmp,
-    download proibido e codificador/tokenizer falsos. `ingestao.ingerir()` passa a usá-la."""
+    download, API da Jina e modelos reais proibidos, codificadores/tokenizer falsos e geração na CPU
+    sem comparar dispositivos. `ingestao.ingerir()` passa a usá-la."""
     raw = tmp_path / "data" / "raw"
     shutil.copytree(MINI, raw)
     monkeypatch.chdir(tmp_path)
@@ -97,13 +103,24 @@ def mini(db, tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
 
     def sem_rede(*args, **kwargs):
-        raise AssertionError("download inesperado: a fixture já está em data/raw")
+        raise AssertionError("rede ou modelo real num teste; os dados já estão em data/raw")
 
     monkeypatch.setattr(dados, "hf_hub_download", sem_rede)
-    codificador = CodificadorFalso()
-    monkeypatch.setattr(embeddings, "_modelo", lambda slug: codificador)
+    monkeypatch.setattr(jina, "_cliente", sem_rede)
+    monkeypatch.setenv("JINA_API_KEY", "jina_chave_falsa")  # a real pode estar no ambiente
+    monkeypatch.delenv("JINA_MODEL", raising=False)
+    codificadores = {s: CodificadorFalso(m.dim) for s, m in MODELOS.items()}
+    monkeypatch.setattr(embeddings, "_modelo", codificadores.__getitem__)
+    monkeypatch.setattr(embeddings, "_carregar", sem_rede)
+    escolha = dispositivos.Escolha("cpu", "cpu", None)
+    monkeypatch.setattr(dispositivos, "escolher", lambda *args: escolha)
     monkeypatch.setattr(embeddings, "_tokenizador", lambda slug: _tokenizar)
-    return SimpleNamespace(raw=raw, codificador=codificador, vetor=vetor_falso)
+    return SimpleNamespace(
+        raw=raw,
+        codificador=codificadores["e5-base"],
+        codificadores=codificadores,
+        vetor=vetor_falso,
+    )
 
 
 @pytest.fixture
