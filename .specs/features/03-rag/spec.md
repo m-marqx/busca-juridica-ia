@@ -97,13 +97,13 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 1. QUANDO `OPENROUTER_API_KEY` ou a variável do modelo selecionado não está definida ENTÃO `responder`/avaliação DEVE levantar `LLMIndisponivel` nomeando a variável. Sem modelo explícito, exigir `OPENROUTER_MODEL`; avaliar exclusivamente o reserva não exige a variável do principal.
 2. QUANDO a mesma combinação (versão do formato, modelo efetivo, prompts de sistema/usuário e todos os parâmetros de geração, incluindo temperature, max_tokens e opções de raciocínio) já foi respondida ENTÃO o sistema DEVE devolver a resposta de `data/cache/llm/<sha256>.json` sem chamar a API. Mudar qualquer campo DEVE mudar a chave; cache antigo sem esses metadados DEVE ser ignorado.
 3. QUANDO o principal responde 429, 5xx, estoura o timeout ou perde a conexão e `permitir_fallback=true` ENTÃO o sistema DEVE tentar uma vez o `OPENROUTER_MODEL_FALLBACK`, se definido, registrando o modelo que respondeu. Com `permitir_fallback=false`, DEVE propagar a falha sem chamar o reserva.
-4. QUANDO principal e reserva falham ENTÃO o sistema DEVE levantar `LLMIndisponivel` com o último status HTTP.
+4. QUANDO principal e reserva falham ENTÃO o sistema DEVE levantar `LLMIndisponivel` com o status da última tentativa: `None` se ela terminou em timeout ou perda de conexão, mesmo que a anterior tenha dado 429.
 5. A chave NÃO DEVE aparecer em logs, mensagens de erro nem no cache.
 6. Resposta do reserva DEVE ser armazenada apenas sob a identidade do reserva, nunca sob a do principal. Avaliação do principal NÃO DEVE consumir uma resposta gerada pelo reserva, mesmo com os mesmos prompts.
 7. Cada tentativa remota, inclusive fallback, DEVE respeitar intervalo mínimo de 4 s no processo; hits de cache não consomem intervalo. O SDK NÃO DEVE adicionar retries automáticos às tentativas definidas aqui.
 8. O cliente DEVE rejeitar identificadores vazios, pagos ou sem o sufixo literal `:free` antes de consultar o cache ou enviar aquela tentativa. Validar o principal, o alvo explícito e a reserva quando selecionados. Usar `LLMIndisponivel` com erro de configuração, sem repetir nem substituir um modelo inválido. Um alvo de avaliação válido independe das variáveis dos demais modelos.
 9. Os parâmetros de geração DEVEM ser resolvidos para cada modelo tentado: o reserva usa os dele, nunca os do principal. `parametros` explícitos têm prioridade.
-10. QUANDO a API responde HTTP 200 com um objeto `error`, sem `choices` ou com `finish_reason = "error"` ENTÃO o cliente DEVE tratar como falha com o status de `error.code`, sem gravar cache. 429 e 5xx seguem o AC 3.
+10. QUANDO a API responde HTTP 200 com um objeto `error`, sem `choices` ou com `finish_reason = "error"` ENTÃO o cliente DEVE tratar como falha com o status de `error.code` (`None` quando não é um inteiro, tratado como indisponibilidade), sem gravar cache. 429 e 5xx seguem o AC 3.
 
 **Independent Test**: Cliente falso para cache hit, mudança de parâmetros, fallback, falha dupla e avaliação sem fallback; relógio falso para espaçar cada tentativa; cache do reserva nunca atende avaliação do principal.
 
