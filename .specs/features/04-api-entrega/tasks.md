@@ -180,9 +180,9 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Sem GPU e sem `.env`, `docker compose up -d` → `api` healthy; `/saude` 200 na porta publicada
-- [ ] `docker compose restart` mantém dados e cache
-- [ ] Em Linux com volumes novos, o usuário da aplicação escreve em `data/` e no cache, e lê `results/` montado somente para leitura
+- [x] Sem GPU e sem `.env`, `docker compose up -d` → `api` healthy; `/saude` 200 na porta publicada
+- [x] `docker compose restart` mantém dados e cache
+- [x] Em Linux com volumes novos, o usuário da aplicação escreve em `data/` e no cache, e lê `results/` montado somente para leitura
 - [ ] Com volumes novos, API inicia antes da ingestão; exec api ingerir funciona e a busca fica disponível sem restart
 - [ ] Gate check passes: build
 
