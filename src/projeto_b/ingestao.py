@@ -56,7 +56,17 @@ ON CONFLICT (consulta_id, documento_id) DO UPDATE SET nota = EXCLUDED.nota;
 """
 
 
-def ingerir(modelos: Sequence[str] = ("e5-base",)) -> None:
+def ingerir(
+    modelos: Sequence[str] = ("e5-base",),
+    dispositivo: str = "auto",
+    substituir_modelo: bool = False,
+) -> None:
+    """Carrega o corpus e os vetores dos `modelos` numa única transação.
+
+    Vetor ausente do cache é gerado aqui nos modelos locais, em `dispositivo`; o cache da Jina tem
+    de estar completo. `substituir_modelo` autoriza trocar a tabela dos modelos pedidos cuja
+    identidade publicada difere da atual ou é desconhecida.
+    """
     inicio = time.perf_counter()
     tabelas = {slug: registro.tabela(slug) for slug in modelos}  # slug desconhecido: KeyError
 
@@ -76,28 +86,43 @@ def ingerir(modelos: Sequence[str] = ("e5-base",)) -> None:
         for t in fatiar(d.id, d.enunciado, None if pd.isna(d.excerto) else d.excerto)
     ]
     _log(inicio, f"{len(trechos)} trechos")
-    vetores = {
-        slug: embeddings.gerar(slug, trechos, config.DATA_DIR / "cache" / "emb" / f"{slug}.parquet")
-        for slug in modelos
-    }
+    vetores = _preparar_vetores(tabelas, trechos, dispositivo)
     _log(inicio, "vetores prontos: " + ", ".join(f"{s} {len(v)}" for s, v in vetores.items()))
 
     eng = db.engine()
     try:
         with eng.begin() as conn:
             db.criar_esquema(conn)
-            for slug in modelos:
-                db.criar_tabela_emb(conn, slug, registro.MODELOS[slug].dim)
+            for slug in tabelas:
+                db.preparar_modelo(conn, slug, substituir_modelo)
             _sincronizar(conn, corpus, trechos)
             _log(inicio, "documentos, consultas, qrels e trechos sincronizados")
             for slug, df in vetores.items():
                 _carregar_vetores(conn, slug, df)
                 _log(inicio, f"{len(df)} vetores em {tabelas[slug]}")
+            db.atualizar_disponibilidade(conn)
+            estados = conn.execute(text("SELECT slug, disponivel FROM modelo_emb ORDER BY slug"))
+            resumo = ", ".join(f"{s} {'disponível' if d else 'incompleto'}" for s, d in estados)
+            _log(inicio, f"modelos: {resumo}")
         with eng.begin() as conn:
             conn.exec_driver_sql("ANALYZE")
         _log(inicio, "carga publicada")
     finally:
         eng.dispose()
+
+
+def _preparar_vetores(
+    slugs: Iterable[str], trechos: list[Trecho], dispositivo: str
+) -> dict[str, pd.DataFrame]:
+    vetores = {}
+    # A Jina primeiro: um cache incompleto dela falha antes de horas de codificação local.
+    for slug in sorted(slugs, key=lambda s: registro.MODELOS[s].provedor != "jina"):
+        cache = config.DATA_DIR / "cache" / "emb" / f"{slug}.parquet"
+        if registro.MODELOS[slug].provedor == "jina":
+            vetores[slug] = embeddings.importar(slug, trechos, cache)
+        else:
+            vetores[slug] = embeddings.gerar(slug, trechos, cache, dispositivo)
+    return vetores
 
 
 def _log(inicio: float, msg: str) -> None:

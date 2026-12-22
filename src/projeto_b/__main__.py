@@ -1,7 +1,8 @@
 """CLI: python -m projeto_b ingerir | embeddar | avaliar.
 
-Código de saída: 0 ok; 1 erro conhecido (dados inválidos, cache incompatível, DATABASE_URL
-ausente, modelo desconhecido), com a mensagem no stderr; 2 uso inválido (argparse).
+Código de saída: 0 ok; 1 erro conhecido (dados inválidos, cache ou modelo publicado incompatível,
+falha da API da Jina, variável de ambiente ausente, modelo desconhecido), com a mensagem no
+stderr; 2 uso inválido (argparse).
 """
 
 import argparse
@@ -9,7 +10,7 @@ import sys
 
 import pandas as pd
 
-from projeto_b import avaliacao, config, dados, embeddings, ingestao, modelos
+from projeto_b import avaliacao, config, dados, db, embeddings, ingestao, jina, modelos
 from projeto_b.fatiamento import fatiar
 
 
@@ -23,37 +24,110 @@ def _embeddar(args) -> None:
         for d in corpus.docs.itertuples()
         for t in fatiar(d.id, d.enunciado, None if pd.isna(d.excerto) else d.excerto)
     ]
+    if args.comparar_dispositivos:
+        embeddings.comparar_dispositivos(args.modelo, trechos, args.batch_size)
+        return
+    if args.modelo == "jina" and not args.confirmar:
+        tokens = jina.estimar(trechos)
+        print(
+            f"jina: cerca de {tokens} tokens para {len(trechos)} trechos; nada foi gerado. "
+            "Para gerar, rode de novo com --confirmar."
+        )
+        return
     cache = config.DATA_DIR / "cache" / "emb" / f"{args.modelo}.parquet"
-    embeddings.gerar(args.modelo, trechos, cache, args.regenerar, args.batch_size)
+    embeddings.gerar(
+        args.modelo,
+        trechos,
+        cache,
+        dispositivo=args.dispositivo,
+        regenerar=args.regenerar,
+        batch_size=args.batch_size,
+    )
+
+
+def _conferir_opcoes(parser: argparse.ArgumentParser, args) -> None:
+    """Combinações de `embeddar` que ignorariam em silêncio o que foi pedido (saída 2)."""
+    if args.modelo == "jina" and (args.comparar_dispositivos or args.dispositivo != "auto"):
+        parser.error("a Jina gera os vetores pela API: não há dispositivo a escolher ou comparar")
+    if args.modelo != "jina" and (args.estimar or args.confirmar):
+        parser.error("--estimar e --confirmar só valem para --modelo jina")
+    if args.comparar_dispositivos and (args.dispositivo != "auto" or args.regenerar):
+        parser.error("--comparar-dispositivos não combina com --dispositivo manual nem --regenerar")
+
+
+def _conferir_modelo(slug: str) -> None:
+    modelos.tabela(slug)
+    modelos.modelo_id(slug)
+    db.validar_dim(modelos.MODELOS[slug].dim)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m projeto_b")
     sub = parser.add_subparsers(dest="comando", required=True)
+    dispositivo = {
+        "choices": ["auto", "cpu", "cuda"],
+        "default": "auto",
+        "help": "onde gerar os vetores locais; auto usa a medição gravada ou mede",
+    }
     p = sub.add_parser("ingerir", help="baixa, valida e carrega corpus, trechos e vetores")
-    p.add_argument("--modelos", nargs="+", default=["e5-base"])
-    p.set_defaults(fn=lambda a: ingestao.ingerir(a.modelos), banco=True)
-    p = sub.add_parser("embeddar", help="gera o cache de vetores sem banco")
+    p.add_argument(
+        "--modelos",
+        type=lambda s: s.split(","),
+        default="e5-base",
+        help="separados por vírgula, como em e5-base,bge-m3",
+    )
+    p.add_argument("--dispositivo", **dispositivo)
+    p.add_argument(
+        "--substituir-modelo",
+        action="store_true",
+        help="refaz a tabela dos modelos pedidos cuja identidade publicada mudou ou é desconhecida",
+    )
+    p.set_defaults(
+        fn=lambda a: ingestao.ingerir(a.modelos, a.dispositivo, a.substituir_modelo), banco=True
+    )
+    p = embeddar = sub.add_parser("embeddar", help="gera o cache de vetores sem banco")
     p.add_argument("--modelo", default="e5-base")
     p.add_argument("--batch-size", type=int, default=32)
+    p.add_argument("--dispositivo", **dispositivo)
+    p.add_argument(
+        "--comparar-dispositivos",
+        action="store_true",
+        help="só refaz a medição CPU/GPU, sem gerar vetores",
+    )
     p.add_argument("--regenerar", action="store_true", help="descarta o cache e começa outro")
+    gasto = p.add_mutually_exclusive_group()
+    gasto.add_argument(
+        "--estimar",
+        action="store_true",
+        help="jina: só estima os tokens do corpus, por uma amostra (é o padrão sem --confirmar)",
+    )
+    gasto.add_argument("--confirmar", action="store_true", help="jina: gera, gastando tokens")
     p.set_defaults(fn=_embeddar, banco=False)
     p = sub.add_parser("avaliar", help="grava metricas.csv e avisos.txt em results/")
     p.set_defaults(fn=lambda a: avaliacao.avaliar(), banco=True)
     args = parser.parse_args(argv)
+    if args.comando == "embeddar":
+        _conferir_opcoes(embeddar, args)
 
     # Configuração conferida antes de baixar ou codificar (horas no corpus real).
     try:
         if args.banco:
             config.database_url()
         for slug in getattr(args, "modelos", None) or [getattr(args, "modelo", "e5-base")]:
-            modelos.tabela(slug)
-    except (RuntimeError, KeyError) as e:
+            _conferir_modelo(slug)
+        if args.comando == "embeddar" and args.modelo == "jina":
+            jina.codificar([], "retrieval.passage")  # sem textos, só confere a chave
+    except (RuntimeError, KeyError, ValueError) as e:
         print(e.args[0], file=sys.stderr)  # str(KeyError) poria a mensagem entre aspas
         return 1
     try:
         args.fn(args)
-    except (dados.DadosInvalidos, embeddings.CacheIncompativel) as e:
+    except (
+        dados.DadosInvalidos,
+        db.ModeloIndisponivel,
+        embeddings.CacheIncompativel,
+        jina.ErroJina,
+    ) as e:
         print(e, file=sys.stderr)
         return 1
     return 0

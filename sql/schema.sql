@@ -46,6 +46,25 @@ CREATE TABLE IF NOT EXISTS trecho (
 );
 CREATE INDEX IF NOT EXISTS trecho_documento ON trecho (documento_id);
 
+-- Origem de cada emb_<slug>. A linha persiste quando a cobertura fica incompleta: só `disponivel`
+-- muda, e quem busca usa apenas os modelos com true.
+CREATE TABLE IF NOT EXISTS modelo_emb (
+  slug       text PRIMARY KEY,
+  modelo_id  text NOT NULL,                -- hf_id ou JINA_MODEL
+  dim        int  NOT NULL,
+  identidade jsonb NOT NULL,               -- metadados validados do parquet
+  disponivel boolean NOT NULL DEFAULT false,
+  gerado_em  timestamptz NOT NULL DEFAULT now()
+);
+-- Layout anterior, sem `disponivel`: entra como false até a ingestão conferir a cobertura.
+-- A condição evita o ALTER em toda ingestão, que travaria as buscas até o fim da transação.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'modelo_emb'::regclass
+                 AND attname = 'disponivel') THEN
+    ALTER TABLE modelo_emb ADD COLUMN disponivel boolean NOT NULL DEFAULT false;
+  END IF;
+END $$;
+
 -- uma por modelo, criada por db.criar_tabela_emb(slug, dim):
 -- CREATE TABLE IF NOT EXISTS emb_<slug> (
 --   trecho_id text PRIMARY KEY REFERENCES trecho(id) ON DELETE CASCADE,

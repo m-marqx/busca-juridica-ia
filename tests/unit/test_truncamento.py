@@ -9,11 +9,12 @@ from projeto_b.modelos import MODELOS
 # "passage: " + texto, então estes trechos têm 3 e 8 tokens.
 TRES = Trecho("1:0", "1", 0, "dispensa licitação", 2)
 OITO = Trecho("2:0", "2", 0, "contrato obra pública com valor acima do", 7)
+PASTA = config.DATA_DIR / "resultados"  # relativa: o conftest troca o cwd de cada teste
 CABECALHO = "modelo,trechos,acima_limite,percentual,maximo_tokens,limite_tokens\n"
 
 
 def _csv() -> str:
-    return (config.RESULTS_DIR / "truncamento_e5-base.csv").read_bytes().decode("utf-8")
+    return (PASTA / "truncamento_e5-base.csv").read_bytes().decode("utf-8")
 
 
 class Codificador:
@@ -63,3 +64,16 @@ def test_gerar_grava_relatorio_e_atualiza_quando_os_trechos_mudam_sem_recodifica
     gerar("e5-base", [TRES, curto], cache)
 
     assert _csv() == CABECALHO + "e5-base,2,0,0.0,5,5\n"
+
+
+def test_jina_sem_tokenizer_local_marca_nd(monkeypatch):
+    def _proibido(slug):
+        raise AssertionError("tokenizer carregado para um modelo remoto")
+
+    monkeypatch.setattr(embeddings, "_tokenizador", _proibido)
+
+    relatorio_truncamento("jina", [TRES, OITO])
+
+    assert (PASTA / "truncamento_jina.csv").read_text(encoding="utf-8") == (
+        CABECALHO + "jina,2,n/d,n/d,n/d,n/d\n"
+    )
