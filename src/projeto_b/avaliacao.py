@@ -1,8 +1,10 @@
-"""Métricas de RI e latência sobre os rankings da busca (RF09)."""
+"""Métricas de RI, latência e recall do HNSW sobre os rankings da busca (RF09)."""
 
+import functools
 import math
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from fractions import Fraction
 
 import ir_measures
 import numpy as np
@@ -10,10 +12,13 @@ import pandas as pd
 from ir_measures import RR, Judged, P, R, nDCG
 from sqlalchemy import Connection, text
 
-from projeto_b import bm25, busca, config, db, jina
-from projeto_b.modelos import MODELOS
+from projeto_b import bm25, busca, config, db, embeddings, jina
+from projeto_b.modelos import EF_SEARCH, MODELOS
+from projeto_b.modelos import tabela as tabela_emb
 
 AQUECIMENTO = 10  # consultas descartadas antes de medir cada configuração
+EF_GRADE = (40, 100, 200, 400)  # valores de ef_search medidos, em ordem crescente (RF09.3)
+RECALL_ALVO = 0.95
 
 # Relevante = nota ≥ 1 (spec: nota > 0); nDCG com ganho linear igual à nota (trec_eval).
 MEDIDAS = {
@@ -24,6 +29,10 @@ MEDIDAS = {
     # Qualquer nota conta, 0 inclusive; com menos de 10 resultados, divide pelos retornados.
     "Judged@10": Judged @ 10,
 }
+
+
+class RecallInvalido(Exception):
+    """A medição do HNSW não vale: um plano não é o esperado ou a grade está incompleta (RF09.4)."""
 
 
 def sem_relevantes(qrels: pd.DataFrame, consultas: Iterable[str]) -> list[str]:
@@ -67,6 +76,54 @@ def latencia(tempos_ms: Sequence[float]) -> dict[str, float]:
     return {"n": len(tempos_ms), "p50_ms": p50, "p95_ms": p95}
 
 
+def recall(aprox: Sequence[str], exata: Sequence[str]) -> Fraction:
+    """Parte do top exato que a busca aproximada achou.
+
+    O divisor é o tamanho do top exato, menor que n num corpus pequeno. Se a aproximada devolver
+    menos trechos, os que faltam contam como perdidos.
+    """
+    return Fraction(len(set(aprox) & set(exata)), len(exata))
+
+
+def escolher_ef_search(recall_medio: Mapping[int, float]) -> tuple[int, bool]:
+    """Menor ef_search com recall médio >= 0,95 e True; se nenhum atinge, o maior (400) e False.
+
+    Recebe a média sem arredondar de cada valor da grade; faltando algum, não há escolha.
+    """
+    if faltam := set(EF_GRADE) - set(recall_medio):
+        raise RecallInvalido(
+            f"medição do HNSW cancelada, grade incompleta: faltam os ef_search {sorted(faltam)}"
+        )
+    for ef in EF_GRADE:
+        if recall_medio[ef] >= RECALL_ALVO:
+            return ef, True
+    return EF_GRADE[-1], False
+
+
+def conferir_plano(plano: dict, modelo: str, ef_search: int | None) -> None:
+    """RecallInvalido se o plano não lê a tabela do modelo só pelo caminho esperado.
+
+    Busca exata (`ef_search` None): só Seq Scan, paralelo ou não. Aproximada: só Index Scan pelo
+    HNSW do modelo.
+    """
+    tabela = tabela_emb(modelo)
+    if ef_search is None:
+        busca_, esperado = "busca exata", ("Seq Scan", None)
+    else:
+        busca_, esperado = f"ef_search={ef_search}", ("Index Scan", f"{tabela}_hnsw")
+    nos, acessos = [plano], []
+    while nos:
+        no = nos.pop()
+        nos += no.get("Plans", [])
+        if no.get("Relation Name") == tabela:
+            acessos.append((no["Node Type"], no.get("Index Name")))
+    if acessos != [esperado]:
+        raise RecallInvalido(
+            f"medição do HNSW cancelada, plano inesperado em {tabela} ({busca_}): "
+            f"esperado {esperado}, obtido {acessos}"
+        )
+
+
 def _grade(conn: Connection, slugs: Iterable[str]) -> tuple[list[tuple[str, str]], list[str]]:
     """Configurações (modo, modelo) da grade base e um aviso por modelo que não pode ser usado."""
     configs, avisos = [("lexical", "-"), ("bm25", "-")], []
@@ -100,11 +157,15 @@ def _buscador(conn: Connection, modo: str, modelo: str) -> Callable[[str], list[
 
 
 def _medir(
-    buscar: Callable[[str], list[busca.Resultado]],
+    buscar: Callable[[str], list],
     consultas: Sequence,
     relogio: Callable[[], float],
-) -> tuple[dict[str, list[busca.Resultado]], list[float]]:
-    """Rankings por consulta e tempo de cada busca em ms, numa só passada após o aquecimento."""
+    conferir: Callable[[str], None] = lambda texto: None,
+) -> tuple[dict[str, list], list[float]]:
+    """Rankings por consulta e tempo de cada busca em ms, numa só passada após o aquecimento.
+
+    `conferir` roda depois de cada busca medida, fora do tempo.
+    """
     for consulta in consultas[:AQUECIMENTO]:
         buscar(consulta.texto)
     rankings, tempos_ms = {}, []
@@ -112,12 +173,70 @@ def _medir(
         inicio = relogio()
         rankings[consulta.id] = buscar(consulta.texto)
         tempos_ms.append((relogio() - inicio) * 1000)
+        conferir(consulta.texto)
     return rankings, tempos_ms
+
+
+def _medir_hnsw(
+    conn: Connection, slugs: Sequence[str], consultas: Sequence, relogio: Callable[[], float]
+) -> list[dict]:
+    """Linhas de hnsw_recall.csv, sem arredondar: uma por modelo e ef_search.
+
+    O tempo é o de `busca.densa_trechos`, sem a codificação da consulta. A referência exata não
+    depende do ef_search: roda uma vez por modelo, e o p95 dela se repete nas linhas do modelo.
+    """
+    vetores = {
+        slug: {c.texto: embeddings.codificar_consulta(slug, c.texto) for c in consultas}
+        for slug in slugs
+    }
+
+    def argumentos(slug: str, ef: int | None, texto: str) -> tuple:
+        return conn, vetores[slug][texto], slug, busca.N_TRECHOS, ef is None, ef  # None: exata
+
+    def buscar(slug: str, ef: int | None, texto: str) -> list[str]:
+        return busca.densa_trechos(*argumentos(slug, ef, texto))
+
+    def conferir(slug: str, ef: int | None, texto: str) -> None:
+        conferir_plano(busca.plano_trechos(*argumentos(slug, ef, texto)), slug, ef)
+
+    # O plano depende dos ajustes, do LIMIT e das estatísticas, não do vetor: uma consulta por
+    # configuração já barra a rodada antes de medir. As estatísticas e o índice podem mudar durante
+    # a medição, então o plano de cada consulta medida também é conferido, em poucos ms.
+    for slug in slugs:
+        for ef in (None, *EF_GRADE):
+            conferir(slug, ef, consultas[0].texto)
+    linhas = []
+    for slug in slugs:
+        medidas = {}
+        for ef in (None, *EF_GRADE):
+            print(f"avaliar: hnsw {slug} {'exata' if ef is None else f'ef_search={ef}'}")
+            medidas[ef] = _medir(
+                functools.partial(buscar, slug, ef),
+                consultas,
+                relogio,
+                functools.partial(conferir, slug, ef),
+            )
+        exatos, tempos_exata = medidas.pop(None)
+        for ef, (aproximados, tempos_indice) in medidas.items():
+            recalls = [recall(aproximados[c.id], exatos[c.id]) for c in consultas]
+            linhas.append(
+                {
+                    "modelo": slug,
+                    "ef_search": ef,
+                    # Média exata em frações: somar floats poderia pôr 0,95 abaixo do alvo.
+                    "recall_medio": float(sum(recalls) / len(recalls)),
+                    "recall_min": float(min(recalls)),
+                    "p95_ms_indice": latencia(tempos_indice)["p95_ms"],
+                    "p95_ms_exata": latencia(tempos_exata)["p95_ms"],
+                }
+            )
+    return linhas
 
 
 def avaliar(
     configs: Sequence[tuple[str, str]] | None = None,
     modelos: Iterable[str] | None = None,
+    hnsw: bool = False,
     relogio: Callable[[], float] = time.perf_counter,
 ) -> pd.DataFrame:
     """Roda as consultas do gabarito com k=10 e grava os relatórios em data/resultados/.
@@ -126,6 +245,10 @@ def avaliar(
     lexical, bm25 e, para cada um de `modelos` (padrão: todos os registrados), densa e híbrida.
     Modelo sem carga completa e compatível é pulado e vai para avisos.txt. Os arquivos só são
     escritos depois de tudo calculado: uma falha no meio preserva os da execução anterior.
+
+    Com `hnsw`, mede antes o recall do índice de cada modelo da grade contra a busca exata, grava
+    hnsw_recall.csv e imprime o ef_search escolhido por modelo. A grade base continua com o
+    `modelos.EF_SEARCH` atual, que não é alterado. RecallInvalido se a medição não vale.
     """
     eng = db.engine()
     try:
@@ -139,6 +262,18 @@ def avaliar(
                 text("SELECT id, grupo, texto FROM consulta ORDER BY grupo, id")
             ).all()
             qrels = pd.read_sql(text("SELECT consulta_id, documento_id, nota FROM qrel"), conn)
+            recalls, escolhas = [], {}  # escolhas: modelo -> (ef_search, atingiu o alvo)
+            if hnsw:  # antes da grade base: um plano errado falha cedo
+                slugs = list(dict.fromkeys(modelo for _, modelo in configs if modelo != "-"))
+                if not slugs:
+                    raise RecallInvalido("nenhum modelo disponível para medir o recall do HNSW")
+                conn.rollback()  # encerra as leituras acima: cada busca medida abre a sua transação
+                recalls = _medir_hnsw(conn, slugs, consultas, relogio)
+                for slug in slugs:
+                    medias = {
+                        r["ef_search"]: r["recall_medio"] for r in recalls if r["modelo"] == slug
+                    }
+                    escolhas[slug] = escolher_ef_search(medias)
             medidas = {}  # config -> (rankings, tempos_ms), sem arredondar
             for modo, modelo in configs:
                 print(f"avaliar: {modo} {modelo} ({len(consultas)} consultas)")
@@ -162,6 +297,11 @@ def avaliar(
     tabela = pd.DataFrame(linhas, columns=["modo", "modelo", "grupo", "n_consultas", *MEDIDAS])
     grupo_de = {c.id: c.grupo for c in consultas}
     avisos = [f"{c}\t{grupo_de[c]}" for c in sem_relevantes(qrels, grupo_de)] + avisos
+    avisos += [
+        f"hnsw: modelo {slug!r}: nenhum ef_search atingiu recall médio de {RECALL_ALVO}; usar {ef}"
+        for slug, (ef, atingiu) in escolhas.items()
+        if not atingiu
+    ]
 
     saidas = {
         # Média sem consulta elegível (NaN) vira célula vazia; separador decimal ".".
@@ -169,7 +309,15 @@ def avaliar(
         "latencia.csv": pd.DataFrame(latencias).round(2).to_csv(index=False, lineterminator="\n"),
         "avisos.txt": "".join(f"{aviso}\n" for aviso in avisos),
     }
+    if hnsw:
+        # 6 casas: com 150 consultas e 300 trechos, o menor passo da média é 0,000022.
+        casas = {"recall_medio": 6, "recall_min": 6, "p95_ms_indice": 2, "p95_ms_exata": 2}
+        saidas["hnsw_recall.csv"] = (
+            pd.DataFrame(recalls).round(casas).to_csv(index=False, lineterminator="\n")
+        )
     pasta = config.pasta_resultados()
     for nome, conteudo in saidas.items():
         (pasta / nome).write_text(conteudo, encoding="utf-8", newline="\n")
+    for slug, (ef, _) in escolhas.items():
+        print(f"avaliar: ef_search escolhido para {slug}: {ef} (em uso: {EF_SEARCH[slug]})")
     return tabela

@@ -51,6 +51,9 @@ MODELOS: dict[str, ModeloEmb] = {
     ),
 }
 
+# hnsw.ef_search padrão da busca densa, por modelo: valor escolhido por `avaliar --hnsw` (RF09.4).
+EF_SEARCH: dict[str, int] = {"e5-base": 100, "bge-m3": 100, "jina": 100}
+
 
 def modelo_id(slug: str) -> str:
     """hf_id dos modelos locais; na Jina, o JINA_MODEL do ambiente no momento da chamada."""

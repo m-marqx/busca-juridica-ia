@@ -1,16 +1,23 @@
 """Funções de busca compartilhadas por avaliação e API (AD-004)."""
 
+from collections.abc import Sequence
 from fractions import Fraction
 from pathlib import Path
 from typing import NamedTuple
 
-from sqlalchemy import Connection, text
+import numpy as np
+from sqlalchemy import Connection, Row, text
 
 from projeto_b import db, embeddings, modelos
 
 SQL_LEXICAL = Path(__file__).resolve().parents[2] / "sql" / "busca_lexical.sql"
 SQL_DENSA = Path(__file__).resolve().parents[2] / "sql" / "busca_densa.sql"
-EF_SEARCH = 100  # ajustado na feature 02 pelo recall
+N_TRECHOS = 300  # trechos que a densa agrega por documento; o recall do HNSW usa o mesmo corte
+# Referência exata: sem o índice só resta ler a tabela. O HNSW não tem bitmap scan nem index-only
+# scan, e seqscan=on impede que os dois caminhos empatem se a sessão tiver desligado o seq scan.
+SO_EXATA = (
+    "SELECT set_config('enable_indexscan', 'off', true), set_config('enable_seqscan', 'on', true)"
+)
 
 
 class Resultado(NamedTuple):
@@ -28,21 +35,93 @@ def lexical(conn: Connection, consulta: str, k: int = 10) -> list[Resultado]:
     return [Resultado(id_, score, i) for i, (id_, score) in enumerate(linhas, start=1)]
 
 
+def _sql_densa(modelo: str) -> tuple[str, str, str]:
+    """As três partes de busca_densa.sql: ajustes, vizinhos e busca por documento."""
+    tabela = modelos.tabela(modelo)  # valida o slug antes de interpolar (AD-003)
+    ajustes, vizinhos, documentos = SQL_DENSA.read_text(encoding="utf-8").split(";\n\n")
+    vizinhos = vizinhos.format(tabela=tabela)
+    return ajustes, vizinhos, documentos.format(vizinhos=vizinhos)
+
+
+def _ajustar(conn: Connection, ajustes: str, modelo: str, ef_search: int | None) -> None:
+    # set_config(..., true) só vale na transação atual: o ajuste e a busca rodam na mesma
+    # (conexão em AUTOCOMMIT perderia o ajuste).
+    ef = modelos.EF_SEARCH[modelo] if ef_search is None else ef_search
+    conn.execute(text(ajustes), {"ef_search": str(ef)})
+
+
 def densa(
-    conn: Connection, consulta: str, modelo: str, k: int = 10, n_trechos: int = 300
+    conn: Connection,
+    consulta: str,
+    modelo: str,
+    k: int = 10,
+    n_trechos: int = N_TRECHOS,
+    ef_search: int | None = None,
 ) -> list[Resultado]:
+    """Documentos pelo melhor dos `n_trechos` mais próximos; sem `ef_search`, o do modelo."""
     if not consulta.strip():
         return []
-    tabela = modelos.tabela(modelo)  # valida o slug antes de interpolar (AD-003)
+    ajustes, _, sql = _sql_densa(modelo)
     if motivo := db.motivo_indisponivel(conn, modelo):
         raise db.ModeloIndisponivel(motivo)
     qv = embeddings.codificar_consulta(modelo, consulta)
-    ajuste, sql = SQL_DENSA.read_text(encoding="utf-8").format(tabela=tabela).split(";\n\n")
-    # set_config(..., true) só vale na transação atual: os dois comandos rodam na mesma,
-    # aberta pelo autobegin do SQLAlchemy (conexão em AUTOCOMMIT perderia o ajuste).
-    conn.execute(text(ajuste), {"ef_search": str(EF_SEARCH)})
+    _ajustar(conn, ajustes, modelo, ef_search)  # na transação do autobegin
     linhas = conn.execute(text(sql), {"qv": qv, "n_trechos": n_trechos, "k": k})
     return [Resultado(id_, score, i) for i, (id_, score) in enumerate(linhas, start=1)]
+
+
+def _executar_trechos(
+    conn: Connection,
+    vetor: np.ndarray,
+    modelo: str,
+    n: int,
+    exata: bool,
+    ef_search: int | None,
+    prefixo: str = "",
+) -> Sequence[Row]:
+    ajustes, vizinhos, _ = _sql_densa(modelo)
+    with conn.begin():  # recusa conexão com transação aberta, sem encerrar a de quem chama
+        _ajustar(conn, ajustes, modelo, ef_search)
+        if exata:
+            conn.exec_driver_sql(SO_EXATA)
+        return conn.execute(text(prefixo + vizinhos), {"qv": vetor, "n_trechos": n}).all()
+
+
+def densa_trechos(
+    conn: Connection,
+    vetor: np.ndarray,
+    modelo: str,
+    n: int,
+    exata: bool,
+    ef_search: int | None = None,
+) -> list[str]:
+    """IDs dos `n` trechos mais próximos de `vetor`, em ordem: pelo HNSW, como em `densa`, ou exata.
+
+    Cada chamada abre e encerra a própria transação, e nada dela passa para a seguinte. `conn` não
+    pode ter transação aberta, nem a do autobegin de uma leitura: nesse caso o SQLAlchemy levanta
+    InvalidRequestError e a transação de quem chamou fica como estava.
+
+    A aproximada não força o planner; `plano_trechos` diz o caminho que ele usa. Com ef_search < n,
+    o HNSW continua em lotes (iterative scan) e o strict_order descarta o que chega fora de ordem.
+    Pode devolver menos de `n` ids se o grafo ou os limites do iterative scan
+    (`hnsw.max_scan_tuples`, `work_mem`) acabarem antes. Na exata, `ef_search` não tem efeito.
+    """
+    return [
+        linha.trecho_id for linha in _executar_trechos(conn, vetor, modelo, n, exata, ef_search)
+    ]
+
+
+def plano_trechos(
+    conn: Connection,
+    vetor: np.ndarray,
+    modelo: str,
+    n: int,
+    exata: bool,
+    ef_search: int | None = None,
+) -> dict:
+    """Nó raiz do plano de `densa_trechos` com os mesmos argumentos, na mesma forma de transação."""
+    argumentos = (conn, vetor, modelo, n, exata, ef_search)
+    return _executar_trechos(*argumentos, prefixo="EXPLAIN (FORMAT JSON) ")[0][0][0]["Plan"]
 
 
 def rrf(listas: list[list[str]], k: int = 60) -> list[tuple[str, float]]:
