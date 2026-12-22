@@ -200,14 +200,14 @@ T8 ──→ T9 ──→ T10
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Mini-corpus + LLM falso que cita [1] e [3] → `citacoes` com os documentos 1 e 3 da busca, `documentos` com 5
-- [ ] Com dois documentos, o prompt só contém 1 e 2. Resposta com `[1, 3][2]` é analisada sem acesso à posição ausente
-- [ ] Padrão: `busca.densa` com `bge-m3`, k = 5 e `dispositivo="cuda"`. `modo="hibrida"` e `modelo_emb="e5-base"` funcionam quando pedidos
-- [ ] Busca vazia → recusa e 0 chamadas ao LLM; `modelo_llm = None`
-- [ ] Avaliação passa documentos_preparados e não executa outra recuperação; a ordem usada no prompt coincide com a identidade calculada antes da geração
-- [ ] permitir_fallback=false chega ao cliente; padrão do atendimento continua true
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 3 tests pass
+- [x] Mini-corpus + LLM falso que cita [1] e [3] → `citacoes` com os documentos 1 e 3 da busca, `documentos` com 5
+- [x] Com dois documentos, o prompt só contém 1 e 2. Resposta com `[1, 3][2]` é analisada sem acesso à posição ausente
+- [x] Padrão: `busca.densa` com `bge-m3`, k = 5 e `dispositivo="cuda"`. `modo="hibrida"` e `modelo_emb="e5-base"` funcionam quando pedidos
+- [x] Busca vazia → recusa e 0 chamadas ao LLM; `modelo_llm = None`
+- [x] Avaliação passa documentos_preparados e não executa outra recuperação; a ordem usada no prompt coincide com a identidade calculada antes da geração
+- [x] permitir_fallback=false chega ao cliente; padrão do atendimento continua true
+- [x] Gate check passes: full
+- [x] Test count: ≥ 3 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(rag): answer questions with cited acórdãos`
