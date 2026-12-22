@@ -242,7 +242,7 @@ def _ler_revisao(caminho: Path, execucao_id: str, amostra: Sequence[str]) -> lis
             if not any(campos):
                 continue
             faltam = len(COLUNAS_REVISAO) - len(campos)
-            if not 0 <= faltam <= 3:
+            if not 0 <= faltam <= 4:  # de citacoes em diante, tudo pode estar vazio
                 raise AvaliacaoInvalida(
                     f"{onde}: {len(campos)} campos, esperados {len(COLUNAS_REVISAO)}"
                 )
