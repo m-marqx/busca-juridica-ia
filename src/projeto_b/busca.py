@@ -1,5 +1,6 @@
 """Funções de busca compartilhadas por avaliação e API (AD-004)."""
 
+from fractions import Fraction
 from pathlib import Path
 from typing import NamedTuple
 
@@ -40,3 +41,14 @@ def densa(
     conn.execute(text(ajuste), {"ef_search": str(EF_SEARCH)})
     linhas = conn.execute(text(sql), {"qv": qv, "n_trechos": n_trechos, "k": k})
     return [Resultado(id_, score, i) for i, (id_, score) in enumerate(linhas, start=1)]
+
+
+def rrf(listas: list[list[str]], k: int = 60) -> list[tuple[str, float]]:
+    """Reciprocal Rank Fusion: score = soma de 1/(k + posição), com posição a partir de 1."""
+    # Fraction: em float, somas iguais podem diferir no último bit e furar o desempate por id.
+    scores: dict[str, Fraction] = {}
+    for lista in listas:
+        for posicao, id_ in enumerate(lista, start=1):
+            scores[id_] = scores.get(id_, 0) + Fraction(1, k + posicao)
+    ordenados = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
+    return [(id_, float(score)) for id_, score in ordenados]
