@@ -3,7 +3,9 @@ import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx2
 import numpy as np
+import openai
 import pytest
 from sqlalchemy import create_engine, make_url, text
 
@@ -142,3 +144,39 @@ def corpus_mini(mini):
     """Banco de teste com o mini-corpus ingerido (e5-base com vetor_falso)."""
     ingestao.ingerir()
     return mini
+
+
+@pytest.fixture
+def corpus_bge(corpus_mini):
+    """Mini-corpus também com o bge-m3, o modelo padrão do RAG."""
+    ingestao.ingerir(["bge-m3"])
+    return corpus_mini
+
+
+@pytest.fixture
+def cliente_falso(mini, monkeypatch):
+    """Troca só o cliente do OpenRouter e devolve os pedidos recebidos.
+
+    Responde em ordem com o texto, o status de erro ou a exceção.
+    """
+
+    def trocar(*respostas) -> list[dict]:
+        pedidos, fila = [], iter(respostas)
+
+        def create(**pedido):
+            pedidos.append(pedido)
+            r = next(fila)
+            if isinstance(r, Exception):
+                raise r
+            if isinstance(r, int):
+                http = httpx2.Response(r, request=httpx2.Request("POST", llm.URL))
+                raise openai.APIStatusError(f"motivo {r}", response=http, body=None)
+            escolha = SimpleNamespace(message=SimpleNamespace(content=r), finish_reason="stop")
+            uso = SimpleNamespace(prompt_tokens=11, completion_tokens=7)
+            return SimpleNamespace(choices=[escolha], usage=uso)
+
+        cliente = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+        monkeypatch.setattr(llm, "_cliente", lambda: cliente)
+        return pedidos
+
+    return trocar
