@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/02-comparacao-modelos/design.md`
-**Status**: Draft
+**Status**: Implementado e verificado (2026-12-22, `validation.md`). Pendente: notas humanas da T14
 **Pré-requisito**: feature 01 concluída e verificada.
 
 ---

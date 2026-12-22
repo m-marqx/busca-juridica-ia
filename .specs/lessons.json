@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 7,
+  "next_id": 15,
   "lessons": [
     {
       "id": "L-001",
@@ -112,6 +112,151 @@
       ],
       "created": "2026-12-21T22:51:52Z",
       "last_seen": "2026-12-21T22:51:52Z"
+    },
+    {
+      "id": "L-007",
+      "key": "surviving_mutant::use samples whose mean and median lead to different decisions when the spec requires a median",
+      "text": "Use samples whose mean and median lead to different decisions when the spec requires a median.",
+      "signal": "surviving_mutant",
+      "scope": "dispositivos",
+      "status": "candidate",
+      "features": [
+        "02-comparacao-modelos"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md sensor D3; src/projeto_b/dispositivos.py:262 (dispositivos)"
+      ],
+      "created": "2026-12-22T04:08:36Z",
+      "last_seen": "2026-12-22T04:08:36Z"
+    },
+    {
+      "id": "L-008",
+      "key": "surviving_mutant::include a document judged with nota 0 in every fixture that separates judged from unjudged documents",
+      "text": "Include a document judged with nota 0 in every fixture that separates judged from unjudged documents.",
+      "signal": "surviving_mutant",
+      "scope": "avaliacao",
+      "status": "candidate",
+      "features": [
+        "02-comparacao-modelos"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md sensor V7; src/projeto_b/avaliacao.py:410 (avaliacao)"
+      ],
+      "created": "2026-12-22T04:08:36Z",
+      "last_seen": "2026-12-22T04:08:36Z"
+    },
+    {
+      "id": "L-009",
+      "key": "surviving_mutant::test each numeric limit in the spec with one value just inside and one just outside it",
+      "text": "Test each numeric limit in the spec with one value just inside and one just outside it.",
+      "signal": "surviving_mutant",
+      "scope": "validation-limits",
+      "status": "candidate",
+      "features": [
+        "02-comparacao-modelos"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md sensor J1,J2,DB6; src/projeto_b/jina.py:22; src/projeto_b/db.py:47 (validation-limits)"
+      ],
+      "created": "2026-12-22T04:08:36Z",
+      "last_seen": "2026-12-22T04:08:36Z"
+    },
+    {
+      "id": "L-010",
+      "key": "surviving_mutant::test each combination of table and registry row present or absent when the design defines what counts as a first load",
+      "text": "Test each combination of table and registry row present or absent when the design defines what counts as a first load.",
+      "signal": "surviving_mutant",
+      "scope": "db",
+      "status": "candidate",
+      "features": [
+        "02-comparacao-modelos"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md sensor DB5; src/projeto_b/db.py:85 (db)"
+      ],
+      "created": "2026-12-22T04:08:37Z",
+      "last_seen": "2026-12-22T04:08:37Z"
+    },
+    {
+      "id": "L-011",
+      "key": "surviving_mutant::assert the value that each cli option delivers to the code it configures not only the exit code",
+      "text": "Assert the value that each CLI option delivers to the code it configures, not only the exit code.",
+      "signal": "surviving_mutant",
+      "scope": "cli",
+      "status": "candidate",
+      "features": [
+        "02-comparacao-modelos"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md sensor M8; src/projeto_b/__main__.py:44 (cli)"
+      ],
+      "created": "2026-12-22T04:08:37Z",
+      "last_seen": "2026-12-22T04:08:37Z"
+    },
+    {
+      "id": "L-012",
+      "key": "surviving_mutant::change each component of a content derived id in its own test case because one changed field does not cover the others",
+      "text": "Change each component of a content-derived id in its own test case, because one changed field does not cover the others.",
+      "signal": "surviving_mutant",
+      "scope": "avaliacao",
+      "status": "candidate",
+      "features": [
+        "02-comparacao-modelos"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md sensor V8,V9,V10; src/projeto_b/avaliacao.py:351,426,430 (avaliacao)",
+        "validation.md sensor N7; src/projeto_b/avaliacao.py:430 (avaliacao)"
+      ],
+      "created": "2026-12-22T04:08:37Z",
+      "last_seen": "2026-12-22T10:13:14Z"
+    },
+    {
+      "id": "L-013",
+      "key": "spec_precision_gap::state in the spec the divisor of a top k metric when a search returns fewer than k results",
+      "text": "State in the spec the divisor of a top-k metric when a search returns fewer than k results.",
+      "signal": "spec_precision_gap",
+      "scope": "avaliacao",
+      "status": "candidate",
+      "features": [
+        "02-comparacao-modelos"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md precision gaps; RF09.1; src/projeto_b/avaliacao.py:52 (avaliacao)"
+      ],
+      "created": "2026-12-22T04:08:37Z",
+      "last_seen": "2026-12-22T04:08:37Z"
+    },
+    {
+      "id": "L-014",
+      "key": "surviving_mutant::check that transaction local settings are reset after a commit because a rollback also reverts session level settings",
+      "text": "Check that transaction-local settings are reset after a commit, because a rollback also reverts session-level settings.",
+      "signal": "surviving_mutant",
+      "scope": "busca",
+      "status": "candidate",
+      "features": [
+        "02-comparacao-modelos"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md sensor S3; sql/busca_densa.sql:9; tests/integration/test_busca_densa.py:100 (busca)"
+      ],
+      "created": "2026-12-22T04:12:45Z",
+      "last_seen": "2026-12-22T04:12:45Z"
     }
   ]
 }

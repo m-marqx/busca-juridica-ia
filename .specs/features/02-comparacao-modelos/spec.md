@@ -1,6 +1,6 @@
 # 02 — Comparação de modelos, busca híbrida e análise de erros — Specification
 
-**Status**: Draft
+**Status**: Implementado e verificado (2026-12-22, `validation.md`). Pendente: notas humanas da T14
 **PRD**: RF03 (bge-m3), RF04 (Jina, substitui Qwen3 — AD-001), RF08, RF09 (restante), RF10; critérios de aceite "tabela completa", "meta mínima", "Julgados@10", "recall do HNSW"
 **Depends on**: 01-fundacao
 **Scope**: Complex (modelo externo por API, métricas comparadas com artigo)
@@ -11,10 +11,10 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 
 ## Goals
 
-- [ ] Publicar `results/metricas.csv` com lexical e BM25 uma vez por grupo, mais densa e híbrida por modelo, ao lado dos números do artigo. A grade base tem `(2 + 2 × M) × 3` linhas.
-- [ ] Recall do HNSW contra busca exata ≥ 95% com o `ef_search` escolhido, ou a troca documentada.
-- [ ] Latência p50/p95 por modo e modelo e Julgados@10 publicados.
-- [ ] Selecionar a preferência de geração dos embeddings locais por comparação CPU/GPU, com retomada em CPU quando necessário.
+- [x] Publicar `results/metricas.csv` com lexical e BM25 uma vez por grupo, mais densa e híbrida por modelo, ao lado dos números do artigo. A grade base tem `(2 + 2 × M) × 3` linhas.
+- [x] Recall do HNSW contra busca exata ≥ 95% com o `ef_search` escolhido, ou a troca documentada. Meta não atingida: com 400, o maior valor da grade, o recall médio é de 89,9% (e5-base), 94,8% (bge-m3) e 94,4% (Jina). Os três usam 400, com aviso em `results/avisos.txt` e no README.
+- [x] Latência p50/p95 por modo e modelo e Julgados@10 publicados.
+- [x] Selecionar a preferência de geração dos embeddings locais por comparação CPU/GPU, com retomada em CPU quando necessário.
 
 ## Out of Scope
 
@@ -34,16 +34,18 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 | --------------------- | -------------- | --------- | ---------- |
 | Modelo Jina | Definido por `JINA_MODEL`; a rodada publicada usa `jina-embeddings-v4` | Usuário pediu escolha por variável de ambiente e, em 2026-12-21, manteve o v4 em vez de trocar para `jina-embeddings-v5-text-small` | y (AD-010) |
 | Slug e tabela da Jina | Slug fixo `jina`, tabela `emb_jina`; identidade no parquet e em `modelo_emb`. Divergência exige `embeddar --modelo jina --regenerar --confirmar` e depois `ingerir --modelos jina --substituir-modelo` | A validação funciona também sem banco e numa primeira carga | y (AD-008) |
-| Cota da chave Jina | Conta paga (limite de requisições de usuário pagante); saldo informado pelo usuário de 920 milhões de tokens. `embeddar --modelo jina --estimar` mede tokens numa amostra de 200 trechos e extrapola; a geração completa exige `--confirmar`. Geração completa autorizada pelo usuário em 2026-12-21, desde que a estimativa fique abaixo do saldo e a API não acuse problema de saldo ou cobrança | Ver o custo em tokens contra o saldo antes de gastar; corpus pode ter milhões de tokens | y (conta paga e geração completa, 2026-12-21) |
+| Cota da chave Jina | Conta paga (limite de requisições de usuário pagante); saldo informado pelo usuário de 920 milhões de tokens. `embeddar --modelo jina --estimar` mede tokens numa amostra de 200 trechos e extrapola; a geração completa exige `--confirmar`. Geração completa autorizada pelo usuário em 2026-12-21, desde que a estimativa fique abaixo do saldo e a API não acuse problema de saldo ou cobrança. Foram gastos 32.201.595 tokens, contra 32.411.611 estimados | Ver o custo em tokens contra o saldo antes de gastar; corpus pode ter milhões de tokens | y (conta paga e geração completa, 2026-12-21) |
 | Dimensão Jina | 1.024, fixada no registro de modelos e enviada em `dimensions` em toda requisição. O v4 devolve 2.048 por padrão, acima do limite de 2.000 do HNSW para `vector` no pgvector; a rejeição acima de 2.000 continua como proteção. Resultados publicados informam que são vetores do v4 reduzidos a 1.024 dimensões | Índice HNSW obrigatório (RF05); decisão do usuário em 2026-12-21 | y (AD-010) |
 | bge-m3 | Vetor denso via sentence-transformers, sem prefixo. Colab/Kaggle usa a seleção automática e exporta o parquet | RF03 e pedido de comparação | y |
 | Dispositivo de geração local | Comparar CPU e GPU na mesma amostra por modelo e ambiente. Se GPU vencer, verificar a cada geração e recorrer à CPU se necessário | Pedido do usuário | y |
-| Protocolo de comparação | Até 32 textos distintos, semente 42, um aquecimento e três medições por dispositivo. Menor mediana vence, empate favorece CPU | Limitar o custo da decisão e reduzir ruído | n |
+| Protocolo de comparação | Até 32 textos distintos, semente 42, um aquecimento e três medições por dispositivo. Menor mediana vence, empate favorece CPU | Limitar o custo da decisão e reduzir ruído | n (aplicado; na máquina do projeto a GPU venceu por 18,78x no e5-base e 14,75x no bge-m3) |
 | Listas da híbrida | `n_lex = 100`, `n_densa = 100`, `k_rrf = 60`, todos configuráveis | PRD (k = 60, tamanhos configuráveis) | n |
 | BM25 de referência | `bm25s` com `k1=1.2`, `b=0.75`, `method="lucene"`, sobre `ENUNCIADO + EXCERTO`; tokenização alinhada ao artigo quando descrita, senão minúsculas + stopwords em português, sem stemming | k1 e b conferidos no artigo; variante e tokenização não confirmadas são diferenças explícitas, sem alegar reprodução exata | y (parâmetros; tokenização: n) |
-| Latência | Uma rodada de aquecimento com 10 consultas descartada; depois as 150 consultas uma vez; inclui codificação da consulta; exclui LLM | Medida repetível em CPU | n |
-| Recall do HNSW | Recall@300 de trechos contra busca exata, com planos verificados para `ef_search` ∈ {40, 100, 200, 400} | Medir o índice efetivamente utilizado | n |
-| Revisão manual de Julgados | Menor média de Judged@10 por (modo, modelo), desempate pela ordem alfabética do par. Sortear 7 G1, 7 G2 e 6 G3 com semente 42. Notas 0–3 para itens sem julgamento | Preservar as 20 consultas, inclusive as sem itens a anotar | n |
+| Latência | Uma rodada de aquecimento com 10 consultas descartada; depois as 150 consultas uma vez; inclui codificação da consulta; exclui LLM | Medida repetível em CPU | n (aplicado) |
+| Latência do `--hnsw` | `hnsw_recall.csv` descarta uma passada inteira de consultas por configuração, e não só 10 | Com 10, a primeira configuração de cada modelo pagava a leitura do índice em disco: p95 de 83 e 226 ms com `ef_search` 40, contra 12 a 15 ms com o cache quente | n (acrescentado na T13, 2026-12-21) |
+| Divisor de Judged@10 | Número de documentos devolvidos, quando são menos de 10. Ranking vazio conta como 0 | É a definição do `ir_measures` | n (acrescentado) |
+| Recall do HNSW | Recall@300 de trechos contra busca exata, com planos verificados para `ef_search` ∈ {40, 100, 200, 400} | Medir o índice efetivamente utilizado | n (aplicado) |
+| Revisão manual de Julgados | Menor média de Judged@10 por (modo, modelo), desempate pela ordem alfabética do par. Sortear 7 G1, 7 G2 e 6 G3 com semente 42. Notas 0–3 para itens sem julgamento | Preservar as 20 consultas, inclusive as sem itens a anotar. "Consultas avaliadas" são as que têm itens e nenhum pendente | n (aplicado; o par sorteado foi a lexical, com 184 itens) |
 | Meta ambiciosa (≈ 47,3 no G1) | Não é critério de aceite; só reportada | Não verificável como pass/fail | y |
 
 **Open questions:** none — all resolved or logged above.
@@ -180,12 +182,12 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| RF03 (bge-m3, seleção CPU/GPU) | P1: Segundo modelo aberto | Tasks | Pending |
-| RF08 | P1: Híbrida | Tasks | Pending |
-| RF09 (Judged, latência, HNSW, comparação) | P1: Métricas completas | Tasks | Pending |
-| RF04 (Jina) | P2: Jina | Tasks | Pending |
-| RF10 | P2: BM25 | Tasks | Pending |
-| CA-Julgados (revisão de 20 consultas) | P2: Análise de erros | Tasks | Pending |
+| RF03 (bge-m3, seleção CPU/GPU) | P1: Segundo modelo aberto | Execute (T2, T6, T11, T16) | Verified |
+| RF08 | P1: Híbrida | Execute (T1, T7) | Verified |
+| RF09 (Judged, latência, HNSW, comparação) | P1: Métricas completas | Execute (T4, T8, T9, T10, T13) | Verified |
+| RF04 (Jina) | P2: Jina | Execute (T3, T6, T12, T13) | Verified |
+| RF10 | P2: BM25 | Execute (T5) | Verified |
+| CA-Julgados (revisão de 20 consultas) | P2: Análise de erros | Execute (T14, T15) | Verified; notas humanas pendentes |
 
 **Coverage:** 6 total, 6 mapped to tasks, 0 unmapped.
 
@@ -193,7 +195,7 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 
 ## Success Criteria
 
-- [ ] Comparação local completa com 18 linhas (e5-base e bge-m3), sem depender de autorização comercial. RF04 fica pendente até a geração e a publicação com Jina, que totalizam 24 linhas na grade base. A feature 05 acrescenta o reranqueamento separadamente.
-- [ ] Preferência de geração local justificada por medição ou indisponibilidade registrada, sem pressupor o vencedor.
-- [ ] Meta mínima: algum modo com nDCG@10 > 27,5 no G1; se nenhum, `analise_erros.ipynb` explica por quê.
-- [ ] Recall do HNSW ≥ 95% com o `ef_search` escolhido, ou troca documentada em `avisos.txt` e no README.
+- [x] Comparação local completa com 18 linhas (e5-base e bge-m3), sem depender de autorização comercial. Com a Jina, a grade base publicada tem 24 linhas. A feature 05 acrescenta o reranqueamento separadamente.
+- [x] Preferência de geração local justificada por medição ou indisponibilidade registrada, sem pressupor o vencedor.
+- [x] Meta mínima: algum modo com nDCG@10 > 27,5 no G1; se nenhum, `analise_erros.ipynb` explica por quê. Atingida pela densa com bge-m3 (43,3), Jina (28,7) e e5-base (28,6), e pelo BM25 de referência (28,2).
+- [x] Recall do HNSW ≥ 95% com o `ef_search` escolhido, ou troca documentada em `avisos.txt` e no README.

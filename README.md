@@ -2,7 +2,7 @@
 
 Buscador da jurisprudência selecionada do Tribunal de Contas da União que entende perguntas em linguagem natural e responde citando os acórdãos usados. A qualidade da busca é medida com o gabarito público do [JurisTCU](https://huggingface.co/datasets/LeandroRibeiro/JurisTCU) e comparada com os resultados publicados no [artigo do dataset](https://arxiv.org/abs/2503.08379).
 
-> **Status:** em desenvolvimento. A feature 01 está concluída e a 02 está em andamento; as specs estão em [`.specs/`](.specs/).
+> **Status:** em desenvolvimento. As features 01 e 02 estão implementadas, e falta a revisão manual do gabarito, que é um passo humano. As specs estão em [`.specs/`](.specs/).
 
 ## O que vai ter
 
@@ -67,11 +67,24 @@ Opções de `embeddar`:
 
 | Opção | Efeito |
 | ----- | ------ |
-| `--modelo` | `e5-base` (padrão) ou `bge-m3` |
+| `--modelo` | `e5-base` (padrão), `bge-m3` ou `jina` (veja [Modelo da Jina](#modelo-da-jina-opcional)) |
 | `--dispositivo auto\|cpu\|cuda` | `auto` (padrão) usa a medição; `cpu` e `cuda` valem só para a execução e não mudam a preferência |
 | `--batch-size N` | Tamanho do lote (padrão: 32). Em um teste, o bge-m3 usou até 3,2 GB de memória da GPU com lote 16 e 4,1 GB com lote 32 |
 | `--comparar-dispositivos` | Só refaz a medição, sem gerar vetores |
 | `--regenerar` | Descarta o cache e começa outro |
+
+### Modelo da Jina (opcional)
+
+A busca não precisa de chave de API. O modelo da Jina AI entra só na comparação, com `JINA_API_KEY` e `JINA_MODEL` definidas no ambiente. A rodada publicada usa o `jina-embeddings-v4` com vetores reduzidos a 1.024 dimensões; o padrão dele é 2.048, acima do limite do índice HNSW do pgvector.
+
+```
+uv run python -m projeto_b embeddar --modelo jina --estimar
+uv run python -m projeto_b embeddar --modelo jina --confirmar
+```
+
+O primeiro comando codifica 200 trechos e estima os tokens do corpus inteiro. O segundo gera os vetores e gasta tokens da conta. Sem `--confirmar`, nada é gerado.
+
+Cada lote é gravado ao terminar, e rodar de novo retoma do ponto em que parou. Isso importa em chaves com limite baixo: com 100.000 tokens por minuto, a API recusa parte dos lotes, e o comando pode sair com erro várias vezes antes de terminar o corpus.
 
 ### Carregar no banco
 
@@ -81,7 +94,63 @@ Com o PostgreSQL no ar (`docker compose up -d`) e `DATABASE_URL` definida como e
 uv run python -m projeto_b ingerir --modelos e5-base,bge-m3
 ```
 
-Vetores que já estão no cache não são recodificados. Os que faltam são gerados nesse comando, que também aceita `--dispositivo`.
+Vetores que já estão no cache não são recodificados. Os que faltam são gerados nesse comando, que também aceita `--dispositivo`. A exceção é a Jina: a ingestão só aceita o cache completo e nunca chama a API.
+
+Se o banco já tem o modelo com outra configuração, ou uma tabela de origem desconhecida, o comando para e mostra o que fazer. `--substituir-modelo` autoriza a troca.
+
+## Avaliar
+
+```
+uv run python -m projeto_b avaliar --modelos e5-base,bge-m3
+```
+
+O comando roda as 150 consultas do gabarito em cada modo e grava os relatórios em `data/resultados/`, que fica fora do git. A pasta [`results/`](results/) guarda a versão publicada, copiada à mão, e nenhum comando a altera.
+
+| Opção | Efeito |
+| ----- | ------ |
+| `--modelos a,b` | Restringe a avaliação a esses modelos. Sem a opção, entram todos os carregados, inclusive a Jina, que chama a API a cada consulta |
+| `--hnsw` | Mede também o recall do índice HNSW contra a busca exata e indica o `ef_search` de cada modelo |
+| `--revisao` | Cria ou retoma a revisão manual dos documentos sem julgamento |
+
+| Arquivo | Conteúdo |
+| ------- | -------- |
+| `metricas.csv` | P@10, R@10, MRR@10, nDCG@10 e Judged@10 por modo, modelo e grupo de consultas |
+| `latencia.csv` | p50 e p95 por modo e modelo, com a codificação da consulta na CPU |
+| `hnsw_recall.csv` | Recall médio e mínimo e p95 por `ef_search` (com `--hnsw`) |
+| `comparacao.md` | nosso nDCG@10 ao lado dos números do artigo |
+| `avisos.txt` | Modelos pulados, avisos do HNSW e contagens da revisão manual |
+
+### Revisão manual do gabarito
+
+Um documento sem julgamento no gabarito conta como irrelevante. Para saber quanto isso pesa, `--revisao` sorteia 20 consultas da configuração com menor Judged@10 e grava em `data/revisoes/julgados/<id>/` o arquivo `revisao_julgados.csv`, com os documentos do top 10 que ninguém julgou.
+
+Preencha `nota_manual` com 0 a 3, sem mudar as outras colunas, e rode o mesmo comando de novo. O texto de cada consulta está em `manifesto.json`, na mesma pasta. O resumo vai para `avisos.txt`; as notas individuais nunca são publicadas.
+
+## Resultados
+
+nDCG@10 × 100 por grupo de consultas do JurisTCU:
+
+| Busca | Modelo | G1 | G2 | G3 | p50 | p95 |
+| ----- | ------ | ---: | ---: | ---: | ---: | ---: |
+| Lexical (PostgreSQL) | - | 8,4 | 15,1 | 11,7 | 76 ms | 392 ms |
+| BM25 de referência | - | 28,2 | 56,1 | 53,0 | 0,4 ms | 0,8 ms |
+| Densa | e5-base | 28,6 | 46,5 | 51,3 | 37 ms | 41 ms |
+| Híbrida | e5-base | 20,4 | 36,6 | 36,8 | 126 ms | 306 ms |
+| Densa | bge-m3 | **43,3** | **60,1** | **63,7** | 77 ms | 85 ms |
+| Híbrida | bge-m3 | 25,7 | 39,8 | 40,8 | 170 ms | 339 ms |
+| Densa | Jina v4, 1.024 dimensões | 28,7 | 46,8 | 54,3 | 660 ms | 9.166 ms |
+| Híbrida | Jina v4, 1.024 dimensões | 19,3 | 37,3 | 36,4 | 606 ms | 1.092 ms |
+| Artigo: BM25 | - | 27,5 | 51,1 | 53,3 | | |
+| Artigo: OpenAI.large | - | 47,3 | 61,8 | 60,8 | | |
+
+Tabelas completas: [métricas](results/metricas.csv), [latência](results/latencia.csv), [comparação com o artigo](results/comparacao.md) e [recall do HNSW](results/hnsw_recall.csv).
+
+- **Meta mínima atingida.** A densa com bge-m3 passa os 27,5 do BM25 do artigo no G1.
+- **A híbrida perde para a densa.** A fusão dá o mesmo peso à busca lexical do PostgreSQL, que é fraca nesse corpus. O notebook [`analise_erros.ipynb`](notebooks/analise_erros.ipynb) detalha.
+- **O recall do HNSW fica abaixo da meta de 95%.** Com o maior `ef_search` testado (400), é de 89,9% no e5-base, 94,8% no bge-m3 e 94,4% na Jina. Os três usam 400, e o aviso está em [`avisos.txt`](results/avisos.txt). A latência do índice quase não muda entre 40 e 400.
+- **O modelo comercial fica atrás do bge-m3.** Reduzido a 1.024 dimensões, o `jina-embeddings-v4` tem resultado próximo ao do e5-base. A dimensão completa não foi medida.
+- **A latência da Jina depende da rede.** Ela inclui a chamada à API e as esperas das novas tentativas. O p95 da densa foi de 1,8 s em uma rodada e 9,2 s na publicada. As métricas da Jina também mudam um pouco entre execuções, porque a API não devolve vetores idênticos para o mesmo texto: até 0,2 ponto no nDCG@10 e 1,1 no MRR@10.
+- **Comparação com o artigo.** O artigo não informa a fórmula de ganho do nDCG. Aqui o ganho é linear, igual à nota, então diferenças pequenas podem vir daí.
 
 ## BM25 de referência
 

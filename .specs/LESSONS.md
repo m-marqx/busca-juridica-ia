@@ -50,6 +50,54 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: validation.md Busca AC5 row; design.md:165; spec.md:123 (busca)
 - last seen: 2026-12-21T22:51:52Z
 
+### L-007 — Use samples whose mean and median lead to different decisions when the spec requires a median.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `dispositivos` · harmful: 0
+- features: 02-comparacao-modelos
+- evidence: validation.md sensor D3; src/projeto_b/dispositivos.py:262 (dispositivos)
+- last seen: 2026-12-22T04:08:36Z
+
+### L-008 — Include a document judged with nota 0 in every fixture that separates judged from unjudged documents.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `avaliacao` · harmful: 0
+- features: 02-comparacao-modelos
+- evidence: validation.md sensor V7; src/projeto_b/avaliacao.py:410 (avaliacao)
+- last seen: 2026-12-22T04:08:36Z
+
+### L-009 — Test each numeric limit in the spec with one value just inside and one just outside it.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `validation-limits` · harmful: 0
+- features: 02-comparacao-modelos
+- evidence: validation.md sensor J1,J2,DB6; src/projeto_b/jina.py:22; src/projeto_b/db.py:47 (validation-limits)
+- last seen: 2026-12-22T04:08:36Z
+
+### L-010 — Test each combination of table and registry row present or absent when the design defines what counts as a first load.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `db` · harmful: 0
+- features: 02-comparacao-modelos
+- evidence: validation.md sensor DB5; src/projeto_b/db.py:85 (db)
+- last seen: 2026-12-22T04:08:37Z
+
+### L-011 — Assert the value that each CLI option delivers to the code it configures, not only the exit code.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `cli` · harmful: 0
+- features: 02-comparacao-modelos
+- evidence: validation.md sensor M8; src/projeto_b/__main__.py:44 (cli)
+- last seen: 2026-12-22T04:08:37Z
+
+### L-012 — Change each component of a content-derived id in its own test case, because one changed field does not cover the others.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `avaliacao` · harmful: 0
+- features: 02-comparacao-modelos
+- evidence: validation.md sensor V8,V9,V10; src/projeto_b/avaliacao.py:351,426,430 (avaliacao) (+1 more)
+- last seen: 2026-12-22T10:13:14Z
+
+### L-013 — State in the spec the divisor of a top-k metric when a search returns fewer than k results.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `avaliacao` · harmful: 0
+- features: 02-comparacao-modelos
+- evidence: validation.md precision gaps; RF09.1; src/projeto_b/avaliacao.py:52 (avaliacao)
+- last seen: 2026-12-22T04:08:37Z
+
+### L-014 — Check that transaction-local settings are reset after a commit, because a rollback also reverts session-level settings.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `busca` · harmful: 0
+- features: 02-comparacao-modelos
+- evidence: validation.md sensor S3; sql/busca_densa.sql:9; tests/integration/test_busca_densa.py:100 (busca)
+- last seen: 2026-12-22T04:12:45Z
+
 ## Quarantined (failed when applied — ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

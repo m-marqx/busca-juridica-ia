@@ -94,7 +94,7 @@
 
 ### AD-011
 - **Decision**: A busca padrão do RAG e da API é `modo=densa` com `modelo=bge-m3`. Os embeddings dos trechos e a codificação das consultas usam a GPU quando a CUDA é utilizável e voltam para a CPU quando não é. Híbrida, lexical e e5-base continuam disponíveis como escolha explícita.
-- **Reason**: Decisão do usuário (2026-12-21), com base na T13 da feature 02: nDCG@10 de 43,3 / 60,1 / 63,7 (G1 / G2 / G3) para a densa com bge-m3, contra 20,4 / 36,6 / 36,8 para a híbrida com e5-base, e p95 menor (89 ms contra 330 ms, com a consulta codificada na CPU).
+- **Reason**: Decisão do usuário (2026-12-21), com base na T13 da feature 02: nDCG@10 de 43,3 / 60,1 / 63,7 (G1 / G2 / G3) para a densa com bge-m3, contra 20,4 / 36,6 / 36,8 para a híbrida com e5-base, e p95 menor (89 ms contra 330 ms na rodada que baseou a decisão e 85 ms contra 306 ms na publicada, com a consulta codificada na CPU).
 - **Trade-off**: Uma instalação nova precisa gerar os embeddings do bge-m3: cerca de 35 minutos em uma RTX 3070 e cerca de 8 horas na CPU desta máquina, tempo estimado pela mediana de 32 textos. O padrão deixa de ser o e5-base citado no AD-001. A busca continua sem exigir chave de API. Em 2026-12-21, `embeddings.codificar_consulta` só usa a CPU; a feature 03 acrescenta a GPU. As tabelas publicadas pela feature 02 mantêm o protocolo dela, com consultas codificadas na CPU.
 - **Scope**: features 03, 04 e 05
 - **Date**: 2026-12-21
@@ -102,12 +102,23 @@
 
 ## Handoff
 
-- **Feature**: `.specs/features/01-fundacao` — implementada e verificada (T1–T18)
-- **Phase / Task**: Execute concluído; Verifier PASS em `2ad5ea8..1b68fea` (`.specs/features/01-fundacao/validation.md`)
-- **Completed**: T1–T18 com um commit por task, mais `f07d45a` (marca o CI verde da T3), `d524e0e` (AD-009, HTML removido em `dados.ler`), `eedd3cd` (conferência do ganho do nDCG no artigo) e quatro commits de correção pedidos pelo Verifier (`e0ab708`, `550f9d2`, `32c2265`, `6a87a01`). Primeira tabela em `results/metricas.csv`; truncamento em `results/truncamento_e5-base.csv` (3.007 de 64.855 trechos acima de 512 tokens, 4,6%).
-- **Validation**: Build gate verde (115 testes: 67 unitários, 48 de integração); CI verde no commit `1b68fea` (run 50929561918); sensor de discriminação com 61 mutantes válidos, todos mortos. Contagens reais por SQL: 16.045 / 150 / 2.250, 64.855 trechos e vetores. Embeddings e5-base em CPU: 13.517 s (≈ 3 h 45 min, 4,8 textos/s, com a CPU dividida com outros trabalhos).
+- **Feature**: `.specs/features/02-comparacao-modelos`: T1–T16 implementadas. Falta só um passo humano, as notas da T14.
+- **Phase / Task**: Execute concluído; Verifier PASS na terceira passada, em `e5bf811..67001a7` (`.specs/features/02-comparacao-modelos/validation.md`): 37 de 37 critérios e 141 de 141 mutantes mortos.
+- **Completed**: um commit por task, de `8e75da1` (T1) a `8ec1b48` (rodada da T13 com a Jina), mais quatro correções (`72c0a3f`, tolerância da norma da Jina; `c492ffc`, aquecimento do `--hnsw`; `1357a36` e `67001a7`, testes pedidos pelo Verifier) e `cc8cfb8` (Jina na conclusão do notebook). Decisões novas: AD-010 e AD-011.
+- **Resultados** (`results/`, 24 linhas, nDCG@10 em G1 / G2 / G3): densa bge-m3 43,3 / 60,1 / 63,7; densa jina 28,7 / 46,8 / 54,3; densa e5-base 28,6 / 46,5 / 51,3; BM25 de referência 28,2 / 56,1 / 53,0; lexical 8,4 / 15,1 / 11,7. As híbridas ficam abaixo da densa do mesmo modelo. Meta mínima atingida (27,5 no G1). O recall do HNSW não chega a 95% em nenhum modelo; todos usam `ef_search` 400, com aviso publicado.
+- **Validation**: build gate verde com 486 testes (307 unitários, 179 de integração). O CI não rodou, porque o branch não está no remoto.
+- **O que a feature 03 precisa saber**:
+  - **Busca padrão (AD-011).** `busca.densa(conn, consulta, "bge-m3", k)`. As specs de 03, 04 e 05 ainda não refletem o AD-011; cada feature alinha a sua.
+  - **GPU nas consultas.** `embeddings.codificar_consulta` só usa a CPU. A feature 03 precisa acrescentar a GPU, com volta para a CPU. Teste na RTX 3070 em 2026-12-21: mediana de 9,6 ms por consulta na GPU contra 67,5 ms na CPU, com cosseno mínimo de 0,9999999 entre as duas. Um contêiner enxerga a GPU com `docker run --gpus all`.
+  - **Ambiente CUDA.** Não há um pronto no repositório. Recriar com os comandos do README, seção "GPU NVIDIA (opcional)": `.venv-cuda`, `torch==2.16.0` do índice `cu132`, driver 580 ou mais novo, `--no-sync` em todo `uv run`.
+  - **Caches.** `data/` fica fora do git e não acompanha um worktree novo. Copiar `data/cache/emb/*.parquet` deste worktree em vez de regenerar: e5-base levou 3 h 45 min na CPU, bge-m3 cerca de 35 min na GPU, e a Jina gastou 32,2 milhões de tokens em cerca de 6 h.
+  - **Banco.** Os três modelos estão carregados no banco do Compose do projeto `01-fundacao-impl-7e5f77`, porta 5433. Um modelo sem carga completa levanta `db.ModeloIndisponivel`.
+  - **Chamadas à Jina.** `avaliar` sem `--modelos` avalia todos os modelos carregados e, com `JINA_API_KEY` e `JINA_MODEL` no ambiente, chama a API a cada consulta. Para uma rodada local, usar `--modelos e5-base,bge-m3`.
+  - **Lexical fraca.** A lexical do PostgreSQL puxa a híbrida para baixo. Em análise, BM25 com densa bge-m3 deu 39,3 / 63,2 / 63,8: ganha da densa no G2, empata no G3 e perde no G1. Não é um modo do projeto.
+  - **Publicação.** `.gitignore` ignora `results/*` e libera uma lista explícita. Todo arquivo novo em `results/` precisa entrar nela.
 - **In-progress** (file:line): none
-- **Next step**: Feature 02-comparacao-modelos. Pontos de atenção: o lexical (ts_rank_cd com OU) deu nDCG@10 8,4 no G1, contra 27,5 do BM25 do artigo; o artigo não informa o ganho do nDCG (premissa linear mantida). Ajustes opcionais H-1 e H-2 em `validation.md`. Lições candidatas L-001 a L-006 em `.specs/LESSONS.md`.
-- **Blockers**: Nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env`).
+- **Next step**: feature 03-rag, a partir deste branch, começando por alinhar a spec dela ao AD-011.
+- **Pendente do usuário**: preencher `nota_manual` (0 a 3) em `data/revisoes/julgados/r4e3a9dde117b29bd/revisao_julgados.csv` (184 itens, 20 consultas; o texto das consultas está em `manifesto.json`, na mesma pasta). Depois, rodar `avaliar --modelos e5-base,bge-m3,jina --hnsw --revisao`, copiar `avisos.txt` para `results/` e marcar a última caixa da T14.
+- **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env`). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo.
 - **Uncommitted files**: none
-- **Branch**: `claude/01-fundacao-impl-7e5f77` (até `1b68fea` no origin; o commit de documentação final é só local)
+- **Branch**: `claude/02-comparacao-modelos-855555`, só local.
