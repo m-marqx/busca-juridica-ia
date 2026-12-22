@@ -131,7 +131,7 @@
 - **Phase / Task**: Execute concluído; Verifier PASS (`.specs/features/03-rag/validation.md`).
 - **Completed**: de `0f2803d` (spec alinhada ao AD-011) ao commit que fecha estes documentos, com um commit por task, um complementar na T7 e na T8 e as correções pedidas pelo Verifier (`e82ffa7`, `eb342c4`, `923358b`). Decisões novas: AD-012, AD-013 e AD-014.
 - **Resultados** (`results/rag_metricas.csv`): `nvidia/nemotron-3.5-super-vl:free`, 77,8% de precisão das citações, 21,0% não julgadas, 0,0% sem citação, 0,0% de recusa no G3 e 10/10 recusas fora do domínio. Reserva `nvidia/nemotron-3-ultra-550b-a55b:free`: 81,1%, 18,9%, 0,0%, 0,0% e 10/10.
-- **Validation**: build gate verde com 820 testes (537 unitários, 283 de integração). O CI não rodou, porque o branch não está no remoto.
+- **Validation**: build gate verde com 820 testes (537 unitários, 283 de integração). O CI roda no PR deste branch para `main`.
 - **O que a feature 04 precisa saber**:
   - **Interface.** `rag.responder(conn, pergunta, ...)` devolve `RespostaRAG`. Passe uma conexão sem transação aberta: `recuperar_documentos` abre e fecha a dela, para não prender uma transação durante a chamada ao LLM. O atendimento usa `permitir_fallback=True`.
   - **Specs desatualizadas.** As specs de 04 e 05 ainda citam a híbrida com e5-base como padrão. O AD-011 manda densa com bge-m3; cada feature alinha a sua.
@@ -152,4 +152,4 @@
   - **T14 da feature 02.** Dizer se revisou pessoalmente as 184 notas de `r4e3a9dde117b29bd`, atribuídas por um LLM (Claude Opus 5.6) a pedido do autor. O arquivo fica em `data/revisoes/julgados/` do worktree `02-comparacao-modelos-855555`. Se sim, registrar a revisão do autor ao lado da origem por LLM e marcar a caixa aberta da T14. Se não, registrar que a revisão foi só por LLM. Se alguma nota mudar, rodar lá `avaliar --modelos e5-base,bge-m3,jina --hnsw --revisao`, copiar `avisos.txt` para `results/` e repor a última linha, com a origem das notas, que é escrita à mão.
 - **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env`). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo nesse banco.
 - **Uncommitted files**: none
-- **Branch**: `claude/03-rag-d78456`, só local, com `claude/02-comparacao-modelos-855555` (`7683582`) já mesclado.
+- **Branch**: `claude/03-rag-d78456`, no remoto, com PR para `main` que leva as features 01, 02 e 03, com `claude/02-comparacao-modelos-855555` (`7683582`) já mesclado.
