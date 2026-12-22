@@ -112,7 +112,7 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 **Acceptance Criteria**:
 
 1. QUANDO `embeddar --modelo jina` roda sem `JINA_API_KEY` ou sem `JINA_MODEL` ENTÃO o sistema DEVE sair com código ≠ 0 e nomear a variável ausente.
-2. Trechos DEVEM ser enviados com `task = "retrieval.passage"` e consultas com `task = "retrieval.query"`, ambos com `dimensions = 1024`, `normalized = true`, `truncate = true`. Vetor devolvido com outra dimensão ou sem norma unitária DEVE ser rejeitado (AD-010).
+2. Trechos DEVEM ser enviados com `task = "retrieval.passage"` e consultas com `task = "retrieval.query"`, ambos com `dimensions = 1024`, `normalized = true`, `truncate = true`. Vetor devolvido com outra dimensão ou sem norma unitária (tolerância de 0,01) DEVE ser rejeitado (AD-010). A tolerância vem de um teste real em 2026-12-21: a API devolve o v4 em precisão reduzida, com norma de 0,998.
 3. QUANDO `embeddar --modelo jina --estimar` roda ENTÃO o sistema DEVE codificar 200 trechos sorteados (semente 42), ler o uso de tokens da resposta e imprimir a estimativa de tokens do corpus inteiro, sem gerar o resto.
 4. QUANDO `embeddar --modelo jina` roda sem `--confirmar` ENTÃO o sistema DEVE imprimir a estimativa e sair sem gerar.
 5. QUANDO a API responde 429 ou 5xx ENTÃO o sistema DEVE tentar de novo até 5 vezes com espera exponencial (1, 2, 4, 8, 16 s) e, se falhar, sair com código ≠ 0 mantendo no parquet os lotes já gerados.
