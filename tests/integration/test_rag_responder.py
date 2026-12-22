@@ -1,13 +1,11 @@
 import inspect
 from types import SimpleNamespace
 
-import httpx2
 import numpy as np
-import openai
 import pytest
 from sqlalchemy import text
 
-from projeto_b import busca, config, dispositivos, embeddings, ingestao, llm, rag
+from projeto_b import busca, config, dispositivos, embeddings, llm, rag
 from projeto_b.rag import RECUSA, Citacao, Documento, RespostaRAG, montar_prompt, responder
 
 pytestmark = pytest.mark.integration
@@ -20,13 +18,6 @@ PRINCIPAL, RESERVA = "teste/principal:free", "teste/reserva:free"  # as variáve
 class _ConexaoProibida:
     def __getattr__(self, nome):
         raise AssertionError(f"conexão usada: {nome}")
-
-
-@pytest.fixture
-def corpus_bge(corpus_mini):
-    """Mini-corpus também com o bge-m3, o modelo padrão do RAG."""
-    ingestao.ingerir(["bge-m3"])
-    return corpus_mini
 
 
 def _ids(itens) -> list[str]:
@@ -71,25 +62,6 @@ def _gerar_falso(monkeypatch, texto: str) -> list[dict]:
 
     monkeypatch.setattr(llm, "gerar", gerar)
     return chamadas
-
-
-def _cliente_falso(monkeypatch, *respostas) -> list[dict]:
-    """Troca só o cliente do OpenRouter: responde em ordem com o texto ou o status de erro."""
-    pedidos, fila = [], iter(respostas)
-
-    def create(**pedido):
-        pedidos.append(pedido)
-        r = next(fila)
-        if isinstance(r, int):
-            http = httpx2.Response(r, request=httpx2.Request("POST", llm.URL))
-            raise openai.APIStatusError(f"motivo {r}", response=http, body=None)
-        escolha = SimpleNamespace(message=SimpleNamespace(content=r), finish_reason="stop")
-        uso = SimpleNamespace(prompt_tokens=11, completion_tokens=7)
-        return SimpleNamespace(choices=[escolha], usage=uso)
-
-    cliente = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
-    monkeypatch.setattr(llm, "_cliente", lambda: cliente)
-    return pedidos
 
 
 def _sem_llm(monkeypatch):
@@ -318,8 +290,8 @@ def test_opcoes_da_geracao_chegam_ao_cliente_sem_mudanca(monkeypatch):
     assert resposta.modelo_llm == "teste/efetivo:free"  # quem respondeu, não quem foi pedido
 
 
-def test_prompt_enviado_e_segunda_resposta_do_cache(corpus_bge, db, monkeypatch):
-    pedidos = _cliente_falso(monkeypatch, "Afirmação [2].")
+def test_prompt_enviado_e_segunda_resposta_do_cache(corpus_bge, db, cliente_falso):
+    pedidos = cliente_falso("Afirmação [2].")
     with db.connect() as conn:
         docs = rag.recuperar_documentos(conn, PERGUNTA)
         primeira = responder(conn, PERGUNTA)
@@ -345,8 +317,8 @@ def test_prompt_enviado_e_segunda_resposta_do_cache(corpus_bge, db, monkeypatch)
         assert resposta.modelo_llm == PRINCIPAL
 
 
-def test_por_padrao_o_reserva_responde_e_e_registrado(mini, monkeypatch):
-    pedidos = _cliente_falso(monkeypatch, 429, "Afirmação [1].")
+def test_por_padrao_o_reserva_responde_e_e_registrado(mini, cliente_falso):
+    pedidos = cliente_falso(429, "Afirmação [1].")
 
     resposta = responder(_ConexaoProibida(), "Pode?", documentos_preparados=_preparados(1))
 
@@ -354,8 +326,8 @@ def test_por_padrao_o_reserva_responde_e_e_registrado(mini, monkeypatch):
     assert resposta.modelo_llm == RESERVA
 
 
-def test_sem_fallback_a_falha_e_propagada(mini, monkeypatch):
-    pedidos = _cliente_falso(monkeypatch, 429, "Afirmação [1].")
+def test_sem_fallback_a_falha_e_propagada(mini, cliente_falso):
+    pedidos = cliente_falso(429, "Afirmação [1].")
 
     with pytest.raises(llm.LLMIndisponivel) as erro:
         responder(

@@ -1,8 +1,9 @@
-"""CLI: python -m projeto_b ingerir | embeddar | avaliar.
+"""CLI: python -m projeto_b ingerir | embeddar | avaliar | avaliar-rag.
 
 Código de saída: 0 ok; 1 erro conhecido (dados inválidos, cache ou modelo publicado incompatível,
-falha da API da Jina, medição do HNSW sem validade, revisão manual inválida, variável de ambiente
-ausente, modelo desconhecido), com a mensagem no stderr; 2 uso inválido (argparse).
+falha da API da Jina, medição do HNSW sem validade, revisão manual inválida, LLM indisponível,
+respostas do RAG ilegíveis, variável de ambiente ausente, modelo desconhecido), com a mensagem no
+stderr; 2 uso inválido (argparse) ou, em avaliar-rag, limite de uso do LLM atingido.
 """
 
 import argparse
@@ -10,7 +11,18 @@ import sys
 
 import pandas as pd
 
-from projeto_b import avaliacao, config, dados, db, embeddings, ingestao, jina, modelos
+from projeto_b import (
+    avaliacao,
+    avaliacao_rag,
+    config,
+    dados,
+    db,
+    embeddings,
+    ingestao,
+    jina,
+    llm,
+    modelos,
+)
 from projeto_b.fatiamento import fatiar
 
 
@@ -128,6 +140,18 @@ def main(argv: list[str] | None = None) -> int:
         fn=lambda a: avaliacao.avaliar(modelos=a.modelos, hnsw=a.hnsw, revisao=a.revisao),
         banco=True,
     )
+    p = sub.add_parser(
+        "avaliar-rag",
+        help="responde o G3 e as perguntas fora do domínio com o LLM e grava rag_metricas.csv em "
+        "data/resultados/; rodar de novo continua de onde parou",
+    )
+    p.add_argument(
+        "--modelo-llm",
+        choices=list(llm.VARIAVEIS),
+        default="principal",
+        help="principal usa OPENROUTER_MODEL; fallback, OPENROUTER_MODEL_FALLBACK",
+    )
+    p.set_defaults(fn=lambda a: avaliacao_rag.avaliar_rag(a.modelo_llm), banco=True)
     args = parser.parse_args(argv)
     if args.comando == "embeddar":
         _conferir_opcoes(embeddar, args)
@@ -146,10 +170,11 @@ def main(argv: list[str] | None = None) -> int:
         print(e.args[0], file=sys.stderr)  # str(KeyError) poria a mensagem entre aspas
         return 1
     try:
-        args.fn(args)
+        codigo = args.fn(args)
     except (
         avaliacao.RecallInvalido,
         avaliacao.RevisaoInvalida,
+        avaliacao_rag.AvaliacaoInvalida,
         dados.DadosInvalidos,
         db.ModeloIndisponivel,
         embeddings.CacheIncompativel,
@@ -157,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     ) as e:
         print(e, file=sys.stderr)
         return 1
-    return 0
+    return codigo if isinstance(codigo, int) else 0  # avaliar devolve a tabela
 
 
 if __name__ == "__main__":
