@@ -232,6 +232,22 @@ def test_so_resposta_sem_nenhuma_citacao_deixa_de_ser_pendente(
     assert ultima == f"avaliar-rag: citacoes_corretas: 0 preenchidas, {pendentes} pendentes"
 
 
+def test_nota_de_citacao_em_resposta_sem_citacao_nao_conta(corpus_bge, cliente_falso, capsys):
+    cliente_falso(rag.RECUSA, *[TEXTO] * 11)
+    assert _revisar() == 0
+    anotado = _anotar({"101": ("s", "s", ""), "102": ("s", "n", "")})
+    capsys.readouterr()
+
+    assert _revisar() == 0
+
+    assert _percentuais() == [(PRINCIPAL, "100.0", "0.0")]
+    assert _csv().read_bytes() == anotado
+    assert capsys.readouterr().out.splitlines()[-2:] == [
+        "avaliar-rag: fiel: 2 preenchidas, 0 pendentes",
+        "avaliar-rag: citacoes_corretas: 1 preenchidas, 0 pendentes",
+    ]
+
+
 def test_recusa_sem_documentos(corpus_bge, db, cliente_falso):
     with db.begin() as conn:  # pergunta vazia: a busca não devolve documentos
         conn.exec_driver_sql("UPDATE consulta SET texto = ' ' WHERE id = '101'")

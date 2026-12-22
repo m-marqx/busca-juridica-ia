@@ -329,15 +329,17 @@ def _revisar(execucao: Execucao, feitas: dict[str, dict]) -> dict:
     print(f"avaliar-rag: revisão em {caminho}\navaliar-rag: documentos em {documentos}")
     percentuais = {}
     for coluna, percentual in zip(("fiel", "citacoes_corretas"), COLUNAS_MANUAIS, strict=True):
-        notas = {linha["consulta_id"]: linha.get(coluna, "").strip().lower() for linha in proprias}
-        preenchidas = [nota for nota in notas.values() if nota]
+        # Sem citação não há o que julgar em citacoes_corretas: a linha não conta nem está pendente.
+        notas = [
+            linha.get(coluna, "").strip().lower()
+            for linha in proprias
+            if coluna == "fiel"
+            or feitas[linha["consulta_id"]]["citacoes"]
+            or feitas[linha["consulta_id"]]["citacoes_invalidas"]
+        ]
+        preenchidas = [nota for nota in notas if nota]
         percentuais[percentual] = _pct(preenchidas.count("s"), len(preenchidas))
-        # Sem citação não há o que julgar em citacoes_corretas: vazia, a linha não está pendente.
-        pendentes = sum(
-            not nota
-            and bool(coluna == "fiel" or feitas[c]["citacoes"] or feitas[c]["citacoes_invalidas"])
-            for c, nota in notas.items()
-        )
+        pendentes = len(notas) - len(preenchidas)
         print(f"avaliar-rag: {coluna}: {len(preenchidas)} preenchidas, {pendentes} pendentes")
     return percentuais
 
