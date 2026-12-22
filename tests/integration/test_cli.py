@@ -40,13 +40,18 @@ def test_embeddar_grava_o_cache_no_caminho_convencional(mini):
     assert pq.read_table(_cache()).num_rows > 0
 
 
-def test_avaliar_grava_seis_linhas(corpus_mini):
+def test_avaliar_grava_doze_linhas(corpus_mini):
     assert main(["avaliar"]) == 0
-    with open(config.RESULTS_DIR / "metricas.csv", encoding="utf-8", newline="") as f:
+    with open(config.DATA_DIR / "resultados" / "metricas.csv", encoding="utf-8", newline="") as f:
         linhas = list(csv.DictReader(f))
     assert [(r["modo"], r["modelo"], r["grupo"]) for r in linhas] == [
         (modo, modelo, g)
-        for modo, modelo in (("lexical", "-"), ("densa", "e5-base"))
+        for modo, modelo in (
+            ("lexical", "-"),
+            ("bm25", "-"),
+            ("densa", "e5-base"),
+            ("hibrida", "e5-base"),
+        )
         for g in ("G1", "G2", "G3")
     ]
 

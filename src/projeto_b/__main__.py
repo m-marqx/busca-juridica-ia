@@ -103,8 +103,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     gasto.add_argument("--confirmar", action="store_true", help="jina: gera, gastando tokens")
     p.set_defaults(fn=_embeddar, banco=False)
-    p = sub.add_parser("avaliar", help="grava metricas.csv e avisos.txt em results/")
-    p.set_defaults(fn=lambda a: avaliacao.avaliar(), banco=True)
+    p = sub.add_parser(
+        "avaliar", help="grava metricas.csv, latencia.csv e avisos.txt em data/resultados/"
+    )
+    p.add_argument(
+        "--modelos",
+        type=lambda s: s.split(","),
+        help="separados por vírgula; sem a opção, todos os disponíveis no banco",
+    )
+    p.set_defaults(fn=lambda a: avaliacao.avaliar(modelos=a.modelos), banco=True)
     args = parser.parse_args(argv)
     if args.comando == "embeddar":
         _conferir_opcoes(embeddar, args)
@@ -113,8 +120,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.banco:
             config.database_url()
+        # A avaliação pula com aviso o modelo registrado que não pode usar: só o slug é conferido.
+        conferir = modelos.tabela if args.comando == "avaliar" else _conferir_modelo
         for slug in getattr(args, "modelos", None) or [getattr(args, "modelo", "e5-base")]:
-            _conferir_modelo(slug)
+            conferir(slug)
         if args.comando == "embeddar" and args.modelo == "jina":
             jina.codificar([], "retrieval.passage")  # sem textos, só confere a chave
     except (RuntimeError, KeyError, ValueError) as e:
