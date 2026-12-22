@@ -100,21 +100,21 @@ T8 ──→ T9 ──→ T10
 **Tools**: MCP: Context7 (openai python SDK, base_url, timeout) · Skill: NONE
 
 **Done when**:
-- [ ] Sem chave ou variável do modelo selecionado → LLMIndisponivel nomeando a variável; modelo explícito do reserva funciona sem OPENROUTER_MODEL
-- [ ] Principal pago, reserva paga selecionada após 429 e alvo explícito pago falham antes de acessar cache ou API do modelo inválido. Conferir zero chamadas pagas. Uma troca de configuração após T1 também é rejeitada
-- [ ] 2ª chamada igual → `do_cache = True` e 0 chamadas ao cliente falso
-- [ ] Principal 429 → fallback responde e `modelo` = fallback; sem fallback definido → `LLMIndisponivel(429)`
-- [ ] Falha dupla → `LLMIndisponivel` com último status
-- [ ] Timeout e perda de conexão no principal → fallback; 400, 401 e 404 → `LLMIndisponivel(status)` sem fallback
-- [ ] HTTP 200 com `error`, sem `choices` ou com `finish_reason = "error"` → mesma falha que o status em `error.code`, sem gravar cache
-- [ ] Principal e reserva recebem cada um os próprios parâmetros: raciocínio desligado e 600 tokens por padrão; esforço `low` e 4.000 tokens no `z-ai/glm-5.3:free`
-- [ ] Valor da chave ausente de logs (caplog), mensagens e arquivo de cache
-- [ ] Arquivo de cache escrito de forma atômica
-- [ ] Alterar max_tokens, temperature ou opções de raciocínio muda geracao_id e chama o cliente; cache antigo sem identidade completa é ignorado
-- [ ] Principal falha → resposta do reserva é salva só na chave do reserva; pedido posterior com permitir_fallback=false não a reutiliza e não chama o reserva
-- [ ] Relógio falso confirma ≥ 4 s por tentativa remota, incluindo fallback; cache hit não espera; configuração do SDK não adiciona retries
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 7 tests pass
+- [x] Sem chave ou variável do modelo selecionado → LLMIndisponivel nomeando a variável; modelo explícito do reserva funciona sem OPENROUTER_MODEL
+- [x] Principal pago, reserva paga selecionada após 429 e alvo explícito pago falham antes de acessar cache ou API do modelo inválido. Conferir zero chamadas pagas. Uma troca de configuração após T1 também é rejeitada
+- [x] 2ª chamada igual → `do_cache = True` e 0 chamadas ao cliente falso
+- [x] Principal 429 → fallback responde e `modelo` = fallback; sem fallback definido → `LLMIndisponivel(429)`
+- [x] Falha dupla → `LLMIndisponivel` com último status
+- [x] Timeout e perda de conexão no principal → fallback; 400, 401 e 404 → `LLMIndisponivel(status)` sem fallback
+- [x] HTTP 200 com `error`, sem `choices` ou com `finish_reason = "error"` → mesma falha que o status em `error.code`, sem gravar cache
+- [x] Principal e reserva recebem cada um os próprios parâmetros: raciocínio desligado e 600 tokens por padrão; esforço `low` e 4.000 tokens no `z-ai/glm-5.3:free`
+- [x] Valor da chave ausente de logs (caplog), mensagens e arquivo de cache
+- [x] Arquivo de cache escrito de forma atômica
+- [x] Alterar max_tokens, temperature ou opções de raciocínio muda geracao_id e chama o cliente; cache antigo sem identidade completa é ignorado
+- [x] Principal falha → resposta do reserva é salva só na chave do reserva; pedido posterior com permitir_fallback=false não a reutiliza e não chama o reserva
+- [x] Relógio falso confirma ≥ 4 s por tentativa remota, incluindo fallback; cache hit não espera; configuração do SDK não adiciona retries
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 7 tests pass
 
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(llm): openrouter client with cache and fallback`
