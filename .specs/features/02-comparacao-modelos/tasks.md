@@ -243,10 +243,10 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Documento achado só pela lexical e documento achado só pela densa aparecem na híbrida
-- [ ] Lexical vazia → ordem da densa
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 3 tests pass
+- [x] Documento achado só pela lexical e documento achado só pela densa aparecem na híbrida
+- [x] Lexical vazia → ordem da densa
+- [x] Gate check passes: full
+- [x] Test count: ≥ 3 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(busca): hybrid search with RRF`
