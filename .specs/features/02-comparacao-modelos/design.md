@@ -2,7 +2,7 @@
 
 **Spec**: `.specs/features/02-comparacao-modelos/spec.md`
 **Context**: `.specs/features/02-comparacao-modelos/context.md`
-**Status**: Implementado e verificado (2026-12-22, `validation.md`). Pendente: notas humanas da T14
+**Status**: Implementado e verificado (2026-12-22, `validation.md`). Pendente: confirmar a revisão humana das notas da T14, atribuídas por LLM (Claude Opus 5.6)
 
 Decisões ativas respeitadas: AD-001 (Jina só como comparação), AD-003 (tabela por modelo), AD-004 (mesmo caminho de busca), AD-005 (RRF em Python), AD-006, AD-007, AD-010 (Jina v4 em 1.024 dimensões).
 
@@ -134,8 +134,9 @@ O ambiente padrão de instalação e CI continua aceitando CPU apenas. Documenta
     - o CSV existente é só lido, nunca regravado. O novo sai com `;` e BOM, para abrir no Excel em português; a leitura aceita também `,`, arquivo sem BOM e notas como `2,0`
     - o CSV não tem o texto da consulta, porque a spec fixa as colunas. O texto está em `manifesto.json`, em `amostra[].texto`
     - "consultas avaliadas" são as que têm itens e nenhum pendente
+    - as notas da revisão publicada (`r4e3a9dde117b29bd`, 184 itens, 40,2% positivas) foram atribuídas por um LLM (Claude Opus 5.6), a pedido do autor. A revisão humana não está confirmada. São independentes das notas do JurisTCU (GPT-4 com revisão de especialista) e não entram nas métricas
   - grava os relatórios em `data/resultados/`. Lê `results/artigo.csv` para compor `comparacao.md`. A CLI nunca sobrescreve as referências em `results/`. Tudo é gravado no fim: uma falha no meio preserva os relatórios anteriores.
-  - cada execução reescreve `avisos.txt`. Os avisos do HNSW e da revisão só aparecem quando a execução usa `--hnsw` e `--revisao`, então a versão publicada sai de uma única execução com as duas opções
+  - cada execução reescreve `avisos.txt`. Os avisos do HNSW e da revisão só aparecem quando a execução usa `--hnsw` e `--revisao`, então a versão publicada sai de uma única execução com as duas opções. A última linha de `results/avisos.txt`, com a origem das notas, é escrita à mão: o código não sabe quem preencheu o CSV, e a linha precisa ser reposta a cada publicação
   - sem `artigo.csv`, o aviso vai para `comparacao.md` e para `avisos.txt`. Um `artigo.csv` sem as colunas esperadas interrompe antes de medir
 
 ### Artefatos de análise
