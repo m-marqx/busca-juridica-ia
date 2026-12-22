@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 15,
+  "next_id": 20,
   "lessons": [
     {
       "id": "L-001",
@@ -257,6 +257,96 @@
       ],
       "created": "2026-12-22T04:12:45Z",
       "last_seen": "2026-12-22T04:12:45Z"
+    },
+    {
+      "id": "L-015",
+      "key": "spec_precision_gap::when two commands write the same report file state in the spec which lines each one keeps and test both run orders",
+      "text": "When two commands write the same report file, state in the spec which lines each one keeps and test both run orders.",
+      "signal": "spec_precision_gap",
+      "scope": "avaliacao",
+      "status": "candidate",
+      "features": [
+        "03-rag"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md observation 1; src/projeto_b/avaliacao.py:591; src/projeto_b/avaliacao_rag.py (avaliacao)"
+      ],
+      "created": "2026-12-22T19:20:32Z",
+      "last_seen": "2026-12-22T19:20:32Z"
+    },
+    {
+      "id": "L-016",
+      "key": "spec_precision_gap::state in the spec whether a timeout applies to each read or to the whole call",
+      "text": "State in the spec whether a timeout applies to each read or to the whole call.",
+      "signal": "spec_precision_gap",
+      "scope": "external-calls",
+      "status": "candidate",
+      "features": [
+        "03-rag"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md precision gaps; src/projeto_b/llm.py (external-calls)"
+      ],
+      "created": "2026-12-22T19:20:33Z",
+      "last_seen": "2026-12-22T19:20:33Z"
+    },
+    {
+      "id": "L-017",
+      "key": "spec_precision_gap::when a manual field must stay empty in some case define and test what happens if it is filled",
+      "text": "When a manual field must stay empty in some case, define and test what happens if it is filled.",
+      "signal": "spec_precision_gap",
+      "scope": "avaliacao",
+      "status": "candidate",
+      "features": [
+        "03-rag"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md observation 2; src/projeto_b/avaliacao_rag.py:260-262,331-334 (avaliacao)"
+      ],
+      "created": "2026-12-22T19:20:33Z",
+      "last_seen": "2026-12-22T19:20:33Z"
+    },
+    {
+      "id": "L-018",
+      "key": "spec_precision_gap::classify every http error status in a fallback rule 408 included as retryable fallback or fatal",
+      "text": "Classify every HTTP error status in a fallback rule, 408 included, as retryable, fallback or fatal.",
+      "signal": "spec_precision_gap",
+      "scope": "external-calls",
+      "status": "candidate",
+      "features": [
+        "03-rag"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md precision gaps; src/projeto_b/llm.py:164 (external-calls)"
+      ],
+      "created": "2026-12-22T19:20:33Z",
+      "last_seen": "2026-12-22T19:20:33Z"
+    },
+    {
+      "id": "L-019",
+      "key": "surviving_mutant::when a spec sentence names a specific value add that value to the test in the same change",
+      "text": "When a spec sentence names a specific value, add that value to the test in the same change.",
+      "signal": "surviving_mutant",
+      "scope": "testes",
+      "status": "candidate",
+      "features": [
+        "03-rag"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md round 2, mutant P408; tests/unit/test_llm.py:521 (testes)"
+      ],
+      "created": "2026-12-22T19:24:40Z",
+      "last_seen": "2026-12-22T19:24:40Z"
     }
   ]
 }
