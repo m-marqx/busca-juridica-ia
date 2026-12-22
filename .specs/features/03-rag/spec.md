@@ -1,6 +1,6 @@
 # 03 — RAG com citações verificáveis — Specification
 
-**Status**: Em implementação (2026-12-22)
+**Status**: Implementada e verificada (2026-12-22). Pendente: notas da T10 (passo do usuário) e a rodada do modelo reserva, parada em 3 de 60 por limite do provedor
 **PRD**: RF11, RF12; critério de aceite "precisão das citações do RAG reportada e recusa correta em 10 perguntas fora do domínio"
 **Depends on**: 02-comparacao-modelos (busca densa com bge-m3, AD-011)
 **Scope**: Complex (LLM externo com limite de uso, avaliação parcialmente manual)
@@ -11,8 +11,8 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 
 ## Goals
 
-- [ ] `rag.responder(pergunta)` devolve resposta com citações [n] mapeadas para acórdãos, ou a recusa padrão.
-- [ ] Publicar os agregados de `data/resultados/rag_metricas.csv` em `results/rag_metricas.csv`, com precisão das citações (nota ≥ 2) no G3 e taxa de recusa fora do domínio.
+- [x] `rag.responder(pergunta)` devolve resposta com citações [n] mapeadas para acórdãos, ou a recusa padrão.
+- [x] Publicar os agregados de `data/resultados/rag_metricas.csv` em `results/rag_metricas.csv`, com precisão das citações (nota ≥ 2) no G3 e taxa de recusa fora do domínio.
 - [ ] 30 respostas do G3 revisadas à mão.
 
 ## Out of Scope
@@ -35,17 +35,17 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 | Modelos | Variantes `:free` escolhidas em `OPENROUTER_MODEL` e `OPENROUTER_MODEL_FALLBACK`. Conferir Nemotron 3.5 Super VL e GLM 5.3 em `GET /api/v1/models` na T1 e validar o identificador antes de cada uso | Evitar chamadas pagas após mudanças de configuração | y (slugs confirmados em 2026-12-21: `nvidia/nemotron-3.5-super-vl:free` e `z-ai/glm-5.3:free`) |
 | Recuperação | Busca densa com bge-m3, até 5 documentos. Híbrida e e5-base só como escolha explícita | AD-011; PRD: "5 melhores documentos" | y |
 | Dispositivo da consulta | GPU quando a CUDA é utilizável, com volta para a CPU. Só o caminho do RAG pede a GPU; `avaliar` continua na CPU. O dispositivo não entra no `execucao_id`, porque os documentos recuperados já entram, mas é registrado junto da rodada publicada | AD-011; protocolo publicado da feature 02 | y |
-| Tamanho do contexto | Enunciado completo + primeiras 300 palavras do excerto por documento | Limita o prompt a poucos milhares de tokens | n |
-| Recusa | Frase fixa “Não encontrei base na jurisprudência recuperada para responder a esta pergunta.” Comparar o conteúdo inteiro, ignorando caixa, espaços nas bordas e diferenças na quantidade de espaços | Impedir falso acerto quando o modelo continua respondendo | n |
-| Parâmetros de geração | `temperature = 0`, `max_tokens = 600` e raciocínio desligado; timeout de 60 s por leitura, não para a chamada inteira: um provedor que envia dados aos poucos pode passar disso. Exceção por modelo: `z-ai/glm-5.3:free` usa `max_tokens = 4000` e raciocínio `low` | Respostas estáveis e curtas | n |
-| Raciocínio | `reasoning: {"enabled": false}` por padrão. No GLM 5.3, `reasoning: {"effort": "low"}`, o menor nível que ele aceita. Os parâmetros são resolvidos para cada modelo tentado, inclusive o reserva | Conferido em 2026-12-22 no catálogo, na documentação e na API. Nemotron: `mandatory: false`; em uma pergunta de teste, o padrão gastou 507 tokens só pensando, de 600, e desligado gastou 0. GLM: `mandatory: true`; desligar devolve HTTP 400, e o padrão é o esforço máximo. Um modelo novo que exija raciocínio falha com 400, em vez de devolver resposta vazia | n |
-| Denominadores das métricas | Citações contadas depois de deduplicar dentro de cada resposta. `pct_citacoes_nao_julgadas` sobre as citações válidas; `pct_sem_citacao` e `pct_recusa_g3` sobre `n_g3`; `pct_fiel` e `pct_citacoes_corretas` sobre as linhas com a respectiva coluna preenchida. Denominador zero dá célula vazia. Percentuais com uma casa. Tokens somam as 60 perguntas, inclusive as respondidas pelo cache, e no GLM incluem o raciocínio | Evitar duas leituras do mesmo número | n |
+| Tamanho do contexto | Enunciado completo + primeiras 300 palavras do excerto por documento | Limita o prompt a poucos milhares de tokens | n (aplicado) |
+| Recusa | Frase fixa “Não encontrei base na jurisprudência recuperada para responder a esta pergunta.” Comparar o conteúdo inteiro, ignorando caixa, espaços nas bordas e diferenças na quantidade de espaços | Impedir falso acerto quando o modelo continua respondendo | n (aplicado) |
+| Parâmetros de geração | `temperature = 0`, `max_tokens = 600` e raciocínio desligado; timeout de 60 s por leitura, não para a chamada inteira: um provedor que envia dados aos poucos pode passar disso. Exceção por modelo: `z-ai/glm-5.3:free` usa `max_tokens = 4000` e raciocínio `low` | Respostas estáveis e curtas | n (aplicado) |
+| Raciocínio | `reasoning: {"enabled": false}` por padrão. No GLM 5.3, `reasoning: {"effort": "low"}`, o menor nível que ele aceita. Os parâmetros são resolvidos para cada modelo tentado, inclusive o reserva | Conferido em 2026-12-22 no catálogo, na documentação e na API. Nemotron: `mandatory: false`; em uma pergunta de teste, o padrão gastou 507 tokens só pensando, de 600, e desligado gastou 0. GLM: `mandatory: true`; desligar devolve HTTP 400, e o padrão é o esforço máximo. Um modelo novo que exija raciocínio falha com 400, em vez de devolver resposta vazia | n (aplicado) |
+| Denominadores das métricas | Citações contadas depois de deduplicar dentro de cada resposta. `pct_citacoes_nao_julgadas` sobre as citações válidas; `pct_sem_citacao` e `pct_recusa_g3` sobre `n_g3`; `pct_fiel` e `pct_citacoes_corretas` sobre as linhas com a respectiva coluna preenchida. Denominador zero dá célula vazia. Percentuais com uma casa. Tokens somam as 60 perguntas, inclusive as respondidas pelo cache, e no GLM incluem o raciocínio | Evitar duas leituras do mesmo número | n (aplicado) |
 | Avaliação por modelo | Resolver principal/reserva para um slug concreto e desabilitar fallback na rodada; atendimento mantém fallback | Comparar modelos sem misturar autores das respostas | y (AD-008) |
 | Identidade de cache e execução | Cache inclui modelo efetivo, prompts e parâmetros; execucao_id distingue modelo-alvo, prompts/contextos efetivos, parâmetros, recuperação e gabarito | Mudar limites ou raciocínio não reutiliza respostas/revisões antigas como novas | y (AD-008) |
-| Citação não julgada | Conta como não relevante na precisão e é reportada à parte | Mesma regra do gabarito na busca | n |
-| Perguntas fora do domínio | 10 perguntas fixas em `tests/fixtures/fora_dominio.json` (ex.: culinária, esporte, geografia, programação); meta 10/10 recusas | PRD | n |
+| Citação não julgada | Conta como não relevante na precisão e é reportada à parte | Mesma regra do gabarito na busca | n (aplicado) |
+| Perguntas fora do domínio | 10 perguntas fixas em `tests/fixtures/fora_dominio.json` (ex.: culinária, esporte, geografia, programação); meta 10/10 recusas | PRD | n (aplicado) |
 | Limite do OpenRouter gratuito | 20 req/min e 1.000 req/dia: a conta tem 10 créditos comprados, confirmado em `GET /api/v1/key` (`free_model_daily_requests.limit = 1000`, 2026-12-21). Avaliação de um modelo = 60 chamadas; os dois modelos cabem num dia | Evitar surpresa de cota | y |
-| Privacidade | As perguntas vão para o provedor do OpenRouter, que pode registrar o conteúdo em modelos gratuitos; o README avisa | Transparência (RNF06) | n |
+| Privacidade | As perguntas vão para o provedor do OpenRouter, que pode registrar o conteúdo em modelos gratuitos; o README avisa | Transparência (RNF06) | n (aplicado) |
 
 **Open questions:** none — all resolved or logged above.
 
@@ -178,12 +178,12 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| RF11 (prompt, citações, recusa) | P1: Resposta citada | Tasks | Pending |
-| RF11 (consulta na GPU, AD-011) | P1: Consulta na GPU | Tasks | Pending |
-| RF11 (cliente, cache, fallback) | P1: Cliente LLM | Tasks | Pending |
-| RF12 (precisão, fora do domínio) | P1: Avaliação | Tasks | Pending |
-| RF12 (revisão de 30) | P1: Revisão manual | Tasks | Pending |
-| RF12 (modelo reserva) | P2: Modelo reserva | Tasks | Pending |
+| RF11 (prompt, citações, recusa) | P1: Resposta citada | Execute | Verified |
+| RF11 (consulta na GPU, AD-011) | P1: Consulta na GPU | Execute | Verified |
+| RF11 (cliente, cache, fallback) | P1: Cliente LLM | Execute | Verified |
+| RF12 (precisão, fora do domínio) | P1: Avaliação | Execute | Verified |
+| RF12 (revisão de 30) | P1: Revisão manual | Execute | Código verificado; notas humanas pendentes |
+| RF12 (modelo reserva) | P2: Modelo reserva | Execute | Código verificado; rodada real parada em 3 de 60 |
 
 **Coverage:** 6 total, 6 mapped to tasks, 0 unmapped.
 
@@ -191,6 +191,6 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 
 ## Success Criteria
 
-- [ ] Precisão das citações reportada para o modelo principal.
-- [ ] Recusa em 10/10 perguntas fora do domínio (meta; o valor real é publicado de qualquer jeito).
+- [x] Precisão das citações reportada para o modelo principal: 77,8%.
+- [x] Recusa em 10/10 perguntas fora do domínio (meta; o valor real é publicado de qualquer jeito): 10/10 no principal.
 - [ ] 30 respostas revisadas à mão com `pct_fiel` publicado.

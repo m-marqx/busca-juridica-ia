@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/03-rag/design.md`
-**Status**: Em implementação (2026-12-22)
+**Status**: Implementada e verificada (2026-12-22). Pendente: notas da T10 (passo do usuário) e a rodada do modelo reserva, parada em 3 de 60 por limite do provedor
 **Pré-requisito**: busca densa com bge-m3 da feature 02 verificada (AD-011). A rodada comercial da Jina não bloqueia o RAG.
 
 ---
@@ -275,11 +275,19 @@ T8 ──→ T9 ──→ T10
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] `rag_metricas.csv` com a linha do modelo principal e `recusas_fora_dominio`
+- [x] `rag_metricas.csv` com a linha do modelo principal e `recusas_fora_dominio`
 - [ ] Linhas principal/reserva com execucao_id distintos e n_g3=50; em cada execução, toda geração foi feita pelo slug alvo
-- [ ] Dispositivo e ambiente da rodada registrados aqui, com a comparação dos cinco documentos entre GPU e CPU nas 60 perguntas
-- [ ] Verificar que o texto sentinela de uma pergunta e de um documento não aparece nos arquivos publicados. Confirmar que respostas e cache permanecem ignorados pelo Git
-- [ ] Gate check passes: build
+- [x] Dispositivo e ambiente da rodada registrados aqui, com a comparação dos cinco documentos entre GPU e CPU nas 60 perguntas
+- [x] Verificar que o texto sentinela de uma pergunta e de um documento não aparece nos arquivos publicados. Confirmar que respostas e cache permanecem ignorados pelo Git
+- [x] Gate check passes: build
+
+**Rodada do principal** (2026-12-22, 13:33–13:38, sem interrupção): `nvidia/nemotron-3.5-super-vl:free`, execução `ea164064d6cb0218f`, RTX 3070, `.venv-cuda` com torch 2.16.0+cu132, consultas codificadas na GPU. Precisão das citações 77,8%; citações não julgadas 21,0%; 0,0% sem citação; 0,0% de recusa no G3; 10/10 recusas fora do domínio; 217.733 tokens de entrada e 8.252 de saída. Nenhuma citação inválida e nenhuma resposta vazia.
+
+**GPU e CPU**: a recuperação refeita nos dois dispositivos deu os mesmos cinco documentos, na mesma ordem, e o mesmo `execucao_id` nas 60 perguntas. O Verifier repetiu a comparação com o mesmo resultado.
+
+**Rodada do reserva, incompleta** (2026-12-22): `z-ai/glm-5.3:free`, execução `eb611e42b32cbd74f`. Das 12 tentativas entre 13:38 e 14:39, 11 pararam em 429 já na primeira chamada, e a das 14:33 respondeu 3 das 60 perguntas antes do 429. As 20 chamadas de sondagem entre 12:45 e 13:15 também deram 429. O limite é do provedor, compartilhado entre os usuários (`upstream_provider_shared_pool`), não da conta. As três respostas estão salvas, e rodar o mesmo comando continua da quarta. Nenhuma linha desse modelo foi publicada.
+
+**Teste de outro reserva** (2026-12-22, 14:40–14:45, mesmo ambiente): a pedido do usuário, `nvidia/nemotron-3-ultra-550b-a55b:free` respondeu as 60 perguntas sem 429, na execução `e34771321071ba68a`, com os parâmetros padrão. Precisão das citações 81,1%; não julgadas 18,9%; 0,0% sem citação; 0,0% de recusa no G3; 10/10 recusas fora do domínio; 217.733 tokens de entrada e 7.267 de saída. Os números foram recalculados a partir das respostas e conferem. Ainda não está em `results/`: falta o usuário decidir se ele substitui o GLM.
 
 **Tests**: none · **Gate**: build
 **Commit**: `chore(results): RAG evaluation on G3 and out-of-domain`
@@ -300,6 +308,8 @@ T8 ──→ T9 ──→ T10
 - [ ] 30 linhas preenchidas pelo usuário (passo manual)
 - [ ] Percentuais de fidelidade e citações corretas publicados. Revisões individuais permanecem ignoradas e disponíveis para retomada local
 - [ ] Gate check passes: build
+
+**Situação** (2026-12-22): a planilha com as 30 linhas da execução `ea164064d6cb0218f` foi gerada, com as notas vazias. Falta o passo manual.
 
 **Tests**: none · **Gate**: build
 **Commit**: `chore(results): manual review of 30 RAG answers`
