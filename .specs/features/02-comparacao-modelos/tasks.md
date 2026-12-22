@@ -145,9 +145,9 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: Context7 (ir_measures Judged) · Skill: NONE
 
 **Done when**:
-- [ ] Caso conhecido: top 10 com 6 julgados (um deles nota 0) → Judged@10 = 60,0
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 2 new tests pass
+- [x] Caso conhecido: top 10 com 6 julgados (um deles nota 0) → Judged@10 = 60,0
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 2 new tests pass
 
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(avaliacao): report Judged@10`

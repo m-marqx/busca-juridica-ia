@@ -5,7 +5,7 @@ from collections.abc import Iterable, Sequence
 
 import ir_measures
 import pandas as pd
-from ir_measures import RR, P, R, nDCG
+from ir_measures import RR, Judged, P, R, nDCG
 from sqlalchemy import text
 
 from projeto_b import busca, config, db
@@ -16,6 +16,8 @@ MEDIDAS = {
     "R@10": R(rel=1) @ 10,
     "MRR@10": RR(rel=1) @ 10,
     "nDCG@10": nDCG @ 10,
+    # Qualquer nota conta, 0 inclusive; com menos de 10 resultados, divide pelos retornados.
+    "Judged@10": Judged @ 10,
 }
 
 
@@ -35,6 +37,7 @@ def metricas(rankings: dict[str, list], qrels: pd.DataFrame) -> dict[str, float]
     run = {
         c: {r.documento_id: -float(i) for i, r in enumerate(lista, 1)}
         for c, lista in rankings.items()
+        if lista  # Judged divide por zero em lista vazia; sem ela no run, vale 0 na média abaixo
     }
     nomes = {str(m): nome for nome, m in MEDIDAS.items()}
     valores = {
