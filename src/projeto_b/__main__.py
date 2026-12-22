@@ -1,9 +1,10 @@
-"""CLI: python -m projeto_b ingerir | embeddar | avaliar | avaliar-rag.
+"""CLI: python -m projeto_b ingerir | embeddar | avaliar | avaliar-rag | conferir.
 
 Código de saída: 0 ok; 1 erro conhecido (dados inválidos, cache ou modelo publicado incompatível,
 falha da API da Jina, medição do HNSW sem validade, revisão manual inválida, LLM indisponível,
-respostas do RAG ilegíveis, variável de ambiente ausente, modelo desconhecido), com a mensagem no
-stderr; 2 uso inválido (argparse) ou, em avaliar-rag, limite de uso do LLM atingido.
+respostas do RAG ilegíveis, variável de ambiente ausente, modelo desconhecido, reprodução que não
+confere com as referências), com a mensagem no stderr; 2 uso inválido (argparse) ou,
+em avaliar-rag, limite de uso do LLM atingido.
 """
 
 import argparse
@@ -14,6 +15,7 @@ import pandas as pd
 from projeto_b import (
     avaliacao,
     avaliacao_rag,
+    conferencia,
     config,
     dados,
     db,
@@ -158,6 +160,11 @@ def main(argv: list[str] | None = None) -> int:
         "as notas em rag_metricas.csv",
     )
     p.set_defaults(fn=lambda a: avaliacao_rag.avaliar_rag(a.modelo_llm, a.revisao), banco=True)
+    p = sub.add_parser(
+        "conferir",
+        help="compara data/resultados/metricas.csv com as referências publicadas em results/",
+    )
+    p.set_defaults(fn=lambda a: conferencia.conferir(), banco=False)
     args = parser.parse_args(argv)
     if args.comando == "embeddar":
         _conferir_opcoes(embeddar, args)

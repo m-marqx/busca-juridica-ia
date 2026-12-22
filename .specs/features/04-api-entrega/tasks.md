@@ -264,10 +264,10 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Passa com referências de 18 e de 24 linhas
-- [ ] Código 1 com chave ausente, chave duplicada, contagem diferente ou diferença maior que 0,5; diferença de exatamente 0,5 passa. A mensagem diz a chave e a métrica
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 5 tests pass
+- [x] Passa com referências de 18 e de 24 linhas
+- [x] Código 1 com chave ausente, chave duplicada, contagem diferente ou diferença maior que 0,5; diferença de exatamente 0,5 passa. A mensagem diz a chave e a métrica
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 5 tests pass
 
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(cli): conferir command for the reproduction check`
