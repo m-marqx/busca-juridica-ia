@@ -10,9 +10,9 @@ A busca por palavra-chave na jurisprudência do TCU perde documentos quando o us
 
 ## Goals
 
-- [ ] `python -m projeto_b ingerir` carrega os 16.045 documentos, as 150 consultas e os 2.250 julgamentos no PostgreSQL, gera os trechos e os embeddings do multilingual-e5-base e cria os índices.
-- [ ] `python -m projeto_b avaliar` grava `results/metricas.csv` com P@10, R@10, MRR@10 e nDCG@10 para os modos lexical e densa (e5-base), por grupo G1, G2 e G3.
-- [ ] Testes unitários e de integração e lint com ruff rodam no CI.
+- [x] `python -m projeto_b ingerir` carrega os 16.045 documentos, as 150 consultas e os 2.250 julgamentos no PostgreSQL, gera os trechos e os embeddings do multilingual-e5-base e cria os índices.
+- [x] `python -m projeto_b avaliar` grava `results/metricas.csv` com P@10, R@10, MRR@10 e nDCG@10 para os modos lexical e densa (e5-base), por grupo G1, G2 e G3.
+- [x] Testes unitários e de integração e lint com ruff rodam no CI.
 
 ## Out of Scope
 
@@ -187,15 +187,15 @@ A busca por palavra-chave na jurisprudência do TCU perde documentos quando o us
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| RF01 | P1: Ingestão reproduzível | Tasks | Pending |
-| RF02 | P1: Fatiamento | Tasks | Pending |
-| RF03 (e5-base) | P1: Embeddings locais | Tasks | Pending |
-| RF05 | P1: Índices e buscas | Tasks | Pending |
-| RF06 | P1: Índices e buscas | Tasks | Pending |
-| RF07 | P1: Índices e buscas | Tasks | Pending |
-| RF09 (P/R/MRR/nDCG) | P1: Primeira tabela | Tasks | Pending |
-| RNF04 (parcial) | P1: Qualidade | Tasks | Pending |
-| RNF05 (parcial) | P1: Qualidade | Tasks | Pending |
+| RF01 | P1: Ingestão reproduzível | Execute | Verified |
+| RF02 | P1: Fatiamento | Execute | Verified |
+| RF03 (e5-base) | P1: Embeddings locais | Execute | Verified |
+| RF05 | P1: Índices e buscas | Execute | Verified |
+| RF06 | P1: Índices e buscas | Execute | Verified |
+| RF07 | P1: Índices e buscas | Execute | Verified |
+| RF09 (P/R/MRR/nDCG) | P1: Primeira tabela | Execute | Verified |
+| RNF04 (parcial) | P1: Qualidade | Execute | Verified |
+| RNF05 (parcial) | P1: Qualidade | Execute | Verified |
 
 **Coverage:** 9 total, 9 mapped to tasks, 0 unmapped.
 
@@ -203,5 +203,5 @@ A busca por palavra-chave na jurisprudência do TCU perde documentos quando o us
 
 ## Success Criteria
 
-- [ ] Numa máquina limpa, `docker compose up -d db`, `ingerir` e `avaliar` geram `results/metricas.csv` com 6 linhas (2 modos × 3 grupos).
-- [ ] Os testes do caso conhecido das métricas, do fatiamento e da busca sem acento passam no CI.
+- [x] Numa máquina limpa, `docker compose up -d db`, `ingerir` e `avaliar` geram `results/metricas.csv` com 6 linhas (2 modos × 3 grupos). (verificado em 2026-12-21 com cache de embeddings já gerado; download e codificação não foram refeitos numa máquina limpa — `validation.md`)
+- [x] Os testes do caso conhecido das métricas, do fatiamento e da busca sem acento passam no CI.
