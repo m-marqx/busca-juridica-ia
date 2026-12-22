@@ -16,5 +16,51 @@ services:
       timeout: 5s
       retries: 10
 
+  # Roda a cada `up`: no Linux, o Docker cria data/ como root, e a api roda com uid e gid 1000.
+  # O dono passa a ser o de results/ (quem clonou o projeto), e a api escreve pelo grupo.
+  permissoes:
+    image: ${COMPOSE_PROJECT_NAME}-api
+    user: root
+    network_mode: none
+    command:
+      - sh
+      - -ec
+      - |
+        mkdir -p /app/data/cache/emb
+        chown -R "$$(stat -c %u /app/results):1000" /app/data
+        chmod -R ug+rwX /app/data
+        find /app/data -type d -exec chmod g+s {} +
+    healthcheck:
+      disable: true
+    volumes:
+      - ./data:/app/data
+      - ./results:/app/results:ro
+
+  api:
+    build: .
+    image: ${COMPOSE_PROJECT_NAME}-api
+    depends_on:
+      db:
+        condition: service_healthy
+      permissoes:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-projeto_b}:${POSTGRES_PASSWORD:-projeto_b}@db:5432/${POSTGRES_DB:-projeto_b}
+      # Sem valor: vêm do ambiente ou do .env, e as não definidas ficam ausentes no contêiner.
+      OPENROUTER_API_KEY:
+      OPENROUTER_MODEL:
+      OPENROUTER_MODEL_FALLBACK:
+      JINA_API_KEY:
+      JINA_MODEL:
+      CORS_ORIGINS:
+    ports:
+      # Só na própria máquina: a API não tem autenticação.
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+      - ./results:/app/results:ro
+      - hf_cache:/home/app/.cache/huggingface
+
 volumes:
   pgdata:
+  hf_cache:
