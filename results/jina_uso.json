@@ -1,0 +1,6 @@
+{
+  "modelo": "jina-embeddings-v4",
+  "dim": 1024,
+  "trechos": 64855,
+  "tokens": 32201595
+}
