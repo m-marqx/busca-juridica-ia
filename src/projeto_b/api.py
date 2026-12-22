@@ -8,13 +8,14 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, BeforeValidator, ConfigDict
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError
 
-from projeto_b import busca, config, db, embeddings, jina
+from projeto_b import busca, config, db, embeddings, jina, llm, rag
 from projeto_b.modelos import MODELOS
 
 log = logging.getLogger(__name__)
@@ -40,6 +41,44 @@ EXEMPLO_BUSCA = {
     ],
 }
 
+EXEMPLO_RESPOSTA = {
+    "pergunta": "Quando a licitação pode ser dispensada pelo valor?",
+    "resposta": "A dispensa é possível quando o valor fica abaixo do limite legal [1].",
+    "citacoes": [{"n": 1, "documento_id": "10005", "numacordao": "105", "anoacordao": 2020}],
+    "documentos": [
+        {
+            "id": "10005",
+            "numacordao": "105",
+            "anoacordao": 2020,
+            "area": "Licitação",
+            "tema": "Dispensa",
+            "enunciado": "Enunciado fictício sobre dispensa de licitação em razão do valor.",
+            "excerto": "Excerto fictício do voto.",
+        }
+    ],
+    "recusou": False,
+    "sem_citacao": False,
+    "citacoes_invalidas": 0,
+    "modelo_llm": "provedor/modelo:free",
+    "uso": {
+        "tokens_entrada": 850,
+        "tokens_saida": 40,
+        "do_cache": False,
+        "geracao_id": "identificador-da-geracao",
+    },
+}
+
+TextoConsulta = Annotated[
+    str,
+    # Num corpo JSON pode vir outro tipo: segue sem strip, para o Pydantic responder 422.
+    BeforeValidator(lambda valor: valor.strip() if isinstance(valor, str) else valor),
+    Field(
+        min_length=1,
+        max_length=500,
+        pattern=r"^[^\x00]*$",  # o PostgreSQL não aceita NUL em text
+    ),
+]
+
 
 class ResultadoBusca(BaseModel):
     posicao: int
@@ -62,6 +101,16 @@ class RespostaBusca(BaseModel):
     k: int
     latencia_ms: float
     resultados: list[ResultadoBusca]
+
+
+class Pergunta(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [{"pergunta": EXEMPLO_RESPOSTA["pergunta"]}]}
+    )
+
+    pergunta: TextoConsulta = Field(
+        description="Texto da pergunta. O tamanho é contado sem os espaços das bordas."
+    )
 
 
 class ErroCampo(BaseModel):
@@ -102,6 +151,13 @@ app.add_middleware(
 )
 
 
+@app.exception_handler(RequestValidationError)
+def _entrada_invalida(_request: Request, erro: RequestValidationError) -> JSONResponse:
+    # O padrão do FastAPI devolve também o valor recebido, e NaN ou "\ud800" viram HTTP 500.
+    detalhe = [{"loc": e["loc"], "msg": e["msg"]} for e in erro.errors()]
+    return JSONResponse({"detail": detalhe}, status_code=422)
+
+
 @app.exception_handler(OperationalError)
 @app.exception_handler(InterfaceError)
 @app.exception_handler(TimeoutError)  # pool esgotado
@@ -125,8 +181,27 @@ def _modelo_indisponivel(_request: Request, erro: db.ModeloIndisponivel) -> JSON
     return JSONResponse({"detail": detalhe}, status_code=503)
 
 
-@app.get("/saude")
+@app.exception_handler(llm.LLMIndisponivel)
+def _llm_indisponivel(_request: Request, erro: llm.LLMIndisponivel) -> JSONResponse:
+    log.warning("%s", erro)
+    status = "" if erro.status is None else f" (HTTP {erro.status})"
+    return JSONResponse({"detail": f"LLM indisponível{status}"}, status_code=503)
+
+
+@app.get(
+    "/saude",
+    summary="Verifica a conexão com o banco",
+    responses={
+        200: {"content": {"application/json": {"example": {"status": "ok"}}}},
+        503: {
+            "model": ErroIndisponivel,
+            "description": "Banco fora do ar",
+            "content": {"application/json": {"example": {"detail": "banco indisponível"}}},
+        },
+    },
+)
 def saude(request: Request) -> dict[str, str]:
+    """Não diz se já há dados para buscar."""
     with request.app.state.engine.connect() as conn:
         conn.execute(text("SELECT 1"))
     return {"status": "ok"}
@@ -194,14 +269,8 @@ def _exigir_modelo(conn: Connection, modelo: str) -> None:
 def buscar(
     request: Request,
     q: Annotated[
-        str,
-        BeforeValidator(str.strip),
-        Query(
-            min_length=1,
-            max_length=500,
-            pattern=r"^[^\x00]*$",  # o PostgreSQL não aceita NUL em text
-            description="Texto da consulta. O tamanho é contado sem os espaços das bordas.",
-        ),
+        TextoConsulta,
+        Query(description="Texto da consulta. O tamanho é contado sem os espaços das bordas."),
     ],
     modo: Annotated[
         Literal["lexical", "densa", "hibrida"],
@@ -247,3 +316,59 @@ def buscar(
             for r in achados
         ],
     )
+
+
+@app.post(
+    "/perguntar",
+    summary="Responde citando acórdãos",
+    responses={
+        200: {"content": {"application/json": {"example": EXEMPLO_RESPOSTA}}},
+        422: {
+            "model": ErroEntrada,
+            "description": "Pergunta inválida ou campo desconhecido no corpo",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": [
+                            {
+                                "loc": ["body", "pergunta"],
+                                "msg": "String should have at most 500 characters",
+                            }
+                        ]
+                    }
+                }
+            },
+        },
+        503: {
+            "model": ErroIndisponivel,
+            "description": "Banco fora do ar, corpus ainda não ingerido, modelo de recuperação "
+            "ou LLM indisponível",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "corpus": {"value": {"detail": "dados ainda não ingeridos"}},
+                        "recuperacao": {"value": {"detail": "modelo de recuperação indisponível"}},
+                        "llm": {"value": {"detail": "LLM indisponível (HTTP 429)"}},
+                    }
+                }
+            },
+        },
+    },
+)
+def perguntar(request: Request, corpo: Pergunta) -> rag.RespostaRAG:
+    """Resposta baseada só nos acórdãos recuperados, com citações `[n]`, ou uma recusa.
+
+    A pergunta e os trechos recuperados são enviados a um provedor externo de LLM (OpenRouter).
+    """
+    with request.app.state.engine.connect() as conn:
+        conn.execution_options(isolation_level="REPEATABLE READ")
+        if not db.tem_corpus(conn):
+            raise HTTPException(503, "dados ainda não ingeridos")
+        try:
+            docs = rag.recuperar_documentos(conn, corpo.pergunta)
+        except (db.ModeloIndisponivel, OSError) as erro:  # OSError: pesos que não baixaram
+            log.warning("%s", erro)
+            raise HTTPException(503, "modelo de recuperação indisponível") from erro
+    # Fora do with: a espera pelo LLM não prende uma conexão do pool. Com os documentos prontos,
+    # `responder` não usa `conn`, já devolvida.
+    return rag.responder(conn, corpo.pergunta, documentos_preparados=docs, permitir_fallback=True)
