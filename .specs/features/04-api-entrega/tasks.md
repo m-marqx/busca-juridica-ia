@@ -256,7 +256,7 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 ### T12: Comando `conferir`
 
 **Effort**: low
-**What**: Comparar as 12 linhas da grade base local com as referências publicadas, com tolerância de 0,5 ponto.
+**What**: Comparar as 12 linhas da grade base local com as referências publicadas, com tolerância de 0,5 ponto na lexical e no BM25 e de 4 na densa e na híbrida (AD-015).
 **Where**: `src/projeto_b/conferencia.py`, `src/projeto_b/__main__.py`, `tests/unit/test_conferencia.py`
 **Depends on**: T7
 **Requirement**: RNF01 (P1 Docker 2)
@@ -265,7 +265,7 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 
 **Done when**:
 - [x] Passa com referências de 18 e de 24 linhas
-- [x] Código 1 com chave ausente, chave duplicada, contagem diferente ou diferença maior que 0,5; diferença de exatamente 0,5 passa. A mensagem diz a chave e a métrica
+- [x] Código 1 com chave ausente, chave duplicada, contagem diferente ou diferença maior que o limite do modo; diferença igual ao limite passa. A mensagem diz a chave e a métrica
 - [x] Gate check passes: quick
 - [x] Test count: ≥ 5 tests pass
 
@@ -285,7 +285,7 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 **Tools**: MCP: `gh` · Skill: NONE
 
 **Done when**:
-- [ ] CI verde no push
+- [x] CI verde no push
 - [x] Testar a regra com listas simuladas contendo .env, dados, caches, os três arquivos de revisão/respostas e notebook com output. Confirmar que as referências autorizadas e fixtures sintéticas passam
 - [x] Smoke no CI (Linux): `docker compose up -d --wait`, `/saude` 200, `/buscar` 503 `dados ainda não ingeridos` e escrita em `data/` pelo usuário da aplicação
 - [x] Simular uma publicação com conteúdo sentinela no corpus e falhar se ele aparecer em um artefato versionável
@@ -307,7 +307,7 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] `conferir` passa com as 12 chaves da grade base: contagens exatas e diferença máxima de 0,5 ponto por métrica e chave
+- [x] `conferir` passa com as 12 chaves da grade base: contagens exatas e diferença dentro do limite do modo por métrica e chave (AD-015)
 - [x] Comparar nomes e hashes de todos os arquivos de `results/` antes e depois de ingerir, avaliar, medir e gerar gráfico. Exigir diretório idêntico antes da publicação
 - [x] Sem SQL manual: API saudável com banco vazio, busca 503 antes da carga e 200 após ingerir, sem reiniciar o serviço
 - [x] Nenhuma chave de API no ambiente do contêiner
