@@ -376,7 +376,7 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Rodada local com e5-base e bge-m3, sem chamadas à Jina, produz 18 linhas. Após T12, a rodada comercial exige 24 para concluir RF04. Nunca duplicar lexical ou BM25
+- [x] Rodada local com e5-base e bge-m3, sem chamadas à Jina, produz 18 linhas. Após T12, a rodada comercial exige 24 para concluir RF04. Nunca duplicar lexical ou BM25
 - [x] Publicação seleciona apenas métricas, latências, recall, comparação e avisos revisados. Uma reprodução local não substitui a versão publicada
 - [x] `EF_SEARCH` gravado por modelo; recall ≥ 0,95 ou aviso documentado
 - [x] Resultado da meta mínima (nDCG@10 G1 > 27,5?) anotado na mensagem do commit
