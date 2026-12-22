@@ -84,12 +84,12 @@
 
 ## Handoff
 
-- **Feature**: `.specs/features/01-fundacao` (primeira a executar)
-- **Phase / Task**: Specs 01–05 revisadas e corrigidas conforme AD-008; permanecem Draft; nenhuma task de implementação executada
-- **Completed**: Correção documental dos oito achados da revisão, incluindo critérios de aceite e verificações nas tasks
-- **Validation**: 19 documentos conferidos; 62 tarefas com IDs e dependências válidos, sem ciclos; referências de spec/design e blocos Markdown verificados; git diff --check sem erros. Sem testes de execução, pois ainda não há implementação.
+- **Feature**: `.specs/features/01-fundacao` — implementada e verificada (T1–T18)
+- **Phase / Task**: Execute concluído; Verifier PASS em `2ad5ea8..1b68fea` (`.specs/features/01-fundacao/validation.md`)
+- **Completed**: T1–T18 com um commit por task, mais `f07d45a` (marca o CI verde da T3), `d524e0e` (AD-009, HTML removido em `dados.ler`), `eedd3cd` (conferência do ganho do nDCG no artigo) e quatro commits de correção pedidos pelo Verifier (`e0ab708`, `550f9d2`, `32c2265`, `6a87a01`). Primeira tabela em `results/metricas.csv`; truncamento em `results/truncamento_e5-base.csv` (3.007 de 64.855 trechos acima de 512 tokens, 4,6%).
+- **Validation**: Build gate verde (115 testes: 67 unitários, 48 de integração); CI verde no commit `1b68fea` (run 50929561918); sensor de discriminação com 61 mutantes válidos, todos mortos. Contagens reais por SQL: 16.045 / 150 / 2.250, 64.855 trechos e vetores. Embeddings e5-base em CPU: 13.517 s (≈ 3 h 45 min, 4,8 textos/s, com a CPU dividida com outros trabalhos).
 - **In-progress** (file:line): none
-- **Next step**: Quando a implementação for solicitada, iniciar 01-fundacao/tasks.md pela T1 com tlc-spec-driven. As correções técnicas desta revisão estão autorizadas; as demais premissas marcadas n não foram convertidas em decisões confirmadas.
-- **Blockers**: Nenhum para a revisão documental. Na implementação, conferir os slugs do OpenRouter e os dados externos conforme as tasks; o script inicial citado não foi encontrado e o padrão documentado é começar do zero.
-- **Uncommitted files**: Correções da revisão em .specs/; nenhum commit criado nesta revisão
-- **Branch**: main
+- **Next step**: Feature 02-comparacao-modelos. Pontos de atenção: o lexical (ts_rank_cd com OU) deu nDCG@10 8,4 no G1, contra 27,5 do BM25 do artigo; o artigo não informa o ganho do nDCG (premissa linear mantida). Ajustes opcionais H-1 e H-2 em `validation.md`. Lições candidatas L-001 a L-006 em `.specs/LESSONS.md`.
+- **Blockers**: Nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env`).
+- **Uncommitted files**: none
+- **Branch**: `claude/01-fundacao-impl-7e5f77` (até `1b68fea` no origin; o commit de documentação final é só local)
