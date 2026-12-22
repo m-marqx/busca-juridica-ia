@@ -153,7 +153,7 @@ def test_percentuais_sobre_as_linhas_preenchidas_de_cada_coluna(g3_com_35, clien
 def test_md_traz_pergunta_resposta_e_documentos_do_prompt(corpus_bge, db, cliente_falso):
     with db.begin() as conn:
         palavras = " ".join(f"p{i}" for i in range(1, 302))
-        conn.execute(text("UPDATE documento SET excerto = :e, tema = NULL"), {"e": palavras})
+        conn.execute(text("UPDATE documento SET excerto = :e, tema = 'Pensão'"), {"e": palavras})
         conn.exec_driver_sql(
             "UPDATE documento SET enunciado = 'Tese [3] ' || id, numacordao = '7', "
             "anoacordao = 2021, area = 'Pessoal'"
@@ -177,7 +177,7 @@ def test_md_traz_pergunta_resposta_e_documentos_do_prompt(corpus_bge, db, client
     excerto = " ".join(f"p{i}" for i in range(1, 301))  # 300 palavras, como no prompt
     for secao, id_ in zip(secoes, ("101", "102"), strict=True):
         blocos = [
-            f"**[{n}]**\n\n- Acórdão: 7/2021\n- Área: Pessoal\n"
+            f"**[{n}]**\n\n- Acórdão: 7/2021\n- Área: Pessoal\n- Tema: Pensão\n"
             f"- Enunciado: Tese (3) {d.id}\n- Excerto: {excerto}\n"
             for n, d in enumerate(docs[id_], 1)
         ]
@@ -332,13 +332,30 @@ def test_linha_sem_os_separadores_finais_e_pendente(corpus_bge, cliente_falso):
     assert _revisar() == 0
     cabecalho, primeira, segunda = _csv().read_bytes().splitlines()
     assert primeira.endswith(b";;;")
-    curto = b"\r\n".join([cabecalho, primeira[:-3], segunda[:-3] + b";s", b";" * 8, b""])
+    curto = b"\r\n".join(
+        [cabecalho, primeira[:-3], segunda[:-3] + b";s", b";" * 8, b"", b";" * 8, b""]
+    )
     _csv().write_bytes(curto)
 
     assert _revisar() == 0
 
     assert _csv().read_bytes() == curto
     assert _percentuais() == [(PRINCIPAL, "100.0", "")]
+
+
+def test_recusa_sem_os_separadores_finais_e_pendente(corpus_bge, cliente_falso):
+    # Numa recusa, a coluna citacoes também está vazia: sobram cinco campos.
+    cliente_falso(TEXTO, rag.RECUSA, *[TEXTO] * 10)
+    assert _revisar() == 0
+    completo = _anotar({"101": ("s", "s", "")})
+    assert completo.endswith(b";;;;\r\n")
+    curto = completo[:-6] + b"\r\n"
+    _csv().write_bytes(curto)
+
+    assert _revisar() == 0
+
+    assert _csv().read_bytes() == curto
+    assert _percentuais() == [(PRINCIPAL, "100.0", "100.0")]
 
 
 def _nota(coluna, valor):
@@ -416,14 +433,14 @@ CABECALHO_ERRADO = (
         (lambda b: b.replace(b"observacao", b"obs"), CABECALHO_ERRADO),
         (lambda b: b"", CABECALHO_ERRADO),
         (lambda b: b[:-1] + b";\n", "{csv}, linha 3: 10 campos, esperados 9"),
-        (lambda b: b[:-5] + b"\n", "{csv}, linha 3: 5 campos, esperados 9"),
+        (lambda b: b[: b.rindex(b";Sem")] + b"\n", "{csv}, linha 3: 4 campos, esperados 9"),
         (
             lambda b: b[:-1] + b'"aberta\n',
             "{csv}, linha 3: CSV inválido (unexpected end of data)",
         ),
         (lambda b: b[:-1] + b"\x81\n", "{csv}: salve como CSV UTF-8"),
     ],
-    ids=["cabecalho", "vazio", "10_campos", "5_campos", "aspas", "codificacao"],
+    ids=["cabecalho", "vazio", "10_campos", "4_campos", "aspas", "codificacao"],
 )
 def test_csv_malformado_sai_com_1_sem_gravar_nada(
     corpus_bge, cliente_falso, capsys, estragar, erro
