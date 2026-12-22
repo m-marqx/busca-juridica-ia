@@ -13,9 +13,10 @@ Decisões ativas respeitadas: AD-001 (Jina só como comparação), AD-003 (tabel
 ```mermaid
 graph TD
     subgraph Geração de embeddings
-      CO[Colab/Kaggle GPU<br/>embeddar --modelo bge-m3] --> PQ1[bge-m3.parquet]
+      CO[Colab/Kaggle ou máquina local<br/>embeddar --modelo bge-m3] --> PQ1[bge-m3.parquet]
       JN[API Jina<br/>embeddar --modelo jina --confirmar] --> PQ2[jina.parquet]
-      LO[CPU local<br/>e5-base] --> PQ0[e5-base.parquet]
+      LO[embeddar --modelo e5-base] --> PQ0[e5-base.parquet]
+      AUTO[Comparação CPU e GPU local] --> CO & LO
     end
     PQ0 & PQ1 & PQ2 -->|ingerir --modelos| PG[(emb_e5_base / emb_bge_m3 / emb_jina<br/>+ modelo_emb)]
     PG --> LX[busca.lexical]
@@ -65,16 +66,28 @@ graph TD
 
 ### embeddings (modificado)
 
-- `gerar(slug, trechos, cache, dispositivo="cpu", regenerar=False)` despacha para sentence-transformers ou `jina` conforme `provedor`, após validar a identidade do cache.
-- Flag `--dispositivo cuda` repassada ao `SentenceTransformer(device=...)`.
+- `gerar(slug, trechos, cache, dispositivo="auto", regenerar=False)` valida a identidade, resolve os textos pendentes e só então seleciona o dispositivo dos modelos locais. Jina segue o cliente remoto, fora da comparação.
+- A instância local é identificada pelo modelo e dispositivo. O dispositivo escolhido não muda a identidade dos vetores, desde que a configuração numérica seja a mesma. A consulta permanece em CPU. Os relatórios de truncamento vão para `data/resultados/`.
 - Jina grava `modelo_id=JINA_MODEL`, `revisao=null` (provedor remoto sem revisão dos pesos exposta), dimensão retornada e tasks/normalização/truncamento nos metadados do próprio parquet. Validar dimensão de todos os vetores; a checagem de origem funciona sem PostgreSQL. `--regenerar --confirmar` inicia um cache da nova identidade; após interrupção, retomar sem `--regenerar` para preservar os lotes novos.
+
+### Escolha de dispositivo para geração local (RF03)
+
+1. **Entrada.** Em `auto`, ignorar a calibração se nada falta. Para medir sob demanda, `embeddar --modelo <slug> --comparar-dispositivos` usa o corpus até com cache completo, sem ingerir, chamar a Jina ou alterar o parquet. Recusar a combinação com modo manual ou regeneração. Sem amostra, encerrar sem gravar decisão.
+2. **Amostra.** Ordenar os textos distintos por hash, sortear sem reposição até 32 com semente 42 e preparar uma lista imutável. Usar a mesma lista em ambos os dispositivos, com a revisão e os parâmetros da geração real. Não recuperar vetores pré-calculados. O comparativo começa pela CPU.
+3. **Medição.** Carregar um dispositivo por vez fora do cronômetro. Descartar um aquecimento, cronometrar três codificações da lista inteira com relógio monotônico e retornar os vetores à memória da CPU. Sincronizar CUDA nas fronteiras. Conferir quantidade, dimensão, finitude e normalização. Uma execução CPU inválida interrompe a comparação. Testar suporte do runtime e operação real de CUDA antes das rodadas GPU. Descartar medições GPU incompletas ou inválidas.
+4. **Regra.** Calcular mediana dos tempos, vazão = N / mediana em segundos e aceleração = mediana CPU / mediana GPU. Preferir GPU só com mediana válida estritamente menor. Empate favorece CPU. Sem GPU utilizável, executar em CPU, registrar o motivo e deixar métricas GPU e aceleração nulas.
+5. **Persistência.** Salvar atomicamente em `data/cache/dispositivos/` a versão do protocolo, identidade de codificação, lote, precisão, CPU, GPU, driver, versões do runtime, hash da amostra, quantidade, tempos, medianas, vazões, razão e preferência. Reutilizar decisão apenas para a mesma configuração e hardware. Mudança de modelo, lote, hardware ou runtime exige nova comparação. Falha transitória não substitui uma decisão válida nem impede testar de novo quando CUDA voltar.
+6. **Geração.** Respeitar a preferência CPU sem nova tentativa CUDA no lote. Se a preferência for GPU, conferir suporte e memória com uma operação real antes de gerar. Em falha específica de CUDA, liberar o modelo GPU, refazer o bloco não concluído em CPU e continuar em CPU. Preservar checkpoints e registrar preferência, dispositivo efetivo e motivo da troca. Propagar outros erros. O modo manual afeta uma única execução.
+
+O ambiente padrão de instalação e CI continua aceitando CPU apenas. Documentar a instalação opcional de uma distribuição PyTorch com CUDA compatível. Uma GPU detectada pelo sistema operacional pode não ser utilizável pelo runtime.
 
 ### db / ingestao (modificados)
 
-- Tabela nova `modelo_emb (slug text PK, modelo_id text NOT NULL, dim int NOT NULL, identidade jsonb NOT NULL, gerado_em timestamptz NOT NULL)`. `identidade` reproduz os metadados de codificação do parquet.
+- `modelo_emb` registra permanentemente a identidade da tabela e tem um sinalizador `disponivel` independente. A identidade reproduz os metadados validados do parquet.
 - `ingerir --modelos a,b,c` valida cache → configuração atual → identidade já publicada no banco, nessa ordem. Para modelos locais, calcula faltantes antes da transação; para Jina, exige parquet completo e não chama a API.
 - `ingerir(..., substituir_modelo=False)`: divergência com a identidade já publicada falha por padrão. A flag `--substituir-modelo` autoriza substituir tabela/índice e metadados dos modelos solicitados cuja identidade mudou, após validar os caches completos; todas as mudanças usam a transação única da feature 01. Uma falha preserva a tabela e metadados anteriores, inclusive quando a dimensão muda.
-- `modelo_emb` indica disponibilidade, além da origem: inserir/atualizar a linha só após carregar todos os vetores atuais. Se a sincronização do corpus deixar um modelo não solicitado sem vetor válido para algum trecho atual, remover sua linha nessa mesma transação. API e avaliação consultam as linhas atuais, sem cache de disponibilidade no startup.
+- Publicar `disponivel=true` só após validar todos os trechos. Invalidação na sincronização altera a linha para `false` sem apagar a origem. Para a mesma identidade, completar e reativar na transação. Com identidade diferente ou tabela existente sem origem comprovada, bloquear a ingestão comum e reconstruir integralmente com `--substituir-modelo`. Um erro restaura tabela, índice, identidade e disponibilidade anteriores. Só a ausência simultânea de tabela e registro caracteriza primeira carga.
+- API e avaliação consultam por requisição o registro ativo, tabela e compatibilidade da configuração. Se a base já tiver `modelo_emb`, migrar o esquema sem descartar identidades e só habilitar registros com cobertura verificada.
 
 ### busca (modificado)
 
@@ -82,7 +95,7 @@ graph TD
   - `rrf(listas: list[list[str]], k: int = 60) -> list[tuple[str, float]]`
   - `hibrida(conn, consulta, modelo, k=10, n_lex=100, n_densa=100, k_rrf=60) -> list[Resultado]`
   - `densa(..., ef_search: int | None = None)` — `None` usa `EF_SEARCH[modelo]`
-  - `densa_trechos(conn, vetor, modelo, n, exata: bool, ef_search)` — retorna ids de trechos; `exata=True` faz `SET LOCAL enable_indexscan = off`. Usada pelo recall do HNSW.
+  - `densa_trechos(conn, vetor, modelo, n, exata, ef_search)` retorna os IDs de trechos. Para cada consulta utilizar o mesmo vetor e corpus estável. Abrir transações separadas para a referência (`SET LOCAL enable_indexscan = off`) e o caminho aproximado (índice habilitado, `ef_search` local). Encerrar cada transação antes da próxima tentativa.
 
 ### bm25 (novo)
 
@@ -95,19 +108,20 @@ graph TD
 
 ### avaliacao (modificado)
 
-- `avaliar(configs, hnsw=False, revisao=False)`:
-  - roda (lexical, -), (bm25, -) e, para cada modelo carregado, (densa, m) e (hibrida, m)
+- `avaliar(configs, hnsw=False, revisao=False)` aceita a seleção de `--modelos`, que se aplica também ao recall, à latência e à revisão. Sem a opção, considerar os modelos disponíveis. A seleção local exclui a Jina antes de qualquer inicialização do provedor.
+  - roda (lexical, -), (bm25, -) e, para cada modelo selecionado, disponível e compatível, (densa, m) e (hibrida, m)
   - acrescenta `Judged@10` ao CSV
   - usa a conversão por `-posicao` da feature 01 para todos os rankings, inclusive BM25 e RRF; não duplica lexical/BM25 por modelo (`(2 + 2 × M) × 3` linhas)
   - mede latência (aquecimento de 10 consultas descartado; `time.perf_counter` em volta da função de busca, incluindo codificação da consulta)
-  - `--hnsw`: recall dos trechos índice vs exata por `ef_search` ∈ {40, 100, 200, 400}
-  - `--revisao`: gera/consome `results/revisao_julgados.csv`
-  - escreve `results/comparacao.md` juntando `results/artigo.csv`
+  - `--hnsw` mede a interseção dos IDs dos trechos dividida pelo tamanho do top 300 exato, inclusive quando o corpus é menor. Para cada modelo e `ef_search` em {40, 100, 200, 400}, conferir os planos das consultas efetivas com `EXPLAIN (FORMAT JSON)` fora do cronômetro, na transação e com os parâmetros da respectiva busca. Exigir o índice HNSW da tabela e do modelo corretos no caminho aproximado e ausência de índice vetorial na referência. Não publicar nem escolher `EF_SEARCH` se faltar um plano válido. Na grade completa, usar a regra de RF09.4.
+  - `--revisao` escolhe o par pela média não arredondada de Judged@10, ordena IDs antes do sorteio por grupo e grava um manifesto com as 20 consultas, inclusive as que têm zero itens. `revisao_id` é o hash do JSON canônico do par, parâmetros, identidades do corpus e gabarito, semente, amostra e top 10 ordenado por consulta. Usar subdiretório próprio e preservar as notas pela chave da spec. Validar as linhas contra o manifesto antes de calcular as proporções.
+  - grava os relatórios em `data/resultados/`. Lê `results/artigo.csv` para compor `comparacao.md`. A CLI nunca sobrescreve as referências em `results/`.
 
 ### Artefatos de análise
 
 - `results/artigo.csv` — transcrito à mão do artigo (arXiv:2503.08379): `metodo, grupo, metrica, valor`. Conhecidos pelo PRD: BM25 nDCG@10 G1 27,5 / G2 51,1 / G3 53,3; OpenAI G1 47,3. Demais linhas transcritas na T de transcrição, nunca estimadas.
 - `notebooks/gerar_embeddings_colab.ipynb`, `notebooks/analise_erros.ipynb`.
+- Publicar em `results/` apenas cópias revisadas de tabelas agregadas, gráficos, avisos sem conteúdo do corpus e metadados técnicos. Excluir revisões, respostas brutas, exemplos reais, credenciais e outputs de notebooks. Usar lista explícita de arquivos permitidos no Git e verificar no CI da feature 04.
 
 ---
 
@@ -118,17 +132,19 @@ CREATE TABLE IF NOT EXISTS modelo_emb (
   slug      text PRIMARY KEY,
   modelo_id text NOT NULL,     -- hf_id ou JINA_MODEL
   dim       int  NOT NULL,
-  identidade jsonb NOT NULL,  -- metadados de codificação validados no próprio parquet
+  identidade jsonb NOT NULL,  -- persiste mesmo se a cobertura ficar incompleta
+  disponivel boolean NOT NULL DEFAULT false,
   gerado_em timestamptz NOT NULL DEFAULT now()
 );
 ```
 
 ```text
-results/metricas.csv     modo, modelo, grupo, n_consultas, P@10, R@10, MRR@10, nDCG@10, Judged@10
-results/latencia.csv     modo, modelo, n, p50_ms, p95_ms
-results/hnsw_recall.csv  modelo, ef_search, recall_medio, recall_min, p95_ms_indice, p95_ms_exata
+data/resultados/metricas.csv     modo, modelo, grupo, n_consultas, P@10, R@10, MRR@10, nDCG@10, Judged@10
+data/resultados/latencia.csv     modo, modelo, n, p50_ms, p95_ms
+data/resultados/hnsw_recall.csv  modelo, ef_search, recall_medio, recall_min, p95_ms_indice, p95_ms_exata
 results/artigo.csv       metodo, grupo, metrica, valor
-results/revisao_julgados.csv  consulta_id, grupo, posicao, documento_id, enunciado, nota_manual
+data/revisoes/julgados/<revisao_id>/manifesto.json
+data/revisoes/julgados/<revisao_id>/revisao_julgados.csv  revisao_id, consulta_id, grupo, posicao, documento_id, enunciado, nota_manual
 ```
 
 ---
@@ -141,7 +157,7 @@ results/revisao_julgados.csv  consulta_id, grupo, posicao, documento_id, enuncia
 | Jina 429/5xx | Retry exponencial ×5; depois grava progresso e sai | Exit ≠ 0; rodar de novo retoma |
 | Jina 401/403 | Sem retry | Exit ≠ 0, "chave Jina inválida" |
 | Dimensão > 2.000 | Erro antes de criar tabela | Pede modelo/dimensão menor |
-| Modelo sem tabela | `avaliar` pula e avisa | Linha ausente + aviso |
+| Tabela ausente, inativa ou sem metadados | `avaliar` pula e avisa. Tabela órfã exige reconstrução explícita | Linhas ausentes e aviso |
 | Parquet sem identidade ou divergente da configuração | Erro antes de usar vetores, inclusive sem banco | Pede `embeddar --modelo jina --regenerar --confirmar` |
 | Identidade validada divergente de `modelo_emb` | Busca/ingestão normal rejeitam; substituição só com flag explícita | Pede `ingerir --modelos jina --substituir-modelo` após regeneração |
 | Cache Jina incompleto | Ingestão rejeita, sem chamar API | Pede completar `embeddar --modelo jina --confirmar` |
@@ -154,7 +170,7 @@ results/revisao_julgados.csv  consulta_id, grupo, posicao, documento_id, enuncia
 | ------- | -------- | ------ | ---------- |
 | Corpus pode ter milhões de tokens e consumir boa parte do saldo da conta paga da Jina | `jina.estimar` | Geração incompleta | Estimativa + `--confirmar`; retomada; endpoint batch como ideia adiada |
 | Latência da Jina inclui rede | `avaliacao` latência | Comparação injusta com modelos locais | Coluna reportada, mas fora do RNF02 (AD-001) |
-| GPU gratuita do Colab pode não estar disponível | geração do bge-m3 | Atraso | Kaggle como alternativa; em último caso CPU com `--batch-size` menor durante a noite |
+| CUDA ausente ou memória insuficiente | geração local | Menor vazão | Continuar em CPU a partir do último bloco confirmado e registrar a ocorrência |
 | BM25 do artigo pode usar outra tokenização | `bm25.py` | Diferença atribuída ao método errado | Ler a seção de métodos; documentar a diferença |
 | `ir_measures` `Judged` conta documentos julgados com qualquer nota | `avaliacao.metricas` | Interpretação errada | Teste com caso conhecido incluindo nota 0 julgada |
 

@@ -26,10 +26,10 @@ graph LR
 
 | Component | Location | How to Use |
 | --------- | -------- | ---------- |
-| `busca.lexical/densa/hibrida` | `busca.py` | Novo parâmetro `filtros: Filtros | None` |
+| `busca.lexical/densa/hibrida` | `busca.py` | Novo parâmetro `filtros: Filtros \| None` |
 | `rag.responder` e `recuperar_documentos` | `rag.py` | Repassam filtros ao mesmo caminho de recuperação; documentos_preparados da avaliação devem respeitar a configuração declarada |
 | `api` | `api.py` (feature 04) | Novos parâmetros e rotas `/filtros`, `/modelos` |
-| `avaliacao.avaliar` | `avaliacao.py` | Novo modo `hibrida+rerank` |
+| `avaliacao.avaliar` | `avaliacao.py` | Modo `hibrida+rerank` em `avaliar --rerank`, mantendo `avaliar` compatível com a reprodução da 04 |
 | Corte de 300 palavras do excerto | `rag.montar_prompt` | Mesmo corte no texto do rerank (extrair função compartilhada) |
 
 ---
@@ -65,20 +65,28 @@ graph LR
 - **Location**: `src/projeto_b/rerank.py`
 - **Interfaces**: `reordenar(consulta: str, docs: list[Documento], k: int) -> list[Resultado]`
 - **Notas**: `sentence_transformers.CrossEncoder(RERANK_MODEL)` carregado sob demanda e mantido em memória; `RERANK_MODEL` padrão `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`.
+- Com rerank, solicitar listas lexical e densa com profundidade configurada de pelo menos 50, respeitando filtros. Selecionar até 50 documentos distintos após RRF, antes de qualquer corte pelo k final. O cross-encoder pontua cada par de consulta e texto (enunciado e até 300 palavras do excerto). Ordenar por score decrescente e documento_id crescente. Devolver até k, com score do cross-encoder. Lista vazia evita carregar o modelo.
+
+### Avaliação do reranqueamento
+
+- `avaliar` preserva a grade base sem carregar o cross-encoder. `avaliar --rerank` acrescenta o modo `hibrida+rerank` para e5-base à mesma rodada. Aquecer cada modo com dez consultas descartadas e medir a mesma sequência de 150 consultas em CPU, sem filtros. Manter o protocolo de tempo interno da 02, incluindo a codificação e o rerank quando ativo.
+- Gravar em `data/resultados/` a grade estendida de métricas (21 ou 27 linhas para dois ou três modelos), a latência global por modo e modelo e `latencia_por_grupo.csv` com `modo, modelo, grupo, n, p50_ms, p95_ms`. Agrupar as mesmas medições individuais. Exigir as seis combinações híbrida com e sem rerank × G1, G2, G3, cada uma com n=50 no conjunto completo.
+- Em `comparacao.md`, juntar pela mesma chave de modelo e grupo e pelos mesmos IDs de consulta. Calcular nDCG@10 com rerank menos o original e p95 com rerank menos o original. Não calcular a média de percentis nem o percentil das diferenças. Se faltar um par, falhar sem publicar deltas incompletos. Publicar apenas agregados revisados.
 
 ### api (modificado)
 
-- /buscar e /perguntar aceitam area, tema, ano_de e ano_ate; ano_de > ano_ate → 422. /buscar também aceita rerank: bool = False, conforme RF15.
+- `/buscar` e `/perguntar` aceitam area, tema, ano_de e ano_ate. Intervalo invertido → 422. Em `/buscar`, validar `rerank=true` só para `modo=hibrida` antes da recuperação. Manter o padrão false e retornar o indicador efetivo junto de `modo`. No RAG preservar a ordem dos documentos recuperados para o parser da 03.
 - `GET /filtros` → `{areas, temas, ano_min, ano_max}` por DISTINCT nos dados atuais, sem cache no startup.
-- `GET /modelos` → `[{slug, exige_chave: bool, disponivel: bool}]`, consultando disponibilidade atual de modelo_emb e configuração do provedor; modelo invalidado pela reingestão não é oferecido como carregado. Ambos os endpoints retornam 503 dados ainda não ingeridos se o corpus/esquema ainda não existe.
+- `GET /modelos` → `[{slug, exige_chave: bool, disponivel: bool}]`. Combinar a existência da tabela com registro ativo, identidade e credenciais compatíveis. Uma linha inativa preserva a origem sem habilitar o modelo. Ambas as rotas retornam 503 "dados ainda não ingeridos" se o corpus ou esquema não existir.
 
 ### web
 
 - **Location**: `web/` (Next.js App Router, TypeScript)
 - **Páginas**: `app/page.tsx` (busca com seletores e filtros), `app/perguntar/page.tsx` (pergunta, resposta, cartões citados com âncoras `#doc-<n>`)
-- **Componentes**: `ResultadoCard`, `Filtros`, `Resposta` (converte `[n]` em `<a href="#doc-n">`)
+- **Citações.** `Resposta` identifica grupos e marcadores adjacentes pela mesma gramática da 03. Usar apenas o mapeamento recebido em `citacoes` que corresponda ao documento da posição original. Cada ocorrência válida aponta para `#doc-<n>` com um único cartão por fonte. Manter texto, separadores e referências inválidas sem criar links inexistentes. A recusa aparece como aviso.
+- **Formulários.** Compartilhar filtros e normalização de erros entre as páginas. Para `detail` string, exibir o texto. Para lista, extrair `msg` de cada item e usar `loc` para associar o campo, exibindo erros gerais em região de alerta. Se faltar mensagem legível, usar aviso genérico. Nunca renderizar objetos diretamente. Limpar o rerank ao mudar para lexical ou densa.
 - **Testes**: `web/e2e/*.spec.ts` (Playwright) com `page.route` interceptando `/perguntar` e o 503
-- **Infra**: `web/Dockerfile` (build standalone), serviço `web` no Compose com `profiles: ["ui"]`
+- **Infra**: `web/Dockerfile` standalone, perfil `ui` no Compose. Passar `NEXT_PUBLIC_API_URL` como argumento de build antes de compilar o cliente. Usar uma URL acessível pelo navegador e reconstruir a imagem se ela mudar.
 - Conferir via Context7 a versão atual do Next.js e do Playwright antes de criar o app.
 
 ---
@@ -101,7 +109,7 @@ type Modelo = { slug: string; exige_chave: boolean; disponivel: boolean };
 
 | Error Scenario | Handling | User Impact |
 | -------------- | -------- | ----------- |
-| `ano_de > ano_ate` | 422 | Mensagem na interface |
+| Intervalo de anos invertido ou rerank fora da híbrida | 422 | Mensagem legível junto do campo ou em alerta |
 | Cross-encoder não baixa | 503 "modelo de rerank indisponível" só com `rerank=true` | Busca sem rerank segue |
 | API fora | `fetch` falha → aviso "API indisponível" | Página não quebra |
 
@@ -111,7 +119,7 @@ type Modelo = { slug: string; exige_chave: boolean; disponivel: boolean };
 
 | Concern | Location | Impact | Mitigation |
 | ------- | -------- | ------ | ---------- |
-| Rerank de 50 documentos em CPU pode passar de 500 ms | `rerank.reordenar` | p95 alto | Medir e publicar; manter `rerank=false` padrão; reduzir para top 20 se necessário |
+| Rerank de 50 documentos em CPU pode passar de 500 ms | `rerank.reordenar` | p95 alto | Publicar o custo real para os 50 candidatos, preservando `rerank=false` por padrão |
 | Busca exata com filtro amplo pode ser mais lenta | busca densa filtrada | Latência maior que a busca padrão aproximada | Medir filtros seletivos e amplos; preservar correção mesmo se a latência aumentar, sem pós-filtrar top-N global |
 | Escopo opcional compete com prazo | feature inteira | Atraso dos obrigatórios | Só começa após verificação das features 01–04 |
 
