@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from sqlalchemy import event, text
 
-from projeto_b import busca
+from projeto_b import busca, modelos
 
 pytestmark = pytest.mark.integration
 
@@ -91,11 +91,12 @@ def _show(conn, nome):
     return conn.exec_driver_sql(f"SHOW {nome}").scalar()
 
 
-def test_ajustes_do_hnsw_valem_so_na_transacao_da_busca(corpus_mini, db):
+def test_ajustes_do_hnsw_valem_so_na_transacao_da_busca(corpus_mini, db, monkeypatch):
+    monkeypatch.setitem(modelos.EF_SEARCH, "e5-base", 100)  # o padrão muda com a medição (RF09.4)
     with db.connect() as conn:
         busca.densa(conn, _texto(db, "10027:1"), "e5-base")
         # densa deixa aberta a transação do autobegin: os ajustes valem até ela acabar.
-        assert _show(conn, "hnsw.ef_search") == "100"  # design.md: ef_search=100
+        assert _show(conn, "hnsw.ef_search") == "100"
         assert _show(conn, "hnsw.iterative_scan") == "strict_order"
         conn.rollback()
         padroes = dict(
@@ -128,7 +129,7 @@ def test_n_trechos_maior_que_ef_search_agrega_os_n_trechos_exatos(corpus_mini, d
         melhor[doc] = max(melhor.get(doc, -2.0), sim)
     esperado = sorted(melhor.items(), key=lambda d: (-d[1], d[0]))
 
-    monkeypatch.setattr(busca, "EF_SEARCH", 5)
+    monkeypatch.setitem(modelos.EF_SEARCH, "e5-base", 5)
     with db.connect() as conn:
         # Força o HNSW: com ef_search=5 e sem iterative scan ele devolveria só 5 trechos.
         conn.exec_driver_sql("SET LOCAL enable_seqscan = off")

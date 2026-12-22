@@ -289,12 +289,12 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: Context7 (pgvector ef_search, enable_indexscan) · Skill: NONE
 
 **Done when**:
-- [ ] Alternar exata → aproximada → exata na mesma conexão em transações independentes. Conferir os planos fora da medição, por modelo e valor de ef_search. Exigir o HNSW esperado só na aproximada
-- [ ] Simular dois planos exatos, índice incorreto ou grade incompleta. Mesmo com recall 1,0, a rodada falha sem escolher padrão ou substituir os resultados válidos
-- [ ] Fixture com dados suficientes para exercitar HNSW e vizinhos conhecidos retorna recall 1,0 com ef_search 400
-- [ ] Regra de escolha em tabela sintética completa (0,93 / 0,96 / 0,99 / 1,0 → 100. Se nenhum atingir 0,95 → 400 + aviso)
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 4 tests pass
+- [x] Alternar exata → aproximada → exata na mesma conexão em transações independentes. Conferir os planos fora da medição, por modelo e valor de ef_search. Exigir o HNSW esperado só na aproximada
+- [x] Simular dois planos exatos, índice incorreto ou grade incompleta. Mesmo com recall 1,0, a rodada falha sem escolher padrão ou substituir os resultados válidos
+- [x] Fixture com dados suficientes para exercitar HNSW e vizinhos conhecidos retorna recall 1,0 com ef_search 400
+- [x] Regra de escolha em tabela sintética completa (0,93 / 0,96 / 0,99 / 1,0 → 100. Se nenhum atingir 0,95 → 400 + aviso)
+- [x] Gate check passes: full
+- [x] Test count: ≥ 4 tests pass
 
 **Tests**: integration (+ unit da regra) · **Gate**: full
 **Commit**: `feat(avaliacao): measure HNSW recall against exact search`

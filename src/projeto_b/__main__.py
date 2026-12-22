@@ -1,8 +1,8 @@
 """CLI: python -m projeto_b ingerir | embeddar | avaliar.
 
 Código de saída: 0 ok; 1 erro conhecido (dados inválidos, cache ou modelo publicado incompatível,
-falha da API da Jina, variável de ambiente ausente, modelo desconhecido), com a mensagem no
-stderr; 2 uso inválido (argparse).
+falha da API da Jina, medição do HNSW sem validade, variável de ambiente ausente, modelo
+desconhecido), com a mensagem no stderr; 2 uso inválido (argparse).
 """
 
 import argparse
@@ -111,7 +111,13 @@ def main(argv: list[str] | None = None) -> int:
         type=lambda s: s.split(","),
         help="separados por vírgula; sem a opção, todos os disponíveis no banco",
     )
-    p.set_defaults(fn=lambda a: avaliacao.avaliar(modelos=a.modelos), banco=True)
+    p.add_argument(
+        "--hnsw",
+        action="store_true",
+        help="mede também o recall do HNSW contra a busca exata (hnsw_recall.csv) e escolhe o "
+        "ef_search de cada modelo",
+    )
+    p.set_defaults(fn=lambda a: avaliacao.avaliar(modelos=a.modelos, hnsw=a.hnsw), banco=True)
     args = parser.parse_args(argv)
     if args.comando == "embeddar":
         _conferir_opcoes(embeddar, args)
@@ -132,6 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         args.fn(args)
     except (
+        avaliacao.RecallInvalido,
         dados.DadosInvalidos,
         db.ModeloIndisponivel,
         embeddings.CacheIncompativel,
