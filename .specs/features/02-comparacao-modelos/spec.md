@@ -32,10 +32,10 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 
 | Assumption / decision | Chosen default | Rationale | Confirmed? |
 | --------------------- | -------------- | --------- | ---------- |
-| Modelo Jina | Definido por `JINA_MODEL`; sugestão `jina-embeddings-v5-text-small` (documentação atual da Jina lista v5-text-small e v5-text-nano) | Usuário pediu escolha por variável de ambiente | y (modelo exato: n) |
+| Modelo Jina | Definido por `JINA_MODEL`; a rodada publicada usa `jina-embeddings-v4` | Usuário pediu escolha por variável de ambiente e, em 2026-12-21, manteve o v4 em vez de trocar para `jina-embeddings-v5-text-small` | y (AD-010) |
 | Slug e tabela da Jina | Slug fixo `jina`, tabela `emb_jina`; identidade no parquet e em `modelo_emb`. Divergência exige `embeddar --modelo jina --regenerar --confirmar` e depois `ingerir --modelos jina --substituir-modelo` | A validação funciona também sem banco e numa primeira carga | y (AD-008) |
-| Cota da chave Jina | Conta paga (limite de requisições de usuário pagante); saldo de tokens finito e ainda não comparado ao corpus. `embeddar --modelo jina --estimar` mede tokens numa amostra de 200 trechos e extrapola; a geração completa exige `--confirmar` | Ver o custo em tokens contra o saldo antes de gastar; corpus pode ter milhões de tokens | y (conta paga, 2026-12-21) |
-| Dimensão Jina | A do retorno da API; acima de 2.000 o comando falha pedindo modelo menor (limite do HNSW para `vector` no pgvector — conferir na execução) | Índice HNSW obrigatório (RF05) | n |
+| Cota da chave Jina | Conta paga (limite de requisições de usuário pagante); saldo informado pelo usuário de 920 milhões de tokens. `embeddar --modelo jina --estimar` mede tokens numa amostra de 200 trechos e extrapola; a geração completa exige `--confirmar`. Geração completa autorizada pelo usuário em 2026-12-21, desde que a estimativa fique abaixo do saldo e a API não acuse problema de saldo ou cobrança | Ver o custo em tokens contra o saldo antes de gastar; corpus pode ter milhões de tokens | y (conta paga e geração completa, 2026-12-21) |
+| Dimensão Jina | 1.024, fixada no registro de modelos e enviada em `dimensions` em toda requisição. O v4 devolve 2.048 por padrão, acima do limite de 2.000 do HNSW para `vector` no pgvector; a rejeição acima de 2.000 continua como proteção. Resultados publicados informam que são vetores do v4 reduzidos a 1.024 dimensões | Índice HNSW obrigatório (RF05); decisão do usuário em 2026-12-21 | y (AD-010) |
 | bge-m3 | Vetor denso via sentence-transformers, sem prefixo. Colab/Kaggle usa a seleção automática e exporta o parquet | RF03 e pedido de comparação | y |
 | Dispositivo de geração local | Comparar CPU e GPU na mesma amostra por modelo e ambiente. Se GPU vencer, verificar a cada geração e recorrer à CPU se necessário | Pedido do usuário | y |
 | Protocolo de comparação | Até 32 textos distintos, semente 42, um aquecimento e três medições por dispositivo. Menor mediana vence, empate favorece CPU | Limitar o custo da decisão e reduzir ruído | n |
@@ -112,7 +112,7 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 **Acceptance Criteria**:
 
 1. QUANDO `embeddar --modelo jina` roda sem `JINA_API_KEY` ou sem `JINA_MODEL` ENTÃO o sistema DEVE sair com código ≠ 0 e nomear a variável ausente.
-2. Trechos DEVEM ser enviados com `task = "retrieval.passage"` e consultas com `task = "retrieval.query"`, `normalized = true`, `truncate = true`.
+2. Trechos DEVEM ser enviados com `task = "retrieval.passage"` e consultas com `task = "retrieval.query"`, ambos com `dimensions = 1024`, `normalized = true`, `truncate = true`. Vetor devolvido com outra dimensão ou sem norma unitária DEVE ser rejeitado (AD-010).
 3. QUANDO `embeddar --modelo jina --estimar` roda ENTÃO o sistema DEVE codificar 200 trechos sorteados (semente 42), ler o uso de tokens da resposta e imprimir a estimativa de tokens do corpus inteiro, sem gerar o resto.
 4. QUANDO `embeddar --modelo jina` roda sem `--confirmar` ENTÃO o sistema DEVE imprimir a estimativa e sair sem gerar.
 5. QUANDO a API responde 429 ou 5xx ENTÃO o sistema DEVE tentar de novo até 5 vezes com espera exponencial (1, 2, 4, 8, 16 s) e, se falhar, sair com código ≠ 0 mantendo no parquet os lotes já gerados.
@@ -155,7 +155,7 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 
 | Dimension | Resolution |
 | --------- | ---------- |
-| Input validation & bounds | Slug validado no registro; dimensão Jina ≤ 2.000; `n_lex`, `n_densa` ≥ k |
+| Input validation & bounds | Slug validado no registro; dimensão Jina fixada em 1.024 e nunca acima de 2.000; `n_lex`, `n_densa` ≥ k |
 | Failure / partial-failure states | Jina: lotes gravados incrementalmente no parquet; falha preserva progresso (P2 Jina 5) |
 | Idempotency / retry / duplicate handling | Identidade no parquet antes do sha1 do texto; retomada Jina somente na mesma identidade; cache BM25 identificado por corpus, tokenização e pontuação |
 | Auth boundaries & rate limits | `JINA_API_KEY` só lida de ambiente, nunca logada; retry exponencial em 429 |

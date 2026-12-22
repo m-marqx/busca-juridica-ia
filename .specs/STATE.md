@@ -83,6 +83,14 @@
 - **Date**: 2026-12-21
 - **Status**: active
 
+### AD-010
+- **Decision**: O modelo comercial da comparação é o `jina-embeddings-v4` com vetores reduzidos a 1.024 dimensões. O valor fica fixo na entrada `jina` do registro de modelos, vai no campo `dimensions` de toda requisição (trechos, consultas e estimativa) e faz parte da identidade gravada no parquet e em `modelo_emb`. Todo resultado publicado diz que são vetores do v4 reduzidos a 1.024 dimensões.
+- **Reason**: Decisão do usuário (2026-12-21). O v4 devolve 2.048 dimensões por padrão, acima do limite de 2.000 do índice HNSW do pgvector para `vector`, e a API aceita `dimensions`. A alternativa era trocar para `jina-embeddings-v5-text-small`.
+- **Trade-off**: A tabela não mede o v4 na dimensão completa. Mudar a dimensão exige alterar o código, regenerar o cache e substituir o modelo no banco.
+- **Scope**: features 02-comparacao-modelos, 04-api-entrega
+- **Date**: 2026-12-21
+- **Status**: active
+
 ## Handoff
 
 - **Feature**: `.specs/features/01-fundacao` — implementada e verificada (T1–T18)
