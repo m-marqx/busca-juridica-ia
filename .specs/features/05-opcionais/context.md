@@ -24,6 +24,7 @@ Filtros por área, tema e ano; reranqueamento dos 50 primeiros com cross-encoder
 - Interface chama só a API, sem Drizzle; serviço `web` em perfil separado do Compose.
 - Cross-encoder leve como padrão.
 - Revisão de 2026-12-21: consultas densas com filtros usam busca exata sobre os documentos elegíveis antes do corte em k; HNSW permanece no caminho sem filtros. Isso elimina resultados vazios causados por filtrar um top-N global (AD-008).
+- A lista filtrada define os índices de citação e os destinos de cada link. O reranqueamento atua sobre os primeiros 50 candidatos da fusão antes do corte em k, somente no modo híbrido. A comparação de latência por grupo fica separada da medição global.
 
 ### Declined / Undiscussed Gray Areas → Assumptions
 

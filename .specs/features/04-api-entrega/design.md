@@ -24,7 +24,8 @@ graph LR
       DB
     end
     VOL1[(pgdata)] --- DB
-    VOL2[(./data)] --- API
+    VOL2[(./data gravável)] --- API
+    REF[(./results somente leitura)] --- API
     VOL3[(hf_cache)] --- API
 ```
 
@@ -36,7 +37,7 @@ graph LR
 | --------- | -------- | ---------- |
 | `busca.*` | `src/projeto_b/busca.py` | Chamado direto pelos endpoints |
 | `rag.responder`, `LLMIndisponivel` | `src/projeto_b/rag.py`, `llm.py` | `/perguntar` e tradução para 503 |
-| `modelos.MODELOS`, `modelo_emb` | `modelos.py`, banco | Disponibilidade atual por requisição; identidade publicada somente após uma carga completa |
+| `modelos.MODELOS`, `modelo_emb` | `modelos.py`, banco | Filtrar pelo estado ativo. A identidade permanece registrada durante a invalidação |
 | `embeddings.codificar_consulta` | `embeddings.py` | Pré-carregar o modelo padrão no startup |
 | Serviço `db` do Compose | `docker-compose.yml` (feature 01) | Acrescentar `api` |
 | CI | `.github/workflows/ci.yml` (feature 01) | Acrescentar build e checagem de `.env` |
@@ -57,37 +58,39 @@ graph LR
 - **Notas**:
   - `lifespan` cria o engine e carrega o e5-base; não lê tabelas da aplicação nem exige ingestão anterior. O esquema continua sendo criado pelo comando ingerir.
   - /saude executa SELECT 1, sem consultar modelo_emb ou documento; permite healthcheck positivo num banco vazio. /buscar e /perguntar verificam existência do esquema/corpus antes da lógica de busca; ausência retorna 503 dados ainda não ingeridos.
-  - Modelos válidos = slugs registrados com linha atual em modelo_emb, lidos por requisição depois da verificação do corpus. Não armazenar essa lista no startup. Sem a tabela de metadados, tratar como carga ainda não inicializada; com corpus inicializado, modelo incompleto/ausente recebe 422. Conferir identidade do modelo selecionado antes de codificar a consulta.
+  - Depois da validação de entrada e da checagem do corpus, despachar a lexical sem inspecionar `modelo`. Para densa/híbrida, exigir slug registrado, tabela presente e registro ativo (422). Só então verificar configuração, identidade e credenciais do provedor (503). Listar apenas opções utilizáveis nos erros. Ler a disponibilidade por requisição.
   - Após ingerir publicar a transação, a próxima requisição enxerga os novos dados e modelos. Reingestão que invalida um modelo também é percebida sem reinício; consultas lexical não dependem de um modelo vetorial disponível.
-  - /perguntar usa permitir_fallback=true no caminho compartilhado do RAG. Documentos preparados são argumento interno exclusivo da avaliação; não fazem parte do modelo de entrada HTTP. O modelo de entrada proíbe campos extras: enviar documentos_preparados retorna 422.
-  - Handlers: `OperationalError` → 503 "banco indisponível"; `LLMIndisponivel` → 503; validação → 422.
+  - `/perguntar` verifica o e5-base interno, com erro 503 se ausente, inativo ou incompatível, sem tentar LLM. Usar `permitir_fallback=true` no RAG e proibir campos extras, inclusive `documentos_preparados`. Diferenciar indisponibilidade de recuperação de busca válida com zero documentos, que retorna recusa HTTP 200.
+  - Handlers: `OperationalError` → 503 "banco indisponível", `LLMIndisponivel` → 503 com mensagem fixa e status do provedor quando houver. Documentar no OpenAPI `detail` de 503 como texto e, para 422, texto de domínio ou lista de objetos de validação com `loc` e `msg`. Usar fixtures sem valores sensíveis na interface.
   - `CORSMiddleware` com `CORS_ORIGINS`.
-  - `strip()` feito antes da checagem de tamanho para que "   " dê 422.
+  - Normalizar espaços das bordas antes de validar o tamanho, inclusive para o parâmetro de consulta. Rejeitar texto vazio após normalização.
 - **Dependencies**: `fastapi`, `uvicorn[standard]`
 
 ### medir_api
 
 - **Purpose**: Medir p50/p95 por HTTP.
 - **Location**: `src/projeto_b/medir_api.py` (comando `medir-api`)
-- **Interfaces**: `medir(url: str, modo="hibrida", modelo="e5-base") -> dict` — grava `results/latencia_api.csv`
+  - `medir(url, modo="hibrida", modelo="e5-base")` usa a configuração do RNF02 em CPU. Cronometrar cada ida e volta HTTP, incluindo o corpo. Validar status, formato e correspondência com o pedido fora da região cronometrada. Descartar os dez aquecimentos válidos e calcular p50 e p95 com interpolação linear só para n=150.
+  - Em falha, reportar modelo e índice da requisição, sem texto da consulta. Sair com erro e preservar o último CSV. Em sucesso, atualizar atomicamente apenas a configuração medida em `data/resultados/latencia_api.csv`. Não misturar o arquivo com a latência interna de `avaliar`.
 - **Dependencies**: `httpx`
 
 ### grafico
 
-- **Purpose**: Gerar `results/ndcg10.png`.
+- **Purpose**: Gerar `data/resultados/ndcg10.png` a partir das métricas locais, preservando as referências de publicação.
 - **Location**: `src/projeto_b/grafico.py` (comando `grafico`)
 - **Notas**: barras horizontais de nDCG@10 no G1 por (modo, modelo), linhas verticais em 27,5 e 47,3 com rótulo; usar a skill de visualização de dados na execução.
 - **Dependencies**: `matplotlib`
 
 ### Infra
 
-- `Dockerfile`: `python:3.12-slim`, `uv sync --frozen --no-dev`, usuário `app`, `CMD uvicorn projeto_b.api:app --host 0.0.0.0 --port 8000`, `HEALTHCHECK` em `/saude`.
-- `docker-compose.yml`: serviço `api` com `depends_on: db: condition: service_healthy`, `env_file: .env`, volumes `./data:/app/data`, `./results:/app/results`, `hf_cache:/home/app/.cache/huggingface`.
-- CI: job `build` (`docker compose build`) e passo que falha se `git ls-files | grep -E '(^|/)\.env$'` encontrar algo.
+- `Dockerfile` com `python:3.12-slim`, `uv sync --frozen --no-dev` e ambiente virtual no PATH para `python` e `uvicorn`. Usar usuário `app` sem privilégios, iniciar `uvicorn projeto_b.api:app --host 0.0.0.0 --port 8000` e verificar `/saude`.
+- `docker-compose.yml` com `api` dependente do banco saudável, `env_file: .env` e volumes `./data:/app/data`, `./results:/app/results:ro` e `hf_cache:/home/app/.cache/huggingface`. Preparar permissões de escrita em `data/` e no cache para o usuário da aplicação, inclusive em instalação Linux limpa. Resultados gerados e revisões permanecem em `data/`.
+- CI: construir com `docker compose build`. Verificar a lista de arquivos rastreados pelo Git, inclusive arquivos adicionados à força. Bloquear `.env`, dados reais, caches e os nomes antigos de revisões e respostas. Permitir em `results/` só referências, métricas e relatórios agregados revisados. Verificar outputs dos notebooks e testar a publicação com texto sentinela. Preservar fixtures sintéticas.
 
 ### README
 
-- `README.md` reescrito com as seções da spec; tabela gerada por `python -m projeto_b avaliar` em `results/comparacao.md` e colada (ou incluída) no README; `docs/demo.gif`.
+- A reprodução sempre lê `results/` como referência imutável. Comparar o subconjunto de 12 chaves da grade base com a saída local, incluindo a convenção de modelo `-` para lexical/BM25. Excluir configurações extras somente do lado publicado. Comparar cada valor, sem compensar diferenças com médias.
+- O responsável pela publicação seleciona agregados validados de `data/resultados/`, sem copiar o diretório inteiro. Usar a tabela publicada de `results/comparacao.md` e o gráfico correspondente no README. A demonstração `docs/demo.gif` deve usar dados sintéticos.
 
 ---
 
@@ -123,8 +126,8 @@ class RespostaBusca(BaseModel):
 | Error Scenario | Handling | User Impact |
 | -------------- | -------- | ----------- |
 | `q`/`pergunta` vazia ou > 500 | Validação do FastAPI/Pydantic | 422 |
-| `modo`/`k`/`modelo` inválido | 422 com valores aceitos | 422 |
-| `modelo=jina` sem chave | Checagem antes de codificar | 503 com mensagem fixa |
+| `modo` ou `k` inválido, ou modelo vetorial sem carga ativa | 422 com valores aceitos. Lexical ignora o modelo | 422 |
+| Jina ativa sem chave ou modelo interno do RAG indisponível | Checar antes de qualquer tentativa remota | 503 com mensagem específica |
 | Banco fora | Handler de `OperationalError` | 503 "banco indisponível" |
 | Esquema/corpus ainda ausente | Checagem de existência antes de buscar, sem impedir startup | 503 "dados ainda não ingeridos" em /buscar e /perguntar; /saude continua 200 se há conexão |
 | LLM fora | Handler de `LLMIndisponivel` | 503 "LLM indisponível" (+ status) |

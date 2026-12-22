@@ -8,7 +8,7 @@
 
 ## Feature Boundary
 
-Comparar lexical, densa e híbrida com e5-base, bge-m3 e um modelo Jina, mais o BM25 de referência, contra o gabarito e os números do artigo; medir latência e recall do HNSW; revisar à mão o gabarito incompleto.
+Comparar lexical, densa e híbrida com e5-base e bge-m3, incluir Jina após autorização, medir latência e recall do HNSW, comparar com BM25 e revisar o gabarito. A geração local escolhe CPU ou GPU por medição.
 
 ---
 
@@ -24,12 +24,19 @@ Comparar lexical, densa e híbrida com e5-base, bge-m3 e um modelo Jina, mais o 
 
 - O BM25 de referência (`bm25s`) entra.
 
+### Geração local de embeddings
+
+- O usuário pediu uma comparação na mesma amostra, primeiro CPU e depois GPU quando utilizável. O vencedor define a preferência automática para aquele modelo e ambiente. Com preferência por GPU, verificar a disponibilidade antes da geração e continuar em CPU se necessário.
+- A regra cobre os trechos dos modelos locais em `embeddar` e os faltantes em `ingerir`. A codificação de consultas e o protocolo de latência em CPU permanecem independentes. Jina usa seu provedor remoto.
+- Tamanho da amostra, repetições, desempate e persistência são propostas técnicas da spec. Nenhuma medição foi executada nesta revisão.
+
 ### Agent's Discretion
 
-- Slug fixo `jina`; identidade de codificação no próprio parquet e em `modelo_emb`, validada antes de reutilizar qualquer vetor (revisão de 2026-12-21).
+- Slug fixo `jina`. A identidade fica no parquet e em `modelo_emb` mesmo quando a disponibilidade é suspensa. Uma identidade diferente exige substituição explícita.
 - Estimativa de tokens antes da geração completa e flag `--confirmar`.
 - Retry exponencial e retomada pelo cache.
 - Troca de identidade exige regeneração explícita do cache e substituição atômica da tabela de embeddings; a ingestão da Jina apenas importa um cache completo, sem fazer chamadas pagas.
+- A publicação local com dois modelos não depende da autorização da Jina. A rodada comercial continua pendente até ser concluída. Dados de revisão ficam separados por amostra em `data/revisoes/`.
 
 ### Declined / Undiscussed Gray Areas → Assumptions
 

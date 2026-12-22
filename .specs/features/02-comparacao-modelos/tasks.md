@@ -20,7 +20,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 
 | Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command |
 | ---------- | ------------------ | -------------------- | ---------------- | ----------- |
-| Lógica pura (`rrf`, `modelos`, `bm25`, `avaliacao.metricas`) | unit | Todos os ramos; 1:1 com ACs; edge cases | `tests/unit/test_*.py` | `uv run pytest -m "not integration" -q` |
+| Lógica pura (`rrf`, `modelos`, `dispositivos`, `bm25`, `avaliacao.metricas`) | unit | Todos os ramos; 1:1 com ACs; edge cases | `tests/unit/test_*.py` | `uv run pytest -m "not integration" -q` |
 | Cliente externo (`jina`) | unit (transporte HTTP falso via `httpx.MockTransport`) | Sucesso, 429→200, falha definitiva, 401, retomada, variáveis ausentes | `tests/unit/test_jina.py` | `uv run pytest -m "not integration" -q` |
 | SQL e orquestração (`busca.hibrida`, `densa_trechos`, `ingestao`, `avaliacao.avaliar`) | integration | Caminhos principais + edge cases + erros | `tests/integration/test_*.py` | `uv run pytest -m integration -q` |
 | Notebooks e dados transcritos | none | — | `notebooks/`, `results/artigo.csv` | build gate |
@@ -53,14 +53,17 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ### Phase 2: Integração (Sequential)
 
 ```
-T2, T3 ──→ T6 ──→ T7 (+T1) ──→ T8 (+T4, T5) ──→ T9 ──→ T10
+T2 → T16 → T6 (+T3) → T7 (+T1) → T8 (+T4, T5) → T9 → T10
 ```
 
 ### Phase 3: Dados reais e análise (Sequential)
 
 ```
-T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ──→ T15
+T6 → T11 → T13 (+T5, T10) → T14 → T15
+     T11 → T12 (+T3, geração completa após autorização) → repetir T13–T15 com Jina
 ```
+
+T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma rodada local independente de T12. A segunda rodada seleciona explicitamente os três modelos após a autorização comercial.
 
 ---
 
@@ -174,24 +177,52 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ---
 
+### T16: Comparação CPU/GPU para geração local
+
+**Effort**: high
+**What**: Medir a mesma amostra de trechos na CPU e na GPU quando utilizável, selecionar a preferência e persistir a medição por ambiente conforme o design.
+**Where**: `src/projeto_b/dispositivos.py`, `tests/unit/test_dispositivos.py`
+**Depends on**: T2
+**Requirement**: RF03.5–10
+
+**Tools**: MCP: Context7 (PyTorch, CUDA e sincronização) · Skill: NONE
+
+**Done when**:
+- [ ] Codificadores falsos recebem os mesmos textos, na mesma ordem e com os mesmos parâmetros, primeiro CPU e depois GPU. Testar 0, 7 e mais de 32 textos distintos, sem ler ou alterar o parquet
+- [ ] Relógio falso comprova aquecimento descartado, três rodadas por dispositivo, sincronização e medianas. Tempos CPU [80, 120, 100] e GPU [60, 50, 40] ms dão aceleração 2×. Cobrir CPU mais rápida e empate
+- [ ] Runtime sem CUDA, falha de inicialização, falta de memória ou vetores GPU inválidos levam à CPU com motivo e sem tempo GPU inventado. Erro da CPU interrompe a medição
+- [ ] Preferência compatível é reutilizada. Mudança de modelo, lote ou ambiente invalida a escolha. Uma falha transitória permite usar a GPU de novo após recuperação
+- [ ] Relatório local contém identificação da amostra sem texto, metadados, medianas, vazões, razão e preferência. CI executa sem hardware CUDA
+- [ ] Gate check passes: quick
+- [ ] Test count: ≥ 6 tests pass
+
+**Tests**: unit · **Gate**: quick
+**Commit**: `feat(embeddings): benchmark local generation devices on a shared sample`
+
+---
+
 ### T6: Provedores no gerador de embeddings e tabela `modelo_emb`
 
 **Effort**: high
-**What**: `embeddings.gerar` despacha para sentence-transformers (com `--dispositivo`) ou Jina; persiste cada lote com identidade no parquet; `modelo_emb` publica identidade e disponibilidade. Acrescentar flags de estimativa/confirmação/regeneração e `ingerir --substituir-modelo` à CLI; importar Jina sem chamadas remotas na ingestão.
-**Where**: `src/projeto_b/embeddings.py`, `src/projeto_b/ingestao.py`, `src/projeto_b/__main__.py`, `sql/schema.sql`, `tests/integration/test_ingestao_modelos.py`
-**Depends on**: T2, T3
-**Requirement**: RF03.1–RF03.3, RF04 (P2 Jina 3–9), edge case de modelo incompleto após reingestão
+**What**: Integrar T16 a `embeddar` e `ingerir`. Acrescentar `--dispositivo auto|cpu|cuda`, `--comparar-dispositivos` e as flags de estimativa/confirmação/regeneração da Jina. Importar Jina sem chamadas externas. Separar identidade persistente e disponibilidade de `modelo_emb`. Admitir troca de identidade só com `--substituir-modelo`.
+**Where**: `src/projeto_b/embeddings.py`, `src/projeto_b/ingestao.py`, `src/projeto_b/__main__.py`, `src/projeto_b/db.py`, `sql/schema.sql`, `tests/integration/test_ingestao_modelos.py`
+**Depends on**: T16, T3
+**Requirement**: RF03.1–3, RF03.5–10, RF05 (dimensão indexável), RF04 (P2 Jina 3–9), modelo incompleto após reingestão
 
 **Tools**: MCP: Context7 (sentence-transformers device) · Skill: NONE
 
 **Done when**:
 - [ ] Parquet local compatível gerado "em outro ambiente" carrega com 0 recodificações; sha1 alterado → recodifica 1; identidade ausente/divergente → rejeição
+- [ ] Em `auto`, calibrar só quando há faltantes sem decisão compatível. Medição explícita funciona com cache completo e não altera os vetores. CPU vencedora gera em CPU mesmo com GPU disponível. Modos manuais não alteram a preferência
+- [ ] GPU vencedora passa por nova checagem antes de gerar. Simular CUDA ausente e erro de memória no segundo bloco. Retomar em CPU sem repetir o primeiro bloco, preservando a preferência e registrando o dispositivo efetivo. Jina e consultas não usam o comparativo
 - [ ] Falha da Jina simulada no meio → parquet mantém lotes já feitos; nova execução codifica só o resto
+- [ ] Rejeitar dimensão Jina acima de 2.000 antes de criar a tabela ou publicar uma carga
 - [ ] Cache Jina A com configuração B da mesma dimensão é rejeitado sem banco e na primeira carga; a identidade é lida do parquet, nunca inferida da variável de ambiente
 - [ ] Regeneração com confirmação grava identidade B sem reutilizar vetores A; interrupção preserva cada lote B já concluído e retoma sem `--regenerar`
 - [ ] Cache B validado com banco A: ingestão normal rejeita; `--substituir-modelo` troca vetores/índice/metadados atomicamente, incluindo mudança de dimensão; falha simulada mantém A completo
 - [ ] Ingestão Jina com cache incompleto faz 0 chamadas HTTP; flags `--estimar`, `--confirmar`, `--dispositivo` e `--regenerar` chegam ao fluxo correto
-- [ ] Reingestão que altera um trecho com e5-base e bge-m3 carregados, atualizando só e5-base, invalida o vetor bge-m3 antigo e sua disponibilidade; avaliação pula o modelo até completar nova carga
+- [ ] Atualizar só e5-base após alterar um trecho. A linha bge-m3 permanece com identidade A e `disponivel=false`. Completar A reativa o modelo. Tentar B com dimensões iguais e diferentes exige substituição explícita mesmo após invalidação. Falha restaura A inativo
+- [ ] Tabela física órfã sem metadados também exige reconstrução explícita. Migração de registros existentes preserva a identidade e confere cobertura antes de ativar
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 4 tests pass
 
@@ -224,8 +255,8 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 ### T8: Avaliação completa e latência
 
 **Effort**: high
-**What**: `avaliar` cobre lexical, bm25, densa e híbrida para todo modelo carregado, com `Judged@10` e `results/latencia.csv`.
-**Where**: `src/projeto_b/avaliacao.py`, `tests/integration/test_avaliar.py`
+**What**: `avaliar` cobre lexical, bm25, densa e híbrida para os modelos disponíveis, com `Judged@10` e `data/resultados/latencia.csv`. Isolar a saída gerada da referência publicada.
+**Where**: `src/projeto_b/avaliacao.py`, `src/projeto_b/config.py`, `src/projeto_b/__main__.py`, `tests/integration/test_avaliar.py`
 **Depends on**: T7, T4, T5
 **Requirement**: RF09.1, RF09.2, edge case de modelo sem tabela
 
@@ -234,7 +265,9 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 **Done when**:
 - [ ] Mini-corpus com e5-base e um 2º modelo falso: linhas = (lexical + bm25 + 2×densa + 2×hibrida) × 3 grupos
 - [ ] Modelo registrado sem tabela é pulado com aviso
-- [ ] Modelo com tabela mas sem linha de disponibilidade em `modelo_emb` também é pulado; empates do RRF/BM25 preservam a ordem de `busca.*` nas métricas
+- [ ] Modelo inativo ou sem metadados é pulado. Empates do RRF/BM25 preservam a ordem de `busca.*` nas métricas
+- [ ] Com Jina carregada, `avaliar --modelos e5-base,bge-m3` restringe métricas e latência aos dois modelos locais e não faz requisição à Jina
+- [ ] Ingerir e avaliar com referências preexistentes preserva todos os arquivos de `results/`, incluindo relatórios de truncamento e avisos. A saída da execução fica em `data/resultados/`
 - [ ] `latencia.csv` com p50 ≤ p95 para cada linha
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 3 tests pass
@@ -248,16 +281,17 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 **Effort**: xhigh
 **What**: `busca.densa_trechos` (índice/exata) e `avaliar --hnsw` gravando `hnsw_recall.csv` e a regra de escolha do `ef_search`.
-**Where**: `src/projeto_b/busca.py`, `src/projeto_b/avaliacao.py`, `tests/integration/test_hnsw.py`
+**Where**: `src/projeto_b/busca.py`, `src/projeto_b/avaliacao.py`, `src/projeto_b/__main__.py`, `tests/integration/test_hnsw.py`
 **Depends on**: T8
 **Requirement**: RF09.3, RF09.4
 
 **Tools**: MCP: Context7 (pgvector ef_search, enable_indexscan) · Skill: NONE
 
 **Done when**:
-- [ ] `exata=True` não usa o índice (conferido via `EXPLAIN`)
-- [ ] Mini-corpus: recall = 1,0 com ef_search 400
-- [ ] Regra de escolha: unit sobre tabela sintética (0,93 / 0,96 / 0,99 → escolhe o 2º; nenhum ≥ 0,95 → 400 + aviso)
+- [ ] Alternar exata → aproximada → exata na mesma conexão em transações independentes. Conferir os planos fora da medição, por modelo e valor de ef_search. Exigir o HNSW esperado só na aproximada
+- [ ] Simular dois planos exatos, índice incorreto ou grade incompleta. Mesmo com recall 1,0, a rodada falha sem escolher padrão ou substituir os resultados válidos
+- [ ] Fixture com dados suficientes para exercitar HNSW e vizinhos conhecidos retorna recall 1,0 com ef_search 400
+- [ ] Regra de escolha em tabela sintética completa (0,93 / 0,96 / 0,99 / 1,0 → 100. Se nenhum atingir 0,95 → 400 + aviso)
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 4 tests pass
 
@@ -269,7 +303,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 ### T10: Tabela comparativa com o artigo
 
 **Effort**: medium
-**What**: `results/artigo.csv` transcrito do artigo (todas as linhas da tabela de resultados; nenhuma estimada) e geração de `results/comparacao.md`.
+**What**: `results/artigo.csv` transcrito do artigo (todas as linhas da tabela de resultados; nenhuma estimada) e geração de `data/resultados/comparacao.md`.
 **Where**: `results/artigo.csv`, `src/projeto_b/avaliacao.py`, `tests/integration/test_comparacao.py`
 **Depends on**: T9
 **Requirement**: RF09.5, edge case sem artigo.csv
@@ -287,20 +321,21 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ---
 
-### T11: Notebook do Colab e geração do bge-m3
+### T11: Notebook e geração com seleção automática de dispositivo
 
 **Effort**: medium
-**What**: `notebooks/gerar_embeddings_colab.ipynb` e execução real; parquet do bge-m3 trazido para `data/cache/emb/`.
-**Where**: `notebooks/gerar_embeddings_colab.ipynb`
+**What**: Documentar o ambiente CPU e a instalação CUDA opcional. Executar a comparação por ambiente na geração de e5-base e bge-m3, exportando o parquet do bge-m3.
+**Where**: `notebooks/gerar_embeddings_colab.ipynb`, `README.md`, `pyproject.toml`, `uv.lock`, `results/truncamento_bge-m3.csv`
 **Depends on**: T6
-**Requirement**: RF03.1, RF03.4, RF02.6 (bge-m3)
+**Requirement**: RF03.1, RF03.4–10, RF02.6 (bge-m3)
 
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Notebook só clona, instala, roda `embeddar --modelo bge-m3 --dispositivo cuda` e baixa o parquet
+- [ ] Notebook clona, instala, roda `embeddar --modelo bge-m3` com seleção automática e baixa o parquet. Versão publicada sem outputs
+- [ ] Registrar a comparação por modelo no ambiente de geração ou a indisponibilidade real de CUDA. Com GPU utilizável, apresentar as duas medianas na mesma amostra e o dispositivo vencedor. Conferir o caminho CPU sem GPU. CI continua instalável em CPU
 - [ ] `ingerir --modelos e5-base,bge-m3` carrega com 0 recodificações (log)
-- [ ] `results/truncamento_bge-m3.csv` gerado e versionado (RF02.6)
+- [ ] Copiar apenas o relatório agregado `data/resultados/truncamento_bge-m3.csv` para `results/`
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build
@@ -311,8 +346,8 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 ### T12: Geração Jina (estimar → confirmar → carregar)
 
 **Effort**: medium
-**What**: Rodar `embeddar --modelo jina --estimar`, decidir com o usuário se a cota comporta, rodar com `--confirmar`, `ingerir --modelos e5-base,bge-m3,jina`.
-**Where**: `results/jina_uso.json` (versionado: `JINA_MODEL`, dimensão, trechos, tokens consumidos); `data/cache/emb/jina.parquet` fica fora do git
+**What**: Rodar `embeddar --modelo jina --estimar`, confirmar o orçamento com o usuário e, se autorizado, rodar com `--confirmar` e `ingerir --modelos e5-base,bge-m3,jina`. Sem autorização ou saldo para a geração completa, manter T12 e RF04 pendentes e prosseguir com T13 local.
+**Where**: `data/resultados/jina_uso.json` (publicar apenas modelo, dimensão, trechos e tokens em `results/`). `data/cache/emb/jina.parquet` fica fora do git
 **Depends on**: T11, T3
 **Requirement**: RF04
 
@@ -329,18 +364,19 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ---
 
-### T13: Avaliação completa no JurisTCU
+### T13: Comparação local e publicação da rodada com Jina
 
 **Effort**: medium
-**What**: `avaliar --hnsw` no corpus completo; atualizar `EF_SEARCH` com a escolha; rodar `avaliar` de novo; versionar CSVs e `comparacao.md`.
+**What**: Executar `avaliar --modelos e5-base,bge-m3 --hnsw`, atualizar `EF_SEARCH` após validar os planos e repetir sem `--hnsw`. Publicar relatórios agregados de `data/resultados/` por cópia explícita e revisada. Após T12, repetir o protocolo incluindo `jina`.
 **Where**: `results/`, `src/projeto_b/modelos.py`
-**Depends on**: T12, T5, T10
-**Requirement**: RF09, RF10, critérios "tabela completa", "recall do HNSW", "meta mínima"
+**Depends on**: T11, T5, T10
+**Requirement**: RF04 (rodada comercial), RF09, RF10, critérios "tabela completa", "recall do HNSW", "meta mínima"
 
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] `metricas.csv` com 24 linhas: (lexical + bm25 + 3×densa + 3×hibrida) × 3 grupos; sem duplicar lexical/bm25 por modelo
+- [ ] Rodada local com e5-base e bge-m3, sem chamadas à Jina, produz 18 linhas. Após T12, a rodada comercial exige 24 para concluir RF04. Nunca duplicar lexical ou BM25
+- [ ] Publicação seleciona apenas métricas, latências, recall, comparação e avisos revisados. Uma reprodução local não substitui a versão publicada
 - [ ] `EF_SEARCH` gravado por modelo; recall ≥ 0,95 ou aviso documentado
 - [ ] Resultado da meta mínima (nDCG@10 G1 > 27,5?) anotado na mensagem do commit
 - [ ] Gate check passes: build
@@ -353,16 +389,18 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 ### T14: Revisão manual do gabarito
 
 **Effort**: low
-**What**: `avaliar --revisao` gera `revisao_julgados.csv` (20 consultas); o usuário preenche `nota_manual`; rodar de novo para o percentual.
-**Where**: `src/projeto_b/avaliacao.py`, `tests/integration/test_revisao.py`, `results/revisao_julgados.csv`
+**What**: `avaliar --revisao` cria ou retoma uma amostra por identidade. O usuário preenche notas individuais localmente. Publicar apenas os agregados, com lista de arquivos permitidos no Git.
+**Where**: `src/projeto_b/avaliacao.py`, `src/projeto_b/__main__.py`, `tests/integration/test_revisao.py`, `.gitignore`, `data/revisoes/julgados/<revisao_id>/`
 **Depends on**: T13
-**Requirement**: CA-Julgados (P2 Análise 1, 2)
+**Requirement**: CA-Julgados (P2 Análise 1, 2, 4), AD-007
 
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Teste: sorteio com semente 42 dá 7/7/6 por grupo e só documentos não julgados
-- [ ] Teste: com notas preenchidas, percentual correto em `avisos.txt`
+- [ ] Teste com semente 42 reproduz 7/7/6 no manifesto, incluindo consulta sem itens. CSV contém apenas não julgados. Resolver empate do pior par deterministicamente
+- [ ] Repetir preserva notas. Trocar par, configuração, ranking, corpus ou gabarito cria nova revisão vazia sem apagar a anterior. Rejeitar duplicatas e notas inválidas
+- [ ] Conferir contagens e percentual com revisão parcial, completa e sem notas. Nenhuma pergunta, resposta, trecho ou nota individual entra em `results/`
+- [ ] Substituir a exceção ampla de CSVs por uma lista de artefatos autorizados e ignorar também os antigos caminhos de revisão e respostas em `results/`. `git check-ignore` cobre revisao_julgados.csv, rag_revisao.csv e rag_respostas.jsonl
 - [ ] Revisão humana feita (passo manual do usuário) e percentual versionado
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 2 tests pass
@@ -384,7 +422,7 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 **Done when**:
 - [ ] Lista consultas do G1 com nDCG@10 densa < lexical − 0,2, com top 3 de cada modo
-- [ ] Conclusão escrita em markdown no notebook
+- [ ] Conclusão agregada em Markdown. Remover outputs e exemplos reais do arquivo versionado. Confirmar que um enunciado sentinela não aparece no notebook salvo
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build
@@ -396,8 +434,9 @@ T6 ──→ T11 ──→ T12 (+T3) ──→ T13 (+T5, T10) ──→ T14 ─�
 
 ```
 Phase 1:  { T1 [P], T2 [P], T3 [P], T4 [P], T5 [P] }
-Phase 2:  T2, T3 → T6 → T7 (+T1) → T8 (+T4, T5) → T9 → T10
-Phase 3:  T6 → T11 → T12 (+T3) → T13 (+T5, T10) → T14 → T15
+Phase 2:  T2 → T16 → T6 (+T3) → T7 (+T1) → T8 (+T4, T5) → T9 → T10
+Phase 3:  T6 → T11 → T13 (+T5, T10) → T14 → T15
+               T11 → T12 (+T3, geração completa após autorização) → repetir T13–T15 com Jina
 ```
 
 ---
@@ -407,24 +446,27 @@ Phase 3:  T6 → T11 → T12 (+T3) → T13 (+T5, T10) → T14 → T15
 | Task | Scope | Status |
 | ---- | ----- | ------ |
 | T1–T5 | 1 função/módulo cada | ✅ Granular |
+| T16 | Medição e decisão por dispositivo | ✅ Granular |
 | T6 | Despacho de provedor + tabela de metadados | ⚠️ OK (mesma mudança de ingestão) |
 | T7, T8, T10 | 1 função cada | ✅ Granular |
 | T9 | 1 função de busca + 1 rotina de avaliação | ⚠️ OK (uma só medida) |
-| T11–T15 | 1 artefato/execução cada | ✅ Granular |
+| T11–T13, T15 | Geração, publicação ou notebook | ✅ Granular |
+| T14 | Revisão com persistência local e regras dos arquivos | ⚠️ Validar o ciclo completo |
 
 ## Diagram-Definition Cross-Check
 
 | Task | Depends On (task body) | Diagram Shows | Status |
 | ---- | ---------------------- | ------------- | ------ |
 | T1–T5 | None | Phase 1 sem setas | ✅ Match |
-| T6 | T2, T3 | T2, T3 → T6 | ✅ Match |
+| T16 | T2 | T2 → T16 | ✅ Match |
+| T6 | T16, T3 | T16 → T6 (+T3) | ✅ Match |
 | T7 | T6, T1 | T6 → T7 (+T1) | ✅ Match |
 | T8 | T7, T4, T5 | T7 → T8 (+T4, T5) | ✅ Match |
 | T9 | T8 | T8 → T9 | ✅ Match |
 | T10 | T9 | T9 → T10 | ✅ Match |
 | T11 | T6 | T6 → T11 | ✅ Match |
 | T12 | T11, T3 | T11 → T12 (+T3) | ✅ Match |
-| T13 | T12, T5, T10 | T12 → T13 (+T5, T10) | ✅ Match |
+| T13 | T11, T5, T10 | T11 → T13 (+T5, T10) | ✅ Match |
 | T14 | T13 | T13 → T14 | ✅ Match |
 | T15 | T14 | T14 → T15 | ✅ Match |
 
@@ -437,6 +479,7 @@ Phase 3:  T6 → T11 → T12 (+T3) → T13 (+T5, T10) → T14 → T15
 | T3 | Cliente externo | unit | unit | ✅ OK |
 | T4 | Lógica pura | unit | unit | ✅ OK |
 | T5 | Lógica pura | unit | unit | ✅ OK |
+| T16 | Decisão de dispositivo e cronômetro falso | unit | unit | ✅ OK |
 | T6 | Orquestração/SQL | integration | integration | ✅ OK |
 | T7 | SQL/orquestração | integration | integration | ✅ OK |
 | T8 | Orquestração | integration | integration | ✅ OK |

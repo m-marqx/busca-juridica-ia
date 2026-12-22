@@ -57,8 +57,8 @@ Auditores costumam restringir a busca por área, tema ou período. O reranqueame
 3. QUANDO `ano_de > ano_ate` ENTÃO a API DEVE responder 422.
 4. QUANDO `area` não existe ENTÃO a API DEVE responder 200 com `resultados = []`.
 5. QUANDO `GET /filtros` é chamado ENTÃO a API DEVE responder `{areas: [...], temas: [...], ano_min, ano_max}` com valores distintos ordenados.
-6. QUANDO `GET /modelos` é chamado ENTÃO a API DEVE listar os slugs registrados, se cada um exige chave e sua disponibilidade. `disponivel=true` exige embeddings completos e compatíveis em `modelo_emb` e a configuração necessária do provedor; a interface só DEVE permitir selecionar modelos disponíveis.
-7. `POST /perguntar` DEVE aceitar os mesmos filtros e repassá-los à recuperação.
+6. `GET /modelos` DEVE listar os slugs registrados com `exige_chave` e `disponivel`. Só habilitar um modelo com tabela presente, registro ativo, identidade compatível e configuração de provedor válida. A interface só DEVE permitir selecionar modelos disponíveis.
+7. `POST /perguntar` DEVE aceitar e aplicar os mesmos filtros à recuperação. Com N documentos, usar apenas as referências 1..N da feature 03. Preservar a validação de campos extras da 04 para qualquer parâmetro não aceito.
 8. `/filtros` e `/modelos` DEVEM consultar os dados/metadados atuais por requisição, sem cache no startup; uma ingestão ou invalidação de modelo DEVE ser refletida sem reiniciar a API. Antes da primeira ingestão, DEVEM responder 503 `dados ainda não ingeridos`.
 
 **Independent Test**: Fixture com documentos elegíveis fora do top-N global e muitos trechos de um único documento; conferir ranking exato filtrado, preenchimento de k quando há documentos suficientes, e atualização dos endpoints após ingestão sem reinício.
@@ -71,11 +71,12 @@ Auditores costumam restringir a busca por área, tema ou período. O reranqueame
 
 **Acceptance Criteria**:
 
-1. QUANDO `busca.hibrida(..., rerank=True)` roda ENTÃO o sistema DEVE reordenar os 50 primeiros da híbrida pelo score do cross-encoder e retornar os `k` primeiros.
-2. QUANDO `avaliar` roda ENTÃO `metricas.csv` e `latencia.csv` DEVEM ter o modo `hibrida+rerank` para o modelo padrão, por grupo.
-3. `results/comparacao.md` DEVE mostrar o ganho (diferença de nDCG@10) e o p95 a mais do rerank.
-4. QUANDO `/buscar` recebe `rerank=true` ENTÃO a API DEVE usar o modo com rerank; o padrão é `false`.
+1. `busca.hibrida(..., rerank=True)` DEVE aplicar os filtros, fundir as listas pelo RRF, reordenar os primeiros 50 candidatos pelo cross-encoder e só então retornar os k primeiros, mesmo para k=1. Candidatos após a posição 50 não participam.
+2. `avaliar --rerank` DEVE acrescentar três linhas `hibrida+rerank` para e5-base em `metricas.csv`, uma por grupo, e uma linha global em `latencia.csv`. Preservar a grade base da feature 02. Em `latencia_por_grupo.csv`, registrar seis linhas para comparar híbrida com e sem rerank nos três grupos.
+3. `comparacao.md` DEVE mostrar por grupo as diferenças de nDCG@10 e de p95 em ms entre os dois modos para o mesmo modelo e as mesmas consultas. Conservar o sinal de ganhos ou perdas.
+4. `GET /buscar` DEVE aceitar `rerank=true` apenas com modo híbrido, inclusive quando o modo é omitido. Com lexical ou densa, responder 422 antes de carregar o cross-encoder. O padrão é `false`. Manter `modo=hibrida` e indicar `rerank` na resposta.
 5. QUANDO a híbrida retorna menos de 50 documentos ENTÃO o rerank DEVE reordenar só os que existem.
+6. Os novos relatórios DEVEM seguir os mesmos diretórios de trabalho e publicação da feature 02. O comando `avaliar` sem `--rerank` DEVE reproduzir a grade base sem baixar o cross-encoder.
 
 ---
 
@@ -86,13 +87,13 @@ Auditores costumam restringir a busca por área, tema ou período. O reranqueame
 **Acceptance Criteria**:
 
 1. QUANDO o usuário digita uma consulta e envia ENTÃO a página DEVE mostrar a lista de resultados com número/ano do acórdão, área, tema, enunciado e score, na ordem da API.
-2. A página DEVE ter seletores de modo, modelo (de `GET /modelos`), filtros (de `GET /filtros`) e rerank.
-3. QUANDO o usuário faz uma pergunta ENTÃO a página DEVE mostrar a resposta com cada [n] como link para o cartão do documento citado na mesma página; recusa DEVE aparecer como aviso distinto.
-4. QUANDO a API responde 422 ou 503 ENTÃO a página DEVE mostrar a mensagem de `detail` sem quebrar.
+2. A página DEVE oferecer modo, modelo (de `GET /modelos`), filtros (de `GET /filtros`) e rerank. Ao sair do modo híbrido, desmarcar e desabilitar o rerank. A página de pergunta também DEVE enviar os filtros selecionados.
+3. A página DEVE exibir a resposta e converter as referências válidas de `[1]`, `[1, 2]` e `[1][2]` em links para os respectivos cartões. Preservar a numeração do prompt. Referências inválidas ficam como texto, sem links. Exibir recusa em aviso distinto.
+4. Em busca e pergunta, 422 ou 503 DEVE exibir texto legível para `detail` como string ou lista de erros. Associar a mensagem ao campo identificado por `loc` quando possível. Na ausência de formato reconhecido, mostrar aviso genérico sem interromper a página.
 5. Todos os campos DEVEM ter rótulo, ser operáveis por teclado e ter contraste mínimo WCAG AA.
 6. QUANDO `docker compose --profile ui up -d` roda ENTÃO a interface DEVE ficar em `http://localhost:3000` apontando para a API.
 
-**Independent Test**: Playwright: busca mostra resultados; pergunta com resposta interceptada mostra citação clicável; 503 interceptado mostra mensagem.
+**Independent Test**: Playwright com respostas no formato real da API para busca, pergunta, referências agrupadas, filtros seletivos, restrições de rerank e erros 422/503 nas duas páginas.
 
 ---
 
@@ -115,7 +116,7 @@ Auditores costumam restringir a busca por área, tema ou período. O reranqueame
 
 ## Edge Cases
 
-- QUANDO o filtro elimina todos os documentos ENTÃO a resposta DEVE ser 200 com lista vazia, e `/perguntar` DEVE retornar a recusa sem chamar o LLM.
+- QUANDO o filtro elimina todos os documentos e a recuperação está disponível ENTÃO a busca DEVE responder 200 com lista vazia e `/perguntar` DEVE recusar sem chamar o LLM. Com o modelo interno inativo, prevalece o 503 definido na feature 04.
 - QUANDO `/modelos` lista `jina` sem chave ENTÃO a interface DEVE mostrá-lo desabilitado.
 
 ---

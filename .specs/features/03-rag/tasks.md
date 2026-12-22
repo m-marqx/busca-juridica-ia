@@ -10,7 +10,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 
 **Design**: `.specs/features/03-rag/design.md`
 **Status**: Draft
-**Pré-requisito**: feature 02 concluída (busca híbrida).
+**Pré-requisito**: busca híbrida local da feature 02 verificada. A rodada comercial da Jina não bloqueia o RAG.
 
 ---
 
@@ -21,7 +21,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 | Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command |
 | ---------- | ------------------ | -------------------- | ---------------- | ----------- |
 | Lógica pura (`rag.montar_prompt`, `rag.analisar_resposta`, `avaliacao_rag.precisao_citacoes`) | unit | Todos os ramos; 1:1 com ACs; todos os edge cases | `tests/unit/test_rag*.py` | `uv run pytest -m "not integration" -q` |
-| Cliente externo (`llm`) | unit (cliente OpenAI falso) | Identidade de cache, fallback permitido/proibido, intervalo por tentativa, variáveis ausentes, chave fora de logs | `tests/unit/test_llm.py` | `uv run pytest -m "not integration" -q` |
+| Cliente externo (`llm`) | unit (cliente OpenAI falso) | Identidade de cache, fallback permitido/proibido, intervalo por tentativa, variáveis ausentes, bloqueio de variantes pagas, chave fora de logs | `tests/unit/test_llm.py` | `uv run pytest -m "not integration" -q` |
 | Orquestração com banco (`rag.responder`, `avaliacao_rag.avaliar_rag`, CLI) | integration (LLM falso + mini-corpus) | Modelo fixo, retomada por execução, exit 2 em 429/exit 1 em indisponibilidade, revisão isolada | `tests/integration/test_rag*.py` | `uv run pytest -m integration -q` |
 | Fixtures e execuções reais | none | — | — | build gate |
 
@@ -48,7 +48,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 
 ```
 T1 ──→ T2
-{ T3 [P], T4 [P], T5 [P] }
+{ T3 [P] → T4, T5 [P] }
 ```
 
 ### Phase 2: Orquestração (Sequential)
@@ -79,6 +79,7 @@ T8 ──→ T9 ──→ T10
 
 **Done when**:
 - [ ] Slugs confirmados pelo usuário e anotados no `.env.example` como comentário
+- [ ] Documentar o envio de perguntas ao provedor no `.env.example` e manter o aviso previsto pelo RNF06 na entrega da feature 04
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build
@@ -89,15 +90,16 @@ T8 ──→ T9 ──→ T10
 ### T2: Cliente LLM com cache e fallback
 
 **Effort**: high
-**What**: `llm.gerar`, `identidade_geracao` e `LLMIndisponivel`: cache completo de parâmetros, opção `permitir_fallback`, intervalo por tentativa no cliente e retries automáticos do SDK desabilitados.
+**What**: `llm.gerar`, `identidade_geracao` e `LLMIndisponivel`: restrição a variantes `:free`, cache completo de parâmetros, opção `permitir_fallback`, intervalo por tentativa no cliente e retries automáticos do SDK desabilitados.
 **Where**: `src/projeto_b/llm.py`, `tests/unit/test_llm.py`
 **Depends on**: T1
-**Requirement**: RF11 (P1 Cliente 1–7)
+**Requirement**: RF11 (P1 Cliente 1–8)
 
 **Tools**: MCP: Context7 (openai python SDK, base_url, timeout) · Skill: NONE
 
 **Done when**:
 - [ ] Sem chave ou variável do modelo selecionado → LLMIndisponivel nomeando a variável; modelo explícito do reserva funciona sem OPENROUTER_MODEL
+- [ ] Principal pago, reserva paga selecionada após 429 e alvo explícito pago falham antes de acessar cache ou API do modelo inválido. Conferir zero chamadas pagas. Uma troca de configuração após T1 também é rejeitada
 - [ ] 2ª chamada igual → `do_cache = True` e 0 chamadas ao cliente falso
 - [ ] Principal 429 → fallback responde e `modelo` = fallback; sem fallback definido → `LLMIndisponivel(429)`
 - [ ] Falha dupla → `LLMIndisponivel` com último status
@@ -125,7 +127,7 @@ T8 ──→ T9 ──→ T10
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] 5 documentos numerados [1]..[5] com número/ano, área, tema, enunciado e excerto cortado em 300 palavras
+- [ ] Cobrir 1, 2 e 5 documentos numerados apenas até N, na ordem original, com metadados disponíveis, enunciado e excerto cortado em 300 palavras
 - [ ] Prompt de sistema contém a frase de recusa exata e a instrução de citar [n]
 - [ ] Gate check passes: quick
 - [ ] Test count: ≥ 3 tests pass
@@ -135,20 +137,21 @@ T8 ──→ T9 ──→ T10
 
 ---
 
-### T4: Análise da resposta [P]
+### T4: Análise da resposta
 
 **Effort**: medium
 **What**: `rag.analisar_resposta`.
 **Where**: `src/projeto_b/rag.py`, `tests/unit/test_rag_analise.py`
-**Depends on**: None
+**Depends on**: T3
 **Requirement**: RF11 (P1 Resposta 3–6), edge cases
 
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
 - [ ] `[1]`, `[1, 2]`, `[1][2]` reconhecidos; `[7]` removido e `citacoes_invalidas = 1`
+- [ ] Com duas fontes, `[1, 3][2]` produz 1, 2 e um inválido. Com uma, `[3]` produz zero fontes e `sem_citacao=true`. `[0]` nunca aponta para o último documento
 - [ ] Repetidas listadas uma vez, na ordem da 1ª aparição
-- [ ] Recusa (com variação de maiúsculas/espaços) → `recusou = true`, `citacoes = []`, mesmo com [n] no texto
+- [ ] Frase inteira com variações de caixa e espaços → recusa sem citações. Frase seguida de marcador ou de afirmação com [1] → análise normal, sem recusa, preservando [1] se válida
 - [ ] Sem citação válida e sem recusa → `sem_citacao = true`; texto vazio → `sem_citacao = true`
 - [ ] Gate check passes: quick
 - [ ] Test count: ≥ 8 tests pass
@@ -171,7 +174,7 @@ T8 ──→ T9 ──→ T10
 **Done when**:
 - [ ] Caso conhecido: 4 citações válidas, notas 3, 2, 1, não julgada → precisão 50,0; não julgadas 25,0
 - [ ] Execução sem nenhuma citação válida → precisão null, sem divisão por zero nem 100% artificial
-- [ ] `recusas_fora_dominio` formatado `x/10`; `custo_usd = 0` para slug terminado em `:free`
+- [ ] `recusas_fora_dominio` usa `x/10`. Nove recusas exatas e uma frase seguida de afirmação dão 9/10. Conferir custo zero com variante `:free` e excluir índices inválidos do denominador da precisão
 - [ ] Fixture com exatamente 10 perguntas sem relação com controle externo
 - [ ] Gate check passes: quick
 - [ ] Test count: ≥ 4 tests pass
@@ -193,6 +196,7 @@ T8 ──→ T9 ──→ T10
 
 **Done when**:
 - [ ] Mini-corpus + LLM falso que cita [1] e [3] → `citacoes` com os documentos 1 e 3 da busca, `documentos` com 5
+- [ ] Com dois documentos, o prompt só contém 1 e 2. Resposta com `[1, 3][2]` é analisada sem acesso à posição ausente
 - [ ] Busca vazia → recusa e 0 chamadas ao LLM; `modelo_llm = None`
 - [ ] Avaliação passa documentos_preparados e não executa outra recuperação; a ordem usada no prompt coincide com a identidade calculada antes da geração
 - [ ] permitir_fallback=false chega ao cliente; padrão do atendimento continua true
@@ -215,7 +219,7 @@ T8 ──→ T9 ──→ T10
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Mini-corpus + LLM falso: `rag_respostas.jsonl` e `rag_metricas.csv` com as colunas da spec
+- [ ] Mini-corpus + LLM falso: JSONL em `data/revisoes/rag/` e métricas em `data/resultados/` com os campos da spec. Rodar duas vezes sem alterar o diretório de publicação
 - [ ] 429 na 3ª pergunta → 2 linhas gravadas, exit 2 e mensagem da spec; timeout/503 → exit 1 e mensagem de indisponibilidade; nenhuma falha chama o reserva
 - [ ] Mesma configuração retoma da 3ª pergunta, sem duplicar linhas; linha JSONL final interrompida é descartada sem perder as completas; métricas finais só após concluir o conjunto
 - [ ] Alterar max_tokens, raciocínio, prompt/contexto, recuperação, gabarito ou slug produz outro execucao_id; registros antigos não são tratados como respostas dessa execução
@@ -232,10 +236,10 @@ T8 ──→ T9 ──→ T10
 ### T8: Revisão manual (`--revisao`)
 
 **Effort**: medium
-**What**: Geração e leitura de `results/rag_revisao.csv`.
+**What**: Geração e leitura de `data/revisoes/rag/rag_revisao.csv`.
 **Where**: `src/projeto_b/avaliacao_rag.py`, `tests/integration/test_rag_revisao.py`
 **Depends on**: T7
-**Requirement**: RF12 (P1 Revisão 1, 2)
+**Requirement**: RF12 (P1 Revisão 1–3)
 
 **Tools**: MCP: NONE · Skill: NONE
 
@@ -256,7 +260,7 @@ T8 ──→ T9 ──→ T10
 
 **Effort**: medium
 **What**: Rodar `avaliar-rag` (principal) no JurisTCU até completar 60 perguntas; depois `--modelo-llm fallback`, cada rodada sem troca automática de modelo. Executar sem tráfego concorrente da API/outros processos. Com 1.000 req/dia e sem outras cargas, os dois cabem num dia.
-**Where**: `results/rag_respostas.jsonl`, `results/rag_metricas.csv`
+**Where**: `data/revisoes/rag/rag_respostas.jsonl` e `data/resultados/rag_metricas.csv`. Publicar somente `results/rag_metricas.csv`
 **Depends on**: T8
 **Requirement**: RF12, critério de aceite do RAG
 
@@ -265,6 +269,7 @@ T8 ──→ T9 ──→ T10
 **Done when**:
 - [ ] `rag_metricas.csv` com a linha do modelo principal e `recusas_fora_dominio`
 - [ ] Linhas principal/reserva com execucao_id distintos e n_g3=50; em cada execução, toda geração foi feita pelo slug alvo
+- [ ] Verificar que o texto sentinela de uma pergunta e de um documento não aparece nos arquivos publicados. Confirmar que respostas e cache permanecem ignorados pelo Git
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build
@@ -275,8 +280,8 @@ T8 ──→ T9 ──→ T10
 ### T10: Revisão humana das 30 respostas
 
 **Effort**: low
-**What**: `avaliar-rag --revisao` para a execução completa do principal; o usuário preenche fiel/citacoes_corretas; rodar de novo e versionar, preservando execucao_id nas respostas, revisão e métricas.
-**Where**: `results/rag_revisao.csv`, `results/rag_metricas.csv`
+**What**: Executar `avaliar-rag --revisao` para o principal. O usuário preenche as notas localmente. Rodar de novo, preservar o execucao_id e publicar apenas as métricas agregadas.
+**Where**: `data/revisoes/rag/rag_revisao.csv` e `data/resultados/rag_metricas.csv`. Versionar apenas `results/rag_metricas.csv`
 **Depends on**: T9
 **Requirement**: RF12 (revisão de 30)
 
@@ -284,7 +289,7 @@ T8 ──→ T9 ──→ T10
 
 **Done when**:
 - [ ] 30 linhas preenchidas pelo usuário (passo manual)
-- [ ] `pct_fiel` publicado em `rag_metricas.csv`
+- [ ] Percentuais de fidelidade e citações corretas publicados. Revisões individuais permanecem ignoradas e disponíveis para retomada local
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build
@@ -295,7 +300,7 @@ T8 ──→ T9 ──→ T10
 ## Parallel Execution Map
 
 ```
-Phase 1:  T1 ──→ T2        { T3 [P], T4 [P], T5 [P] }
+Phase 1:  T1 → T2        { T3 [P] → T4, T5 [P] }
 Phase 2:  T2, T3, T4 ──→ T6 ──→ T7 (+T5) ──→ T8
 Phase 3:  T8 ──→ T9 ──→ T10
 ```
@@ -321,7 +326,8 @@ Phase 3:  T8 ──→ T9 ──→ T10
 | ---- | ---------------------- | ------------- | ------ |
 | T1 | None | — | ✅ Match |
 | T2 | T1 | T1 → T2 | ✅ Match |
-| T3, T4, T5 | None | Phase 1 [P] | ✅ Match |
+| T3, T5 | None | Phase 1 [P] | ✅ Match |
+| T4 | T3 | T3 → T4 | ✅ Match |
 | T6 | T2, T3, T4 | T2, T3, T4 → T6 | ✅ Match |
 | T7 | T6, T5 | T6 → T7 (+T5) | ✅ Match |
 | T8 | T7 | T7 → T8 | ✅ Match |

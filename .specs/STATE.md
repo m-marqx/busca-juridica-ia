@@ -51,7 +51,8 @@
 - **Status**: active
 
 ### AD-007
-- **Decision**: O repositório é público desde o primeiro commit. Nenhum dado do JurisTCU, cache de embeddings, cache do LLM ou segredo entra no git. Só `.env.example` é versionado, e a revisão do dataset no Hugging Face fica fixada no código.
+- **Decision**: O repositório é público desde o primeiro commit. Nenhum dado do JurisTCU, cache de embeddings, cache do LLM ou segredo entra no git. Entre os arquivos de ambiente, só `.env.example` é versionado, e a revisão do dataset no Hugging Face fica fixada no código.
+- **Aplicação nas features 02–05**: gerar relatórios em `data/resultados/` e guardar respostas e revisões em `data/revisoes/`. `results/` contém referências publicadas. Apenas a etapa explícita de publicação copia agregados e metadados revisados. A reprodução lê as referências sem alterá-las.
 - **Reason**: Decisão do usuário (repositório público já) e restrições de dados do PRD.
 - **Trade-off**: Quem clonar precisa baixar os dados e gerar ou baixar os embeddings.
 - **Scope**: todas as features

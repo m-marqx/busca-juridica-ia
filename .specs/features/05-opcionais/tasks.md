@@ -62,7 +62,7 @@ T4 ──→ T5
 ### Phase 3: Interface (Sequential)
 
 ```
-T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
+T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 ```
 
 ---
@@ -105,7 +105,8 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 **Done when**:
 - [ ] `ano_de > ano_ate` → 422; área desconhecida → 200 vazio
 - [ ] `/filtros` com distintos ordenados e anos min/max; `/modelos` com `exige_chave` e `disponivel`
-- [ ] `/perguntar` com filtro que elimina tudo → recusa sem LLM
+- [ ] Registro inativo com identidade preservada, tabela ausente ou credencial da Jina ausente → `disponivel=false`. Lexical continua disponível
+- [ ] `/perguntar` com filtro que elimina tudo → recusa sem LLM. Com dois resultados, confirmar a ordem do prompt e da lista de documentos. `[1, 3][2]` só produz fontes 1 e 2, com uma inválida
 - [ ] Mesma instância da API: /filtros e /modelos recebem novos dados/modelos após ingestão e removem a disponibilidade invalidada, sem restart; antes da carga retornam 503 dados ainda não ingeridos
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 6 tests pass
@@ -126,7 +127,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 **Tools**: MCP: Context7 (sentence-transformers CrossEncoder) · Skill: NONE
 
 **Done when**:
-- [ ] Cross-encoder falso com scores conhecidos → ordem esperada; só os 50 primeiros entram
+- [ ] Cross-encoder falso com scores conhecidos recebe no máximo 50 documentos. Empate usa documento_id crescente e o corte final ocorre após pontuação
 - [ ] Lista com 7 documentos → reordena os 7
 - [ ] Gate check passes: quick
 - [ ] Test count: ≥ 3 tests pass
@@ -139,16 +140,18 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 ### T4: Rerank na híbrida, na API e na avaliação
 
 **Effort**: high
-**What**: `hibrida(..., rerank=True)`, parâmetro `rerank` em `/buscar`, modo `hibrida+rerank` em `avaliar` e na `comparacao.md`.
-**Where**: `src/projeto_b/busca.py`, `api.py`, `avaliacao.py`, `tests/integration/test_rerank_integrado.py`
+**What**: Integrar `hibrida(..., rerank=True)`, validação de `/buscar`, `avaliar --rerank` e comparativo por grupo. Preservar a reprodução padrão sem rerank.
+**Where**: `src/projeto_b/busca.py`, `api.py`, `avaliacao.py`, `__main__.py`, `tests/integration/test_rerank_integrado.py`
 **Depends on**: T2, T3
-**Requirement**: RF15 (AC 2–4)
+**Requirement**: RF15 (AC 1–6)
 
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] `/buscar?rerank=true` usa a reordenação (cross-encoder falso); padrão `false`
-- [ ] `metricas.csv`/`latencia.csv` do mini-corpus têm `hibrida+rerank`
+- [ ] Testar o caminho completo com k=1, filtros e 51 elegíveis. O falso cross-encoder recebe exatamente os primeiros 50 do RRF filtrado, o 50º vence, o 51º fica fora. Confirmar também lista com menos de 50 e lista vazia
+- [ ] Modo omitido aceita rerank. Lexical ou densa com rerank=true → 422 sem carregar o modelo. Resposta traz o indicador efetivo e padrão false
+- [ ] `avaliar` sem opção reproduz a grade base sem carregar o modelo. Com `--rerank` há três linhas adicionais em métricas e uma em latência global. Conferir seis chaves no relatório por grupo com n de cada fixture
+- [ ] Tempos sintéticos distintos por grupo comprovam os três deltas de p95 e nDCG@10, inclusive negativos. Consultas desencontradas ou grupo ausente impedem publicação
 - [ ] Cross-encoder indisponível → 503 só com `rerank=true`
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 4 tests pass
@@ -161,15 +164,15 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 ### T5: Medição real do rerank
 
 **Effort**: medium
-**What**: avaliar no JurisTCU com rerank; versionar ganho/p95. Medir também consultas com um filtro seletivo e um amplo, registrando configuração e latência da busca exata filtrada separadamente em results/latencia_filtros.csv.
-**Where**: `results/`
+**What**: Rodar `avaliar --rerank` no JurisTCU. Medir também filtros seletivo e amplo em `data/resultados/latencia_filtros.csv`. Publicar só os agregados revisados.
+**Where**: `data/resultados/` e `results/`
 **Depends on**: T4
 **Requirement**: RF15, Success Criteria
 
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Ganho de nDCG@10 e p95 adicional publicados em `comparacao.md`
+- [ ] `latencia_por_grupo.csv` publicado com seis linhas e n=50 em cada uma. `comparacao.md` traz os três pares de deltas de nDCG@10 e p95 adicional em ms
 - [ ] Latência com filtros publicada separadamente, com filtros usados, modo, modelo, n, p50_ms e p95_ms; a medição padrão sem filtros não é substituída por ela
 - [ ] Gate check passes: build
 
@@ -189,7 +192,8 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 **Tools**: MCP: Context7 (Next.js, Playwright) · Skill: `frontend-design`
 
 **Done when**:
-- [ ] e2e: busca mostra resultados na ordem da API; 422 interceptado mostra `detail`
+- [ ] e2e: busca mostra resultados em ordem. Cobrir 422 usando a lista real de validação do FastAPI, mensagem junto ao campo, 503 textual e formato desconhecido sem quebra
+- [ ] e2e: modelo indisponível desabilitado. Trocar de híbrida para lexical ou densa desmarca e desabilita rerank, sem enviar combinação inválida
 - [ ] e2e: navegação só por teclado envia a busca; campos com `<label>`
 - [ ] Gate check passes: UI
 - [ ] Test count: ≥ 3 e2e tests pass
@@ -205,13 +209,13 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 **What**: `app/perguntar/page.tsx` com `[n]` → âncora para o cartão; recusa como aviso.
 **Where**: `web/app/perguntar/page.tsx`, `web/components/Resposta.tsx`, `web/e2e/perguntar.spec.ts`
 **Depends on**: T6
-**Requirement**: RF16 (AC 3, 4)
+**Requirement**: RF16 (AC 2–5), RF17 (AC 7)
 
 **Tools**: MCP: NONE · Skill: `frontend-design`
 
 **Done when**:
-- [ ] e2e: resposta interceptada com [2] → clique leva ao cartão `#doc-2`
-- [ ] e2e: recusa aparece como aviso; 503 mostra "LLM indisponível"
+- [ ] e2e: confirmar filtros enviados e links para `[2]`, `[1, 2]` e `[1][2]`. Com duas fontes, `[1, 3][2]` oferece links 1 e 2, nenhum link 3 e nenhum cartão duplicado
+- [ ] e2e: recusa em aviso, 503 textual, 422 com lista de erros associada ao campo, formato desconhecido com aviso geral. Conferir rótulos, teclado e contraste AA nas duas páginas
 - [ ] Gate check passes: UI
 - [ ] Test count: ≥ 3 e2e tests pass
 
@@ -223,7 +227,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 ### T8: Serviço `web` no Compose
 
 **Effort**: medium
-**What**: `web/Dockerfile` e serviço com `profiles: ["ui"]`; `NEXT_PUBLIC_API_URL` no `.env.example`.
+**What**: `web/Dockerfile` e serviço no perfil `ui` com `NEXT_PUBLIC_API_URL` no `.env.example` e repasse explícito no build.
 **Where**: `web/Dockerfile`, `docker-compose.yml`, `.env.example`
 **Depends on**: T7
 **Requirement**: RF16 (AC 6)
@@ -232,6 +236,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 
 **Done when**:
 - [ ] `docker compose --profile ui up -d` → `http://localhost:3000` busca na API real
+- [ ] Recompilar com outra porta da API e conferir o destino efetivo da requisição no navegador
 - [ ] `docker compose up -d` sem perfil não sobe `web`
 - [ ] Gate check passes: build
 
@@ -243,9 +248,9 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 ### T9: Demonstração na interface
 
 **Effort**: low
-**What**: Regravar `docs/demo.gif` na interface e atualizar o README.
+**What**: Regravar `docs/demo.gif` na interface com dados sintéticos e atualizar o README com os comandos e a tabela estendida.
 **Where**: `docs/demo.gif`, `README.md`
-**Depends on**: T8
+**Depends on**: T8, T5
 **Requirement**: Success Criteria
 
 **Tools**: MCP: navegador · Skill: NONE
@@ -264,7 +269,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 ```
 Phase 1:  T1 ──→ T2 ──→ T4 (+T3)        T3 [P]
 Phase 2:  T4 ──→ T5
-Phase 3:  T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
+Phase 3:  T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 ```
 
 ---
@@ -295,7 +300,7 @@ Phase 3:  T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9
 | T6 | T2 | T2 → T6 | ✅ Match |
 | T7 | T6 | T6 → T7 | ✅ Match |
 | T8 | T7 | T7 → T8 | ✅ Match |
-| T9 | T8 | T8 → T9 | ✅ Match |
+| T9 | T8, T5 | T8 → T9 (+T5) | ✅ Match |
 
 ## Test Co-location Validation
 
