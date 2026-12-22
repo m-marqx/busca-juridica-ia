@@ -104,7 +104,8 @@ def main(argv: list[str] | None = None) -> int:
     gasto.add_argument("--confirmar", action="store_true", help="jina: gera, gastando tokens")
     p.set_defaults(fn=_embeddar, banco=False)
     p = sub.add_parser(
-        "avaliar", help="grava metricas.csv, latencia.csv e avisos.txt em data/resultados/"
+        "avaliar",
+        help="grava metricas.csv, latencia.csv, comparacao.md e avisos.txt em data/resultados/",
     )
     p.add_argument(
         "--modelos",
