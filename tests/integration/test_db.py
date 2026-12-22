@@ -71,3 +71,24 @@ def test_vetor_numpy_grava_e_volta_como_vector(db):
         lido = conn.scalar(text("SELECT vetor FROM emb_e5_base WHERE trecho_id = 'd1:0'"))
     assert isinstance(lido, Vector)
     np.testing.assert_array_equal(lido.to_numpy(), vetor)
+
+
+def test_conexao_aberta_antes_da_extensao_aceita_vetores_depois(sem_esquema, db, monkeypatch):
+    eng = db_mod.engine()
+    pid = text("SELECT pg_backend_pid()")
+    with eng.connect() as conn:
+        antes = conn.scalar(pid)
+        assert conn.scalar(text("SELECT to_regtype('vector')")) is None
+    with db.begin() as outro_processo:
+        db_mod.criar_esquema(outro_processo)
+
+    with eng.connect() as conn:
+        assert conn.scalar(pid) == antes
+        consulta = text("SELECT vector_dims(CAST(:v AS vector))")
+        assert conn.scalar(consulta, {"v": np.ones(3, dtype=np.float32)}) == 3
+
+    with monkeypatch.context() as mp:
+        mp.setattr(db_mod.TypeInfo, "fetch", lambda *a: pytest.fail("catálogo lido de novo"))
+        with eng.connect() as conn:
+            assert conn.scalar(pid) == antes
+    eng.dispose()

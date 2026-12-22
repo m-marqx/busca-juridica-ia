@@ -1,3 +1,4 @@
+import functools
 import hashlib
 import json
 import sys
@@ -783,6 +784,31 @@ def test_consultas_simultaneas_carregam_o_modelo_uma_vez(consultas):
 
     assert not segunda_carga.is_set()
     assert consultas.textos_gpu == [["query: um"], ["query: um"]]
+
+
+def test_consultas_simultaneas_carregam_o_modelo_da_cpu_uma_vez(monkeypatch):
+    cod, cargas, segunda_carga = Codificador(), [], threading.Event()
+
+    def carregar(slug, dispositivo):
+        cargas.append((slug, dispositivo))
+        if len(cargas) > 1:
+            segunda_carga.set()
+        segunda_carga.wait(0.3)  # dá tempo de a outra thread carregar também, se puder
+        return cod
+
+    monkeypatch.setattr(embeddings, "_carregar", carregar)
+    cache_vazio = functools.cache(embeddings._modelo.__wrapped__)
+    monkeypatch.setattr(embeddings, "_modelo", cache_vazio)
+    threads = [
+        threading.Thread(target=codificar_consulta, args=("e5-base", "um")) for _ in range(2)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert cargas == [("e5-base", "cpu")]
+    assert cod.chamadas == [["query: um"], ["query: um"]]
 
 
 @pytest.mark.parametrize("argumentos", [(), ("cpu",)])

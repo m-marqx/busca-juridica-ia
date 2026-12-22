@@ -81,13 +81,13 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 **Tools**: MCP: Context7 (FastAPI lifespan, CORSMiddleware, exception handlers) · Skill: NONE
 
 **Done when**:
-- [ ] `/saude` 200 com banco; 503 com engine apontando para porta fechada, sem a URL na resposta
-- [ ] Aplicação inicia com esquema ausente: /saude 200 e /docs acessível; nenhum acesso a modelo_emb no lifespan
-- [ ] A pré-carga pede o bge-m3 com `dispositivo="cuda"`; se ela falhar, a API continua no ar
-- [ ] Duas cargas simultâneas do mesmo modelo na CPU carregam uma vez só
-- [ ] Conexão do pool aberta antes da extensão `vector` existir aceita vetores depois da primeira ingestão
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 2 tests pass
+- [x] `/saude` 200 com banco; 503 com engine apontando para porta fechada, sem a URL na resposta
+- [x] Aplicação inicia com esquema ausente: /saude 200 e /docs acessível; nenhum acesso a modelo_emb no lifespan
+- [x] A pré-carga pede o bge-m3 com `dispositivo="cuda"`; se ela falhar, a API continua no ar
+- [x] Duas cargas simultâneas do mesmo modelo na CPU carregam uma vez só
+- [x] Conexão do pool aberta antes da extensão `vector` existir aceita vetores depois da primeira ingestão
+- [x] Gate check passes: full
+- [x] Test count: ≥ 2 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(api): app skeleton with health check`

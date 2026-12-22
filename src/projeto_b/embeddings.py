@@ -31,6 +31,8 @@ _gpu_consultas: dict[str, Any] = {}
 # Sem ela, duas threads carregariam o modelo duas vezes na GPU, e a que falha não conseguiria
 # liberar a memória enquanto a outra ainda usa o modelo.
 _trava_gpu = threading.Lock()
+# functools.cache não impede que duas primeiras chamadas simultâneas carreguem o modelo da CPU.
+_trava_cpu = threading.Lock()
 
 
 class CacheIncompativel(Exception):
@@ -160,7 +162,9 @@ def codificar_consulta(slug: str, texto: str, dispositivo: str = "cpu") -> np.nd
             vetor = _consulta_na_gpu(slug, entrada)
         if vetor is not None:
             return vetor
-    return _modelo(slug).encode([entrada], normalize_embeddings=True)[0]
+    with _trava_cpu:
+        modelo = _modelo(slug)
+    return modelo.encode([entrada], normalize_embeddings=True)[0]
 
 
 def _ler_cache(cache: Path, slug: str, identidade: dict) -> dict[str, np.ndarray]:

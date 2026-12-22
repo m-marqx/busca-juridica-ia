@@ -7,15 +7,21 @@ import httpx2
 import numpy as np
 import openai
 import pytest
-from sqlalchemy import create_engine, make_url, text
+from fastapi.testclient import TestClient
+from sqlalchemy import Connection, create_engine, make_url, text
 
-from projeto_b import config, dados, dispositivos, embeddings, ingestao, jina, llm
+from projeto_b import api, config, dados, dispositivos, embeddings, ingestao, jina, llm
 from projeto_b import db as db_mod
 from projeto_b.modelos import MODELOS
 
 BANCO_TESTE = "projeto_b_test"
 MINI = Path(__file__).parents[1] / "fixtures" / "mini"
 ARTIGO = Path(__file__).parents[2] / "results" / "artigo.csv"
+
+
+def _apagar_esquema(conn: Connection) -> None:
+    assert conn.engine.url.database == BANCO_TESTE  # nunca apagar o esquema do banco de dev
+    conn.exec_driver_sql("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
 
 
 @pytest.fixture(scope="session")
@@ -36,9 +42,8 @@ def url_teste() -> str:
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("DATABASE_URL", url_str)
         eng = db_mod.engine()
-        assert eng.url.database == BANCO_TESTE  # nunca apagar o esquema do banco de dev
         with eng.begin() as conn:
-            conn.exec_driver_sql("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
+            _apagar_esquema(conn)
             db_mod.criar_esquema(conn)
         eng.dispose()
     return url_str
@@ -65,6 +70,17 @@ def db(url_teste, monkeypatch):
         db_mod.criar_esquema(conn)
     yield eng
     eng.dispose()
+
+
+@pytest.fixture
+def sem_esquema(db):
+    """Banco de teste sem tabelas nem extensões, como antes da primeira ingestão."""
+    with db.begin() as conn:
+        _apagar_esquema(conn)
+    yield
+    with db.begin() as conn:
+        _apagar_esquema(conn)
+        db_mod.criar_esquema(conn)
 
 
 def vetor_falso(texto: str, dim: int = 768) -> np.ndarray:
@@ -137,6 +153,14 @@ def mini(db, tmp_path, monkeypatch):
         codificadores=codificadores,
         vetor=vetor_falso,
     )
+
+
+@pytest.fixture
+def cliente_api(mini):
+    """Cliente da API no banco de teste, com a pré-carga (no codificador falso) já terminada."""
+    with TestClient(api.app) as cliente:
+        api.app.state.pre_carga.join()
+        yield cliente
 
 
 @pytest.fixture

@@ -5,6 +5,7 @@ description = "Busca lexical, densa e híbrida sobre o JurisTCU"
 requires-python = "==3.12.*"
 dependencies = [
     "bm25s>=0.3.17",
+    "fastapi>=0.168.4",
     "httpx>=0.29.0",
     "huggingface-hub>=2.8.0",
     "ir-measures>=0.4.3",
@@ -17,6 +18,7 @@ dependencies = [
     "sentence-transformers>=6.3.0",
     "sqlalchemy>=2.1.10",
     "torch>=2.16.0",
+    "uvicorn[standard]>=0.58.0",
 ]
 
 [build-system]
