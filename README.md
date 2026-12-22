@@ -2,7 +2,7 @@
 
 Buscador da jurisprudência selecionada do Tribunal de Contas da União que entende perguntas em linguagem natural e responde citando os acórdãos usados. A qualidade da busca é medida com o gabarito público do [JurisTCU](https://huggingface.co/datasets/LeandroRibeiro/JurisTCU) e comparada com os resultados publicados no [artigo do dataset](https://arxiv.org/abs/2503.08379).
 
-> **Status:** em desenvolvimento. As features 01 e 02 estão implementadas. Falta confirmar a revisão humana das notas da [revisão do gabarito](#revisão-manual-do-gabarito), que foram atribuídas por um LLM. As specs estão em [`.specs/`](.specs/).
+> **Status:** em desenvolvimento. As features 01, 02 e 03 estão implementadas. Falta confirmar a revisão humana das notas da [revisão do gabarito](#revisão-manual-do-gabarito), que foram atribuídas por um LLM, e falta a [revisão humana das respostas do RAG](#revisão-manual-das-respostas). As specs estão em [`.specs/`](.specs/).
 
 ## O que vai ter
 
@@ -129,6 +129,37 @@ Preencha `nota_manual` com 0 a 3, sem mudar as outras colunas, e rode o mesmo co
 Na revisão publicada em [`results/avisos.txt`](results/avisos.txt), 74 das 184 notas são positivas (40,2%). O número vale só para a busca lexical, a de menor Judged@10, nas 20 consultas sorteadas.
 
 **Essas notas foram atribuídas por um LLM (Claude Opus 5.6), a pedido do autor, e a revisão humana ainda não está confirmada.** Elas são separadas das notas do JurisTCU, que o artigo descreve como geradas pelo GPT-4 e revisadas por um especialista. As métricas deste projeto usam só as notas do JurisTCU.
+
+## Perguntas com resposta citada (RAG)
+
+`rag.responder` busca cinco documentos, pede a resposta a um LLM gratuito do [OpenRouter](https://openrouter.ai/) e devolve o texto com as citações `[n]` ligadas aos acórdãos. Se os documentos não sustentam uma resposta, devolve uma recusa fixa. O endpoint HTTP vem na feature 04.
+
+A busca é a densa com bge-m3. A pergunta é codificada na GPU quando a CUDA funciona, e na CPU quando não: 9,3 ms contra 61,6 ms por consulta (p50) em uma RTX 3070. As duas recuperaram os mesmos cinco documentos nas 60 perguntas da avaliação.
+
+> **Privacidade:** a pergunta e os trechos recuperados vão para o provedor do modelo no OpenRouter, que pode registrar o conteúdo nas variantes gratuitas. Não envie dados pessoais nem sigilosos.
+
+Defina `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` e, para ter um reserva, `OPENROUTER_MODEL_FALLBACK`, como em [`.env.example`](.env.example). Só identificadores terminados em `:free` são aceitos. O reserva entra quando o principal responde 429 ou 5xx, demora mais de 60 s ou perde a conexão.
+
+### Avaliar as respostas
+
+```
+uv run python -m projeto_b avaliar-rag
+uv run python -m projeto_b avaliar-rag --modelo-llm fallback
+```
+
+O comando responde as 50 consultas do G3 e [10 perguntas fora do domínio](tests/fixtures/fora_dominio.json) com um só modelo, sem trocar para o reserva. Cada resposta é gravada ao chegar em `data/revisoes/rag/`. Se o limite do modelo acabar, ele para com código 2, e rodar de novo continua de onde parou. As métricas saem em `data/resultados/rag_metricas.csv`.
+
+| Modelo | Precisão das citações | Citações não julgadas | Respostas sem citação | Recusas no G3 | Recusas fora do domínio |
+| ------ | ---: | ---: | ---: | ---: | ---: |
+| `nvidia/nemotron-3.5-super-vl:free` | 77,8% | 21,0% | 0,0% | 0,0% | 10/10 |
+
+- **Precisão das citações** é a parte das citações cujo documento tem nota 2 ou 3 no gabarito. Um documento que ninguém julgou conta como errado, então o número tende a subestimar a qualidade.
+- **A métrica não lê a resposta.** Ela diz se o documento citado é relevante para a pergunta, não se ele sustenta a frase. Isso depende da revisão manual.
+- Rodada de 2026-12-22, com consultas na GPU. Tabela completa: [`rag_metricas.csv`](results/rag_metricas.csv).
+
+### Revisão manual das respostas
+
+`avaliar-rag --revisao` sorteia 30 respostas do G3 e grava em `data/revisoes/rag/` a planilha `rag_revisao.csv` e um arquivo `.md` com os documentos que o modelo recebeu. Preencha `fiel` e `citacoes_corretas` com `s` ou `n` e rode o mesmo comando de novo: os percentuais entram em `rag_metricas.csv`. **Essa revisão ainda não foi feita.**
 
 ## Resultados
 

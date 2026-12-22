@@ -19,6 +19,7 @@ results/*
 !results/jina_uso.json
 !results/latencia.csv
 !results/metricas.csv
+!results/rag_metricas.csv
 !results/truncamento_bge-m3.csv
 !results/truncamento_e5-base.csv
 !results/truncamento_jina.csv
