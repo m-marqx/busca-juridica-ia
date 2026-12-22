@@ -1,6 +1,6 @@
 # 03 — RAG com citações verificáveis — Specification
 
-**Status**: Implementada e verificada (2026-12-22). Pendente: notas da T10 (passo do usuário) e a rodada do modelo reserva, parada em 3 de 60 por limite do provedor
+**Status**: Implementada e verificada (2026-12-22). Pendente: notas da T10 (passo do usuário)
 **PRD**: RF11, RF12; critério de aceite "precisão das citações do RAG reportada e recusa correta em 10 perguntas fora do domínio"
 **Depends on**: 02-comparacao-modelos (busca densa com bge-m3, AD-011)
 **Scope**: Complex (LLM externo com limite de uso, avaliação parcialmente manual)
@@ -32,7 +32,7 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 | Assumption / decision | Chosen default | Rationale | Confirmed? |
 | --------------------- | -------------- | --------- | ---------- |
 | Cliente do LLM | SDK `openai` com `base_url="https://openrouter.ai/api/v1"` e `OPENROUTER_API_KEY` | Decisão do usuário | y |
-| Modelos | Variantes `:free` escolhidas em `OPENROUTER_MODEL` e `OPENROUTER_MODEL_FALLBACK`. Conferir Nemotron 3.5 Super VL e GLM 5.3 em `GET /api/v1/models` na T1 e validar o identificador antes de cada uso | Evitar chamadas pagas após mudanças de configuração | y (slugs confirmados em 2026-12-21: `nvidia/nemotron-3.5-super-vl:free` e `z-ai/glm-5.3:free`) |
+| Modelos | Variantes `:free` escolhidas em `OPENROUTER_MODEL` e `OPENROUTER_MODEL_FALLBACK`. Conferir Nemotron 3.5 Super VL e GLM 5.3 em `GET /api/v1/models` na T1 e validar o identificador antes de cada uso | Evitar chamadas pagas após mudanças de configuração | y (slugs confirmados em 2026-12-21: `nvidia/nemotron-3.5-super-vl:free` e `z-ai/glm-5.3:free`; reserva trocado pelo usuário em 2026-12-22 para `nvidia/nemotron-3-ultra-550b-a55b:free`, AD-014) |
 | Recuperação | Busca densa com bge-m3, até 5 documentos. Híbrida e e5-base só como escolha explícita | AD-011; PRD: "5 melhores documentos" | y |
 | Dispositivo da consulta | GPU quando a CUDA é utilizável, com volta para a CPU. Só o caminho do RAG pede a GPU; `avaliar` continua na CPU. O dispositivo não entra no `execucao_id`, porque os documentos recuperados já entram, mas é registrado junto da rodada publicada | AD-011; protocolo publicado da feature 02 | y |
 | Tamanho do contexto | Enunciado completo + primeiras 300 palavras do excerto por documento | Limita o prompt a poucos milhares de tokens | n (aplicado) |
@@ -183,7 +183,7 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 | RF11 (cliente, cache, fallback) | P1: Cliente LLM | Execute | Verified |
 | RF12 (precisão, fora do domínio) | P1: Avaliação | Execute | Verified |
 | RF12 (revisão de 30) | P1: Revisão manual | Execute | Código verificado; notas humanas pendentes |
-| RF12 (modelo reserva) | P2: Modelo reserva | Execute | Código verificado; rodada real parada em 3 de 60 |
+| RF12 (modelo reserva) | P2: Modelo reserva | Execute | Verified |
 
 **Coverage:** 6 total, 6 mapped to tasks, 0 unmapped.
 
@@ -192,5 +192,5 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 ## Success Criteria
 
 - [x] Precisão das citações reportada para o modelo principal: 77,8%.
-- [x] Recusa em 10/10 perguntas fora do domínio (meta; o valor real é publicado de qualquer jeito): 10/10 no principal.
+- [x] Recusa em 10/10 perguntas fora do domínio (meta; o valor real é publicado de qualquer jeito): 10/10 nos dois modelos.
 - [ ] 30 respostas revisadas à mão com `pct_fiel` publicado.

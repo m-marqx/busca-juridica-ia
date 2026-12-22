@@ -18,6 +18,7 @@
 - **Scope**: features 03-rag, 04-api-entrega
 - **Date**: 2026-12-20
 - **Status**: active
+- **Ver também**: AD-014 troca o modelo reserva
 
 ### AD-003
 - **Decision**: PostgreSQL 16 com pgvector é o único banco: documentos, trechos, tsvector, vetores e gabarito ficam nele. Cada modelo de embedding tem sua própria tabela `emb_<slug>` com `vector(<dim>)` e índice HNSW por cosseno.
@@ -116,12 +117,20 @@
 - **Date**: 2026-12-22
 - **Status**: active
 
+### AD-014
+- **Decision**: O modelo reserva do RAG passa a ser o `nvidia/nemotron-3-ultra-550b-a55b:free`, no lugar do `z-ai/glm-5.3:free`. O principal continua o `nvidia/nemotron-3.5-super-vl:free`.
+- **Reason**: Decisão do usuário (2026-12-22). O GLM respondeu 3 de 60 perguntas em 12 tentativas, por limite do provedor. O Nemotron 3 Ultra respondeu as 60 sem 429, com 81,1% de precisão das citações e 10/10 recusas fora do domínio.
+- **Trade-off**: Os dois modelos são da NVIDIA, então uma falha comum pode atingir os dois. A entrada de parâmetros do GLM em `llm.py` fica, para quem quiser escolhê-lo. O principal não foi trocado, embora o reserva tenha precisão um pouco maior: a revisão manual da T10 é das respostas do principal.
+- **Scope**: features 03-rag, 04-api-entrega
+- **Date**: 2026-12-22
+- **Status**: active
+
 ## Handoff
 
-- **Feature**: `.specs/features/03-rag`: T1–T8 e T11 concluídas. T9: principal publicado; o reserva parou em 3 de 60 por limite do provedor. T10: planilha gerada, notas do usuário pendentes.
+- **Feature**: `.specs/features/03-rag`: T1–T9 e T11 concluídas. T10: planilha gerada, notas do usuário pendentes.
 - **Phase / Task**: Execute concluído; Verifier PASS (`.specs/features/03-rag/validation.md`).
-- **Completed**: de `0f2803d` (spec alinhada ao AD-011) ao commit que fecha estes documentos, com um commit por task e um complementar na T7 e na T8. Decisões novas: AD-012 e AD-013.
-- **Resultados** (`results/rag_metricas.csv`): `nvidia/nemotron-3.5-super-vl:free`, 77,8% de precisão das citações, 21,0% não julgadas, 0,0% sem citação, 0,0% de recusa no G3 e 10/10 recusas fora do domínio.
+- **Completed**: de `0f2803d` (spec alinhada ao AD-011) ao commit que fecha estes documentos, com um commit por task e um complementar na T7 e na T8. Decisões novas: AD-012, AD-013 e AD-014.
+- **Resultados** (`results/rag_metricas.csv`): `nvidia/nemotron-3.5-super-vl:free`, 77,8% de precisão das citações, 21,0% não julgadas, 0,0% sem citação, 0,0% de recusa no G3 e 10/10 recusas fora do domínio. Reserva `nvidia/nemotron-3-ultra-550b-a55b:free`: 81,1%, 18,9%, 0,0%, 0,0% e 10/10.
 - **Validation**: build gate verde com 820 testes (537 unitários, 283 de integração). O CI não rodou, porque o branch não está no remoto.
 - **O que a feature 04 precisa saber**:
   - **Interface.** `rag.responder(conn, pergunta, ...)` devolve `RespostaRAG`. Passe uma conexão sem transação aberta: `recuperar_documentos` abre e fecha a dela, para não prender uma transação durante a chamada ao LLM. O atendimento usa `permitir_fallback=True`.
@@ -129,7 +138,7 @@
   - **GPU.** `busca.densa` só usa a GPU com `dispositivo="cuda"` (AD-013). Consultas simultâneas na GPU passam uma de cada vez por uma trava. A carga do modelo na CPU (`_modelo`) não tem trava: com threads, carregue-o na partida.
   - **Tempo de resposta.** O timeout de 60 s vale por leitura, não para a chamada inteira. O intervalo mínimo de 4 s entre chamadas ao LLM vale para o processo inteiro, então pedidos simultâneos esperam.
   - **Erros do LLM.** `LLMIndisponivel.status` traz o código da última tentativa, ou `None` em timeout e perda de conexão. A API traduz para 503.
-  - **Reserva.** Em 2026-12-22 o GLM respondeu 3 perguntas e deu 429 em quase todas as outras chamadas, por limite do provedor. Como reserva, ele falharia na maior parte do tempo. O fallback está testado com cliente falso, não com o serviço real.
+  - **Reserva.** É o `nvidia/nemotron-3-ultra-550b-a55b:free` (AD-014), da mesma empresa do principal. Ele completou a avaliação sem 429, mas a troca automática do principal para ele só foi testada com cliente falso.
   - **Arquivos lidos em execução.** `avaliar-rag` lê `tests/fixtures/fora_dominio.json`; uma imagem Docker sem `tests/` não roda esse comando.
   - **avisos.txt.** `avaliar` reescreve o arquivo inteiro; rode `avaliar-rag` depois dele.
   - **Ambiente CUDA e caches.** `data/`, `.env` e `.venv-cuda` não acompanham um worktree novo. Copie `data/raw/` e `data/cache/` deste worktree. O README, seção "GPU NVIDIA (opcional)", recria o ambiente. O `data/revisoes/julgados/` da feature 02 fica só no worktree dela.
@@ -140,7 +149,6 @@
 - **Next step**: feature 04-api-entrega, a partir deste branch.
 - **Pendente do usuário**:
   - **T10 da feature 03.** Preencher `fiel` e `citacoes_corretas` com `s` ou `n` em `data/revisoes/rag/rag_revisao.csv`, lendo `rag_revisao_ea164064d6cb0218f.md` na mesma pasta. Depois, no ambiente da rodada e com `OPENROUTER_MODEL=nvidia/nemotron-3.5-super-vl:free`, rodar `avaliar-rag --revisao` de novo e copiar `data/resultados/rag_metricas.csv` para `results/`. As notas não podem ser atribuídas por LLM.
-  - **Modelo reserva da feature 03.** Decidir se o `nvidia/nemotron-3-ultra-550b-a55b:free` substitui o GLM. O usuário pediu o teste em 2026-12-22, e ele completou as 60 perguntas sem 429 (números na T9 de `tasks.md`). Se sim: trocar o reserva no AD-002, em `.env.example` e nas specs, copiar `data/resultados/rag_metricas.csv` para `results/`, acrescentar a linha no README e fechar a T9. Se não: repetir `avaliar-rag --modelo-llm fallback` com o GLM, que continua da 4ª pergunta, e tirar a linha `e34771321071ba68a` antes de copiar o CSV para `results/`, inclusive na T10.
   - **T14 da feature 02.** Dizer se revisou pessoalmente as 184 notas de `r4e3a9dde117b29bd`, atribuídas por um LLM (Claude Opus 5.6) a pedido do autor. O arquivo fica em `data/revisoes/julgados/` do worktree `02-comparacao-modelos-855555`. Se sim, registrar a revisão do autor ao lado da origem por LLM e marcar a caixa aberta da T14. Se não, registrar que a revisão foi só por LLM. Se alguma nota mudar, rodar lá `avaliar --modelos e5-base,bge-m3,jina --hnsw --revisao`, copiar `avisos.txt` para `results/` e repor a última linha, com a origem das notas, que é escrita à mão.
 - **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env`). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo nesse banco.
 - **Uncommitted files**: none
