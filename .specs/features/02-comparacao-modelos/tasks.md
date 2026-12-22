@@ -80,10 +80,10 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Caso [A,B,C] + [C,A,D], k=60 → [A, C, B, D] com scores 1/61+1/62, 1/63+1/61, 1/62, 1/63
-- [ ] Empate desempatado por id; lista vazia → `[]`; uma lista só → mesma ordem
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 4 tests pass
+- [x] Caso [A,B,C] + [C,A,D], k=60 → [A, C, B, D] com scores 1/61+1/62, 1/63+1/61, 1/62, 1/63
+- [x] Empate desempatado por id; lista vazia → `[]`; uma lista só → mesma ordem
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 4 tests pass
 
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(busca): add reciprocal rank fusion`
