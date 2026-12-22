@@ -2,7 +2,7 @@
 
 Buscador da jurisprudência selecionada do Tribunal de Contas da União que entende perguntas em linguagem natural e responde citando os acórdãos usados. A qualidade da busca é medida com o gabarito público do [JurisTCU](https://huggingface.co/datasets/LeandroRibeiro/JurisTCU) e comparada com os resultados publicados no [artigo do dataset](https://arxiv.org/abs/2503.08379).
 
-> **Status:** em desenvolvimento. As features 01 e 02 estão implementadas, e falta a revisão manual do gabarito, que é um passo humano. As specs estão em [`.specs/`](.specs/).
+> **Status:** em desenvolvimento. As features 01 e 02 estão implementadas. Falta confirmar a revisão humana das notas da [revisão do gabarito](#revisão-manual-do-gabarito), que foram atribuídas por um LLM. As specs estão em [`.specs/`](.specs/).
 
 ## O que vai ter
 
@@ -118,13 +118,17 @@ O comando roda as 150 consultas do gabarito em cada modo e grava os relatórios 
 | `latencia.csv` | p50 e p95 por modo e modelo, com a codificação da consulta na CPU |
 | `hnsw_recall.csv` | Recall médio e mínimo e p95 por `ef_search` (com `--hnsw`) |
 | `comparacao.md` | nosso nDCG@10 ao lado dos números do artigo |
-| `avisos.txt` | Modelos pulados, avisos do HNSW e contagens da revisão manual |
+| `avisos.txt` | Modelos pulados, avisos do HNSW e contagens da revisão do gabarito |
 
 ### Revisão manual do gabarito
 
 Um documento sem julgamento no gabarito conta como irrelevante. Para saber quanto isso pesa, `--revisao` sorteia 20 consultas da configuração com menor Judged@10 e grava em `data/revisoes/julgados/<id>/` o arquivo `revisao_julgados.csv`, com os documentos do top 10 que ninguém julgou.
 
 Preencha `nota_manual` com 0 a 3, sem mudar as outras colunas, e rode o mesmo comando de novo. O texto de cada consulta está em `manifesto.json`, na mesma pasta. O resumo vai para `avisos.txt`; as notas individuais nunca são publicadas.
+
+Na revisão publicada em [`results/avisos.txt`](results/avisos.txt), 74 das 184 notas são positivas (40,2%). O número vale só para a busca lexical, a de menor Judged@10, nas 20 consultas sorteadas.
+
+**Essas notas foram atribuídas por um LLM (Claude Opus 5.6), a pedido do autor, e a revisão humana ainda não está confirmada.** Elas são separadas das notas do JurisTCU, que o artigo descreve como geradas pelo GPT-4 e revisadas por um especialista. As métricas deste projeto usam só as notas do JurisTCU.
 
 ## Resultados
 
