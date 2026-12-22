@@ -159,9 +159,9 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 **Tools**: MCP: Context7 (uv Docker guide) · Skill: NONE
 
 **Done when**:
-- [ ] `docker build .` conclui; `docker run ... id -u` ≠ 0
-- [ ] Usuário da imagem executa `python -m projeto_b --help` e `uvicorn --version` no ambiente instalado, com PyTorch de CPU; `sql/` é encontrado dentro da imagem
-- [ ] `.dockerignore` exclui `data/`, `.env`, `.venv`, `web/`
+- [x] `docker build .` conclui; `docker run ... id -u` ≠ 0
+- [x] Usuário da imagem executa `python -m projeto_b --help` e `uvicorn --version` no ambiente instalado, com PyTorch de CPU; `sql/` é encontrado dentro da imagem
+- [x] `.dockerignore` exclui `data/`, `.env`, `.venv`, `web/`
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build

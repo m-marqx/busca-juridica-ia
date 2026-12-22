@@ -1,0 +1,12 @@
+# Só entra no contexto o que a imagem usa; data/, .env, .venv, web/ e o resto ficam de fora.
+*
+!pyproject.toml
+!uv.lock
+!sql/
+!src/
+
+# Depois das liberações: a última regra que casa vence.
+**/.env
+**/.env.*
+**/__pycache__
+**/*.py[cod]
