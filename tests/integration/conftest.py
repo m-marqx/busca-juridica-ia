@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from sqlalchemy import create_engine, make_url, text
 
-from projeto_b import config, dados, dispositivos, embeddings, ingestao, jina
+from projeto_b import config, dados, dispositivos, embeddings, ingestao, jina, llm
 from projeto_b import db as db_mod
 from projeto_b.modelos import MODELOS
 
@@ -98,8 +98,9 @@ def _tokenizar(textos, **kwargs):
 def mini(db, tmp_path, monkeypatch):
     """Ingestão do mini-corpus isolada: cópia da fixture em tmp/data/raw, cwd e results/ em tmp,
     com a cópia do artigo.csv publicado,
-    download, API da Jina e modelos reais proibidos, codificadores/tokenizer falsos e geração na CPU
-    sem comparar dispositivos. `ingestao.ingerir()` passa a usá-la."""
+    download, APIs da Jina e do OpenRouter e modelos reais proibidos, codificadores/tokenizer
+    falsos, geração na CPU sem comparar dispositivos e consultas na CPU mesmo se pedirem a GPU.
+    `ingestao.ingerir()` passa a usá-la."""
     raw = tmp_path / "data" / "raw"
     shutil.copytree(MINI, raw)
     monkeypatch.chdir(tmp_path)
@@ -115,11 +116,18 @@ def mini(db, tmp_path, monkeypatch):
     monkeypatch.setattr(jina, "_cliente", sem_rede)
     monkeypatch.setenv("JINA_API_KEY", "jina_chave_falsa")  # a real pode estar no ambiente
     monkeypatch.delenv("JINA_MODEL", raising=False)
+    monkeypatch.setattr(llm, "_cliente", sem_rede)
+    monkeypatch.setattr(llm, "INTERVALO", 0)  # a espera real é testada com relógio falso
+    monkeypatch.setenv("OPENROUTER_API_KEY", "openrouter_chave_falsa")
+    monkeypatch.setenv("OPENROUTER_MODEL", "teste/principal:free")
+    monkeypatch.setenv("OPENROUTER_MODEL_FALLBACK", "teste/reserva:free")
     codificadores = {s: CodificadorFalso(m.dim) for s, m in MODELOS.items()}
     monkeypatch.setattr(embeddings, "_modelo", codificadores.__getitem__)
     monkeypatch.setattr(embeddings, "_carregar", sem_rede)
     escolha = dispositivos.Escolha("cpu", "cpu", None)
     monkeypatch.setattr(dispositivos, "escolher", lambda *args: escolha)
+    monkeypatch.setattr(dispositivos, "verificar_cuda", lambda: "sem GPU nos testes")
+    monkeypatch.setattr(embeddings, "_gpu_consultas", {})
     monkeypatch.setattr(embeddings, "_tokenizador", lambda slug: _tokenizar)
     return SimpleNamespace(
         raw=raw,
