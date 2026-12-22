@@ -13,12 +13,13 @@ from ir_measures import RR, Judged, P, R, nDCG
 from sqlalchemy import Connection, text
 
 from projeto_b import bm25, busca, config, db, embeddings, jina
-from projeto_b.modelos import EF_SEARCH, MODELOS
+from projeto_b.modelos import EF_SEARCH, MODELOS, modelo_id
 from projeto_b.modelos import tabela as tabela_emb
 
 AQUECIMENTO = 10  # consultas descartadas antes de medir cada configuração
 EF_GRADE = (40, 100, 200, 400)  # valores de ef_search medidos, em ordem crescente (RF09.3)
 RECALL_ALVO = 0.95
+SEM_ARTIGO = "results/artigo.csv não encontrado; comparacao.md só com as linhas do projeto"
 
 # Relevante = nota ≥ 1 (spec: nota > 0); nDCG com ganho linear igual à nota (trec_eval).
 MEDIDAS = {
@@ -233,6 +234,46 @@ def _medir_hnsw(
     return linhas
 
 
+def _ler_artigo() -> pd.DataFrame | None:
+    """Números do artigo (results/artigo.csv) como texto, sem arredondar; None se não existe."""
+    colunas = ["metodo", "grupo", "metrica", "valor"]
+    try:
+        return pd.read_csv(
+            config.RESULTS_DIR / "artigo.csv", usecols=colunas, dtype=str, keep_default_na=False
+        )
+    except FileNotFoundError:
+        return None
+
+
+def _comparacao(tabela: pd.DataFrame, artigo: pd.DataFrame | None) -> str:
+    """comparacao.md: nDCG@10 por grupo, com as nossas linhas seguidas das do artigo."""
+    linhas: dict[tuple[str, str, str], dict[str, str]] = {}  # (origem, método, modelo) -> grupos
+    for modo, modelo, grupo, v in zip(
+        tabela.modo, tabela.modelo, tabela.grupo, tabela["nDCG@10"], strict=True
+    ):
+        linhas.setdefault(("projeto", modo, modelo), {})[grupo] = f"{v:.1f}"
+    notas = ["Valores de nDCG@10 × 100 (de 0 a 100), média das consultas de cada grupo."]
+    if artigo is None:
+        notas.append(f"Aviso: {SEM_ARTIGO}.")
+    else:
+        for r in artigo[artigo.metrica == "nDCG@10"].itertuples():
+            linhas.setdefault(("artigo", r.metodo, "-"), {})[r.grupo] = r.valor
+        notas.append(
+            "Linhas `artigo`: JurisTCU, [arXiv:2503.08379v2](https://arxiv.org/abs/2503.08379v2), "
+            "Tabelas 5 (G1), 6 (G2) e 7 (G3)."
+        )
+    if "jina" in set(tabela.modelo):  # AD-010
+        notas.append(
+            f"Modelo `jina`: vetores do `{modelo_id('jina')}` reduzidos a "
+            f"{MODELOS['jina'].dim} dimensões."
+        )
+    grupos = sorted({g for valores in linhas.values() for g in valores})
+    celulas = [["origem", "método", "modelo", *grupos], ["---"] * 3 + ["---:"] * len(grupos)]
+    celulas += [[*chave, *(v.get(g, "") for g in grupos)] for chave, v in linhas.items()]
+    corpo = "\n".join(f"| {' | '.join(c)} |" for c in celulas)
+    return "\n\n".join(["# nDCG@10 por grupo: projeto e artigo", *notas, corpo]) + "\n"
+
+
 def avaliar(
     configs: Sequence[tuple[str, str]] | None = None,
     modelos: Iterable[str] | None = None,
@@ -245,17 +286,22 @@ def avaliar(
     lexical, bm25 e, para cada um de `modelos` (padrão: todos os registrados), densa e híbrida.
     Modelo sem carga completa e compatível é pulado e vai para avisos.txt. Os arquivos só são
     escritos depois de tudo calculado: uma falha no meio preserva os da execução anterior.
+    comparacao.md junta o nosso nDCG@10 ao de results/artigo.csv; sem esse arquivo, sai só com as
+    nossas linhas e um aviso.
 
     Com `hnsw`, mede antes o recall do índice de cada modelo da grade contra a busca exata, grava
     hnsw_recall.csv e imprime o ef_search escolhido por modelo. A grade base continua com o
     `modelos.EF_SEARCH` atual, que não é alterado. RecallInvalido se a medição não vale.
     """
+    artigo = _ler_artigo()  # antes de medir: um arquivo inválido falha cedo
     eng = db.engine()
     try:
         with eng.connect() as conn:
             avisos = []
             if configs is None:
                 configs, avisos = _grade(conn, MODELOS if modelos is None else modelos)
+            if artigo is None:
+                avisos.append(SEM_ARTIGO)
             for aviso in avisos:
                 print(f"avaliar: {aviso}")
             consultas = conn.execute(
@@ -307,6 +353,7 @@ def avaliar(
         # Média sem consulta elegível (NaN) vira célula vazia; separador decimal ".".
         "metricas.csv": tabela.to_csv(index=False, lineterminator="\n"),
         "latencia.csv": pd.DataFrame(latencias).round(2).to_csv(index=False, lineterminator="\n"),
+        "comparacao.md": _comparacao(tabela, artigo),
         "avisos.txt": "".join(f"{aviso}\n" for aviso in avisos),
     }
     if hnsw:

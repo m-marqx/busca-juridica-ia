@@ -13,6 +13,7 @@ from projeto_b.modelos import MODELOS
 
 BANCO_TESTE = "projeto_b_test"
 MINI = Path(__file__).parents[1] / "fixtures" / "mini"
+ARTIGO = Path(__file__).parents[2] / "results" / "artigo.csv"
 
 
 @pytest.fixture(scope="session")
@@ -94,6 +95,7 @@ def _tokenizar(textos, **kwargs):
 @pytest.fixture
 def mini(db, tmp_path, monkeypatch):
     """Ingestão do mini-corpus isolada: cópia da fixture em tmp/data/raw, cwd e results/ em tmp,
+    com a cópia do artigo.csv publicado,
     download, API da Jina e modelos reais proibidos, codificadores/tokenizer falsos e geração na CPU
     sem comparar dispositivos. `ingestao.ingerir()` passa a usá-la."""
     raw = tmp_path / "data" / "raw"
@@ -101,6 +103,8 @@ def mini(db, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
     monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
+    config.RESULTS_DIR.mkdir()
+    shutil.copy(ARTIGO, config.RESULTS_DIR)
 
     def sem_rede(*args, **kwargs):
         raise AssertionError("rede ou modelo real num teste; os dados já estão em data/raw")

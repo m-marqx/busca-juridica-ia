@@ -404,9 +404,9 @@ def test_falha_no_meio_preserva_os_resultados_anteriores(corpus_mini, monkeypatc
 
 
 def test_ingerir_e_avaliar_preservam_as_referencias_publicadas(mini):
-    config.RESULTS_DIR.mkdir()
-    nomes = ["metricas.csv", "avisos.txt", "truncamento_e5-base.csv", "artigo.csv"]
+    nomes = ["metricas.csv", "avisos.txt", "truncamento_e5-base.csv", "comparacao.md"]
     referencias = {nome: f"referência {nome}\r\n".encode() for nome in nomes}
+    referencias["artigo.csv"] = b"metodo,grupo,metrica,valor\r\nBM25,G1,nDCG@10,27.5\r\n"
     for nome, conteudo in referencias.items():
         (config.RESULTS_DIR / nome).write_bytes(conteudo)
 
@@ -417,6 +417,7 @@ def test_ingerir_e_avaliar_preservam_as_referencias_publicadas(mini):
     assert {p.name for p in _pasta().iterdir()} == {
         "metricas.csv",
         "latencia.csv",
+        "comparacao.md",
         "avisos.txt",
         "truncamento_e5-base.csv",
     }

@@ -312,10 +312,10 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: navegador/arXiv para ler a tabela · Skill: NONE
 
 **Done when**:
-- [ ] `artigo.csv` contém pelo menos BM25 G1 27,5 / G2 51,1 / G3 53,3 e OpenAI G1 47,3, e cada linha cita a tabela do artigo no commit
-- [ ] `comparacao.md` gerado; sem `artigo.csv` → só nossas linhas + aviso
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 2 tests pass
+- [x] `artigo.csv` contém pelo menos BM25 G1 27,5 / G2 51,1 / G3 53,3 e OpenAI G1 47,3, e cada linha cita a tabela do artigo no commit
+- [x] `comparacao.md` gerado; sem `artigo.csv` → só nossas linhas + aviso
+- [x] Gate check passes: full
+- [x] Test count: ≥ 2 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(avaliacao): compare results with JurisTCU paper`
