@@ -228,8 +228,8 @@ A, B = _vetor("a"), _vetor("b")
         (_dados((0, A), (1, B[:3])), "malformada"),
         (_dados((0, A[:512]), (1, B[:512])), "dimensão 512, não 1024"),
         (_dados((0, A * 2), (1, B * 2)), "dimensão 2048, não 1024"),
-        (_dados((0, A), (1, [1.002 * x for x in B])), "norma unitária"),
-        (_dados((0, A), (1, [0.998 * x for x in B])), "norma unitária"),
+        (_dados((0, A), (1, [1.02 * x for x in B])), "norma unitária"),
+        (_dados((0, A), (1, [0.98 * x for x in B])), "norma unitária"),
         (_dados((0, A), (1, [None, *B[1:]])), "não finito"),
         (_dados((0, A), (1, B), uso={}), "malformada"),
         (_dados((0, A), (1, B), uso={"total_tokens": None}), "malformada"),
@@ -266,7 +266,7 @@ def test_200_com_resposta_errada_e_falha_definitiva(monkeypatch, esperas, conteu
 
 
 def test_norma_dentro_da_tolerancia_e_aceita(monkeypatch):
-    quase = [1.0005 * x for x in A]
+    quase = [0.998 * x for x in A]  # norma medida no jina-embeddings-v4 em 1.024 dimensões
     _api(monkeypatch, [lambda p: httpx.Response(200, json=_dados((0, quase)))])
 
     vetores, _ = codificar(["a"], "retrieval.passage")

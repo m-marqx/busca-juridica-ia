@@ -17,7 +17,9 @@ URL = "https://api.jina.ai/v1/embeddings"
 LOTE = 64  # textos por requisição
 TIMEOUT = 60.0
 ESPERAS = (1, 2, 4, 8, 16)  # segundos antes de cada nova tentativa
-TOLERANCIA_NORMA = 1e-3
+# O v4 em 1.024 dimensões volta em precisão reduzida, com norma ~0,998; o corte sem renormalizar
+# daria ~0,70. A busca usa cosseno, que ignora essa diferença de escala.
+TOLERANCIA_NORMA = 1e-2
 
 
 class ErroJina(Exception):
