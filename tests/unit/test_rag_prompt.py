@@ -75,6 +75,38 @@ def test_sem_excerto_omite_a_linha():
     assert "Excerto" not in usuario
 
 
+@pytest.mark.parametrize("campo", ["enunciado", "excerto"])
+@pytest.mark.parametrize(
+    ("original", "no_prompt"),
+    [
+        ("Vide [3] e [12].", "Vide (3) e (12)."),
+        ("Vide [1, 2][4].", "Vide (1, 2)(4)."),
+        ("Texto [sic] e [...] da lei [art. 3].", "Texto [sic] e [...] da lei [art. 3]."),
+    ],
+)
+def test_marcador_do_texto_original_entra_com_parenteses(campo, original, no_prompt):
+    doc = _doc(1, **{campo: original})
+
+    _, usuario = montar_prompt("Pode?", [doc])
+
+    assert f"\n{campo.capitalize()}: {no_prompt}\n" in usuario
+    assert getattr(doc, campo) == original  # quem confere a fonte vê o texto do acórdão
+
+
+def test_marcador_cortado_pelo_limite_do_excerto_nao_deixa_colchete():
+    excerto = " ".join(["p"] * 299 + ["[1,", "2]"])
+
+    _, usuario = montar_prompt("Pode?", [_doc(1, excerto=excerto)])
+
+    assert "p p (1,\n</documento>" in usuario
+
+
+def test_marcador_na_pergunta_fica_como_esta():
+    _, usuario = montar_prompt("O que diz o item [3]?", [_doc(1)])
+
+    assert usuario.endswith("\n\nPergunta: O que diz o item [3]?")
+
+
 def test_prompt_de_sistema_traz_as_regras():
     sistema, _ = montar_prompt("Pode?", [_doc(1)])
 
