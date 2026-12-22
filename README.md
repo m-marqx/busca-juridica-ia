@@ -24,6 +24,27 @@ Buscador da jurisprudência selecionada do Tribunal de Contas da União que ente
 
 Decisões de projeto: [`.specs/STATE.md`](.specs/STATE.md).
 
+## BM25 de referência
+
+O modo `bm25` da avaliação usa a biblioteca [`bm25s`](https://github.com/xhluca/bm25s) para interpretar os números do [artigo do JurisTCU](https://arxiv.org/html/2503.08379v1). Ele não é uma reprodução exata do BM25 publicado: o artigo informa os parâmetros e os campos, mas não o preparo do texto.
+
+| Item | Neste projeto | No artigo (seções 4.1.1 e 4.1.3) |
+| ---- | ------------- | -------------------------------- |
+| `k1` e `b` | 1,2 e 0,75, passados explicitamente | Confirmado |
+| Campos indexados | ENUNCIADO e EXCERTO | Confirmado |
+| Junção dos campos | Um texto só, com o mesmo peso | Não informado |
+| Variante do BM25 | `method="lucene"` do `bm25s` | Não informado; o motor de busca também não |
+| HTML do dataset | Removido na leitura dos CSVs | Não informado |
+| Separação em termos | Sequências de letras, dígitos e `_`, inclusive de um caractere: `8.666/93` vira `8`, `666` e `93` | Não informado |
+| Maiúsculas | Convertidas em minúsculas | Não informado |
+| Stopwords | Removidas: as 207 da lista em português do `bm25s`, que inclui "não" | Não informado |
+| Stemming | Nenhum: "licitação" e "licitações" são termos distintos | Não informado |
+| Acentos | Preservados: "licitacao" não encontra "licitação". Isso afeta 3 dos 836 termos das 150 consultas. O texto passa só pela forma Unicode NFC | Não informado |
+
+Consultas e documentos passam pela mesma tokenização. Um documento sem nenhum termo da consulta não aparece no resultado, e empates saem por `documento_id` crescente.
+
+O índice fica em `data/cache/bm25/`. Ele é refeito quando mudam o corpus, a tokenização, os parâmetros ou a versão do `bm25s`, e também quando algum arquivo está ausente ou danificado.
+
 ## Dados e licença
 
 Os dados vêm do JurisTCU (Fernandes et al.), publicado sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os arquivos não são versionados neste repositório; um comando os baixa. Decisões e atos oficiais não têm proteção de direito autoral (Lei 9.610/1998, art. 8º, IV).
