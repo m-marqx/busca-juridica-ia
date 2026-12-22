@@ -9,7 +9,8 @@ from projeto_b import avaliacao, busca, config
 
 pytestmark = pytest.mark.integration
 
-COLUNAS = ["modo", "modelo", "grupo", "n_consultas", "P@10", "R@10", "MRR@10", "nDCG@10"]
+METRICAS = ["P@10", "R@10", "MRR@10", "nDCG@10", "Judged@10"]
+COLUNAS = ["modo", "modelo", "grupo", "n_consultas", *METRICAS]
 GRUPOS = {"G1": ["1", "2"], "G2": ["51", "52"], "G3": ["101", "102"]}
 
 
@@ -86,7 +87,7 @@ def test_empate_da_busca_chega_ao_avaliador_sem_reordenar(corpus_mini, db):
     # 10021 viria primeiro e o nDCG@10 cairia para 63.1.
     assert (g2["MRR@10"], g2["nDCG@10"], g2["P@10"], g2["R@10"]) == (100.0, 100.0, 10.0, 100.0)
     linha = next(r for r in _ler_csv() if r[2] == "G2")
-    assert linha == ["lexical", "-", "G2", "1", "10.0", "100.0", "100.0", "100.0"]
+    assert linha == ["lexical", "-", "G2", "1", "10.0", "100.0", "100.0", "100.0", "100.0"]
 
 
 def test_usa_as_funcoes_de_busca_com_k_10(corpus_mini, db, monkeypatch):
@@ -121,7 +122,8 @@ def test_media_nan_vira_celula_vazia_no_csv(corpus_mini, db):
 
     linhas = (config.RESULTS_DIR / "metricas.csv").read_text(encoding="utf-8").splitlines()
     g3 = [linha for linha in linhas if linha.startswith("lexical,-,G3,")]
-    assert g3 == ["lexical,-,G3,2,0.0,,0.0,0.0"]
+    # Judged@10: 101 tem 2 julgados em 10 resultados e 102 tem 1 em 5 (nota 0 conta).
+    assert g3 == ["lexical,-,G3,2,0.0,,0.0,0.0,20.0"]
     for linha in linhas[1:]:
         if linha not in g3:
             assert all(re.fullmatch(r"\d+\.\d", v) for v in linha.split(",")[4:]), linha
