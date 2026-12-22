@@ -132,10 +132,10 @@ T8 ──→ T9 ──→ T10
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Cobrir 1, 2 e 5 documentos numerados apenas até N, na ordem original, com metadados disponíveis, enunciado e excerto cortado em 300 palavras
-- [ ] Prompt de sistema contém a frase de recusa exata e a instrução de citar [n]
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 3 tests pass
+- [x] Cobrir 1, 2 e 5 documentos numerados apenas até N, na ordem original, com metadados disponíveis, enunciado e excerto cortado em 300 palavras
+- [x] Prompt de sistema contém a frase de recusa exata e a instrução de citar [n]
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 3 tests pass
 
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(rag): build numbered prompt with refusal rule`
@@ -153,13 +153,13 @@ T8 ──→ T9 ──→ T10
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] `[1]`, `[1, 2]`, `[1][2]` reconhecidos; `[7]` removido e `citacoes_invalidas = 1`
-- [ ] Com duas fontes, `[1, 3][2]` produz 1, 2 e um inválido. Com uma, `[3]` produz zero fontes e `sem_citacao=true`. `[0]` nunca aponta para o último documento
-- [ ] Repetidas listadas uma vez, na ordem da 1ª aparição
-- [ ] Frase inteira com variações de caixa e espaços → recusa sem citações. Frase seguida de marcador ou de afirmação com [1] → análise normal, sem recusa, preservando [1] se válida
-- [ ] Sem citação válida e sem recusa → `sem_citacao = true`; texto vazio → `sem_citacao = true`
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 8 tests pass
+- [x] `[1]`, `[1, 2]`, `[1][2]` reconhecidos; `[7]` removido e `citacoes_invalidas = 1`
+- [x] Com duas fontes, `[1, 3][2]` produz 1, 2 e um inválido. Com uma, `[3]` produz zero fontes e `sem_citacao=true`. `[0]` nunca aponta para o último documento
+- [x] Repetidas listadas uma vez, na ordem da 1ª aparição
+- [x] Frase inteira com variações de caixa e espaços → recusa sem citações. Frase seguida de marcador ou de afirmação com [1] → análise normal, sem recusa, preservando [1] se válida
+- [x] Sem citação válida e sem recusa → `sem_citacao = true`; texto vazio → `sem_citacao = true`
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 8 tests pass
 
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(rag): parse citations and refusal`
@@ -177,12 +177,12 @@ T8 ──→ T9 ──→ T10
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Caso conhecido: 4 citações válidas, notas 3, 2, 1, não julgada → precisão 50,0; não julgadas 25,0
-- [ ] Execução sem nenhuma citação válida → precisão null, sem divisão por zero nem 100% artificial
-- [ ] `recusas_fora_dominio` usa `x/10`. Nove recusas exatas e uma frase seguida de afirmação dão 9/10. Conferir custo zero com variante `:free` e excluir índices inválidos do denominador da precisão
-- [ ] Fixture com exatamente 10 perguntas sem relação com controle externo
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 4 tests pass
+- [x] Caso conhecido: 4 citações válidas, notas 3, 2, 1, não julgada → precisão 50,0; não julgadas 25,0
+- [x] Execução sem nenhuma citação válida → precisão null, sem divisão por zero nem 100% artificial
+- [x] `recusas_fora_dominio` usa `x/10`. Nove recusas exatas e uma frase seguida de afirmação dão 9/10. Conferir custo zero com variante `:free` e excluir índices inválidos do denominador da precisão
+- [x] Fixture com exatamente 10 perguntas sem relação com controle externo
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 4 tests pass
 
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(avaliacao): citation precision metric`
