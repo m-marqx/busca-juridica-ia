@@ -243,21 +243,21 @@ T8 ──→ T9 ──→ T10
 
 **Effort**: medium
 **What**: Geração e leitura de `data/revisoes/rag/rag_revisao.csv` e do `.md` com os documentos de cada linha.
-**Where**: `src/projeto_b/avaliacao_rag.py`, `tests/integration/test_rag_revisao.py`
+**Where**: `src/projeto_b/avaliacao_rag.py`, `src/projeto_b/__main__.py`, `src/projeto_b/rag.py` (só a extração de `campos_do_prompt`), `tests/integration/test_rag_revisao.py`
 **Depends on**: T7
 **Requirement**: RF12 (P1 Revisão 1–3)
 
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] 1ª execução: 30 linhas (ou todas as G3 do mini-corpus), semente 42, colunas da spec vazias
-- [ ] Com `s`/`n` preenchidos: `pct_fiel` e `pct_citacoes_corretas` corretos sobre as linhas preenchidas
-- [ ] `rag_revisao_<execucao_id>.md` traz pergunta, resposta e documentos do prompt das linhas sorteadas
-- [ ] Valor diferente de s, n ou vazio → exit 1, sem alterar arquivos
-- [ ] Execução seguinte não sobrescreve as notas já preenchidas
-- [ ] Notas de outro execucao_id/modelo não entram nas métricas atuais; criar revisão para nova configuração preserva as notas antigas e inicia as novas vazias
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 3 tests pass
+- [x] 1ª execução: 30 linhas (ou todas as G3 do mini-corpus), semente 42, colunas da spec vazias
+- [x] Com `s`/`n` preenchidos: `pct_fiel` e `pct_citacoes_corretas` corretos sobre as linhas preenchidas
+- [x] `rag_revisao_<execucao_id>.md` traz pergunta, resposta e documentos do prompt das linhas sorteadas
+- [x] Valor diferente de s, n ou vazio → exit 1, sem alterar arquivos
+- [x] Execução seguinte não sobrescreve as notas já preenchidas
+- [x] Notas de outro execucao_id/modelo não entram nas métricas atuais; criar revisão para nova configuração preserva as notas antigas e inicia as novas vazias
+- [x] Gate check passes: full
+- [x] Test count: ≥ 3 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(avaliacao): manual review sheet for RAG answers`
