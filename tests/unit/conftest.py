@@ -1,6 +1,6 @@
 import pytest
 
-from projeto_b import dispositivos, embeddings, jina
+from projeto_b import dispositivos, embeddings, jina, llm
 
 
 def _tokenizar(textos, **kwargs):
@@ -16,7 +16,7 @@ def _isolar_relatorio_truncamento(monkeypatch, tmp_path_factory):
 
 
 def _proibido(*args, **kwargs):
-    raise AssertionError("carga de modelo real ou acesso à API da Jina num teste")
+    raise AssertionError("carga de modelo real ou acesso a uma API externa num teste")
 
 
 @pytest.fixture(autouse=True)
@@ -26,3 +26,4 @@ def _isolar_provedores(monkeypatch):
     monkeypatch.setattr(dispositivos, "escolher", lambda *args: escolha)
     monkeypatch.setattr(embeddings, "_carregar", _proibido)
     monkeypatch.setattr(jina, "_cliente", _proibido)
+    monkeypatch.setattr(llm, "_cliente", _proibido)
