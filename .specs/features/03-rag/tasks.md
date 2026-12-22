@@ -317,17 +317,17 @@ T8 ──→ T9 ──→ T10
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] CUDA utilizável → a consulta, com o prefixo do modelo, chega ao codificador da GPU e a CPU não é usada
-- [ ] CUDA ausente ou reprovada em `verificar_cuda` → CPU, sem erro
-- [ ] Falha própria da GPU na carga ou na 2ª consulta → a mesma consulta sai da CPU, a memória é liberada e a consulta seguinte não tenta a GPU
-- [ ] Erro que não é da GPU é propagado, sem passar para a CPU
-- [ ] Várias consultas → uma verificação e uma carga por modelo; o dispositivo e o motivo da volta são impressos uma vez
-- [ ] Sem o argumento, `codificar_consulta`, `busca.densa` e `busca.hibrida` usam a CPU mesmo com CUDA utilizável; a Jina ignora a opção
-- [ ] `_parametros` da densa e da híbrida tem as mesmas chaves e valores de antes, e o `revisao_id` não muda
-- [ ] Rodada real na RTX 3070, fora dos testes: p50 por consulta na GPU e na CPU e cosseno mínimo entre as duas
-- [ ] Os 486 testes anteriores continuam verdes, sem alteração
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 7 tests pass
+- [x] CUDA utilizável → a consulta, com o prefixo do modelo, chega ao codificador da GPU e a CPU não é usada
+- [x] CUDA ausente ou reprovada em `verificar_cuda` → CPU, sem erro
+- [x] Falha própria da GPU na carga ou na 2ª consulta → a mesma consulta sai da CPU, a memória é liberada e a consulta seguinte não tenta a GPU
+- [x] Erro que não é da GPU é propagado, sem passar para a CPU
+- [x] Várias consultas → uma verificação e uma carga por modelo; o dispositivo e o motivo da volta são impressos uma vez
+- [x] Sem o argumento, `codificar_consulta`, `busca.densa` e `busca.hibrida` usam a CPU mesmo com CUDA utilizável; a Jina ignora a opção
+- [x] `_parametros` da densa e da híbrida tem as mesmas chaves e valores de antes, e o `revisao_id` não muda
+- [x] Rodada real na RTX 3070, fora dos testes: p50 por consulta na GPU e na CPU e cosseno mínimo entre as duas
+- [x] Os 486 testes anteriores continuam verdes, sem alteração
+- [x] Gate check passes: full
+- [x] Test count: ≥ 7 tests pass
 
 **Tests**: unit, integration · **Gate**: full
 **Commit**: `feat(embeddings): encode queries on the gpu with cpu fallback`
