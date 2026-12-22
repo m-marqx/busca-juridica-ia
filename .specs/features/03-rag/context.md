@@ -8,7 +8,7 @@
 
 ## Feature Boundary
 
-Gerar respostas citadas a partir dos 5 melhores documentos da busca híbrida, recusar sem base e medir a precisão das citações e a recusa fora do domínio.
+Gerar respostas citadas a partir de até cinco documentos da busca híbrida, recusar sem base e medir a precisão das citações e a recusa fora do domínio.
 
 ---
 
@@ -20,10 +20,11 @@ Gerar respostas citadas a partir dos 5 melhores documentos da busca híbrida, re
 - O usuário indicou dois modelos: Nemotron 3.5 Super VL e GLM 5.3.
 - Ficam em `OPENROUTER_MODEL` (principal) e `OPENROUTER_MODEL_FALLBACK` (reserva).
 - Os slugs exatos são confirmados na T1 consultando `GET https://openrouter.ai/api/v1/models` e filtrando `:free`.
+- Na execução, limitar cada chamada a uma variante `:free`, inclusive a tentativa de reserva e a avaliação com alvo explícito.
 
 ### Agent's Discretion
 
-- Frase de recusa fixa, parser de citações e cache identificado por modelo efetivo, prompts e parâmetros de geração.
+- A recusa exige igualdade integral com a frase normalizada. As citações só podem apontar para posições presentes no prompt. Respostas e revisões ficam locais e só os resultados agregados são publicados.
 - Intervalo mínimo no cliente para cada tentativa remota, inclusive fallback; retomada vinculada à identidade da execução.
 - Revisão de 2026-12-21: atendimento mantém fallback; cada avaliação fixa um slug e desabilita fallback. Respostas e revisões de configurações diferentes ficam separadas por `execucao_id` (AD-008).
 

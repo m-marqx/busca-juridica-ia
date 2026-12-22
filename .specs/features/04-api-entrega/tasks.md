@@ -10,7 +10,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 
 **Design**: `.specs/features/04-api-entrega/design.md`
 **Status**: Draft
-**Pré-requisito**: features 02 e 03 concluídas.
+**Pré-requisito**: comparação local da 02 e RAG da 03 verificados. RF04 pode continuar pendente sem impedir a entrega local.
 
 ---
 
@@ -54,8 +54,7 @@ T1 ──→ T2 ──→ T3
 
 ```
 T3 ──┬→ T4 ──→ T5
-     ├→ T6 [P]
-     └→ T7 [P]
+     └→ T6 [P] ──→ T7
 ```
 
 ### Phase 3: Entrega (Sequential)
@@ -101,9 +100,9 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 **Done when**:
 - [ ] 200 nos três modos com o formato da spec; `modelo = None` no lexical
-- [ ] 422: `q` vazio, só espaços, 501 caracteres, `modo=x`, `k=0`, `k=51`, `modelo` inexistente, `modelo` sem tabela
+- [ ] 422 para q vazio, só espaços, 501 caracteres após strip, modo=x, k=0 e k=51. Em modo vetorial, testar slug desconhecido, tabela ausente e registro inativo. Validar o erro de corpus ausente antes de validar o modelo
 - [ ] 200 com 500 caracteres exatos; 200 com `&|!:` em `q`; 200 com lista vazia só com stopwords
-- [ ] `modelo=jina` sem `JINA_API_KEY` → 503 com a mensagem exata
+- [ ] Em modo vetorial, Jina ativa sem chave → 503 com a mensagem exata. Sem carga ativa → 422. Configuração incompatível → 503. Em modo lexical, Jina sem chave e slug desconhecido → 200 com `modelo=null` e zero tentativas de codificação
 - [ ] Nenhuma variável de chave definida no teste do caminho feliz (RNF03)
 - [ ] Mesma instância de API: esquema ausente → /buscar 503 dados ainda não ingeridos; ingerir cria esquema/corpus → /buscar 200 sem reinício
 - [ ] Ingestão de novo modelo e invalidação de modelo incompleto aparecem na requisição seguinte; não há cache da disponibilidade no startup
@@ -131,7 +130,8 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 - [ ] `LLMIndisponivel(429)` → 503 com "LLM indisponível" e 429; sem a chave na resposta
 - [ ] Com LLM fora, `/buscar` continua 200
 - [ ] Corpus ainda ausente → 503 dados ainda não ingeridos, sem chamar LLM; atendimento permite fallback; documentos_preparados ou outros campos extras enviados pelo cliente → 422
-- [ ] `/openapi.json` lista os três endpoints com limites
+- [ ] Inativar e5-base mantendo corpus e bge-m3. `/perguntar` dá 503 de recuperação sem LLM e a lexical continua em 200. Reativar e repetir sem reiniciar
+- [ ] `/openapi.json` descreve endpoints, limites e formatos de `detail`. Validar exemplos de 422 com lista e de 503 com texto
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 6 tests pass
 
@@ -152,6 +152,7 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 **Done when**:
 - [ ] `docker build .` conclui; `docker run ... id -u` ≠ 0
+- [ ] Usuário da imagem executa `python -m projeto_b --help` e `uvicorn --version` no ambiente instalado
 - [ ] `.dockerignore` exclui `data/`, `.env`, `.venv`, `web/`
 - [ ] Gate check passes: build
 
@@ -166,13 +167,14 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 **What**: Acrescentar `api` ao `docker-compose.yml` com `depends_on` saudável, volumes e `env_file`; atualizar `.env.example` (`CORS_ORIGINS`, `JINA_*`, `OPENROUTER_*`).
 **Where**: `docker-compose.yml`, `.env.example`
 **Depends on**: T4
-**Requirement**: RF14, RNF01 (P1 Docker 1, 3, 5)
+**Requirement**: RF14, RNF01 (P1 Docker 1, 3, 5, 6)
 
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
 - [ ] `docker compose up -d` → `api` healthy; `curl localhost:8000/saude` 200
 - [ ] `docker compose restart` mantém dados e cache
+- [ ] Em Linux com volumes novos, o usuário da aplicação escreve em `data/` e no cache, e lê `results/` montado somente para leitura
 - [ ] Com volumes novos, API inicia antes da ingestão; exec api ingerir funciona e a busca fica disponível sem restart
 - [ ] Gate check passes: build
 
@@ -184,15 +186,16 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 ### T6: Comando `medir-api` [P]
 
 **Effort**: low
-**What**: Medição p50/p95 por HTTP com aquecimento.
+**What**: Medição HTTP do RNF02 por modelo local com aquecimento, validação da rodada e atualização atômica do CSV de trabalho.
 **Where**: `src/projeto_b/medir_api.py`, `src/projeto_b/__main__.py`, `tests/unit/test_medir_api.py`
 **Depends on**: T3
-**Requirement**: RNF02 (P1 Latência 1)
+**Requirement**: RNF02 (P1 Latência 1–3)
 
 **Tools**: MCP: Context7 (httpx) · Skill: NONE
 
 **Done when**:
-- [ ] Transporte falso: 10 aquecimentos descartados, 150 medidas, CSV com colunas da spec
+- [ ] Transporte falso para cada modelo local comprova 10 aquecimentos descartados e 150 medidas válidas. Conferir os parâmetros e a preservação da linha do outro modelo
+- [ ] 503 no aquecimento ou na série, timeout, 200 com corpo inválido ou configuração diferente e série incompleta encerram com erro sem publicar p95 nem sobrescrever CSV anterior
 - [ ] Percentis conferidos num caso conhecido (1..100 ms → p50 = 50,5, p95 = 95,05, interpolação linear)
 - [ ] Gate check passes: quick
 - [ ] Test count: ≥ 3 tests pass
@@ -202,12 +205,12 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 ---
 
-### T7: Comando `grafico` [P]
+### T7: Comando `grafico`
 
 **Effort**: low
-**What**: `results/ndcg10.png` a partir de `metricas.csv`.
-**Where**: `src/projeto_b/grafico.py`, `tests/unit/test_grafico.py`
-**Depends on**: T3
+**What**: `data/resultados/ndcg10.png` a partir de `data/resultados/metricas.csv`.
+**Where**: `src/projeto_b/grafico.py`, `src/projeto_b/__main__.py`, `tests/unit/test_grafico.py`
+**Depends on**: T6
 **Requirement**: entregáveis (P1 README 2)
 
 **Tools**: MCP: NONE · Skill: `dataviz`
@@ -225,16 +228,17 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 ### T8: CI completo e checagem de segredos
 
 **Effort**: medium
-**What**: Job `build` com `docker compose build`; passo que falha se `.env` estiver versionado.
+**What**: Construir imagens e verificar os artefatos rastreados, inclusive arquivos que tenham contornado o .gitignore.
 **Where**: `.github/workflows/ci.yml`
 **Depends on**: T5, T6, T7
-**Requirement**: RNF04, RNF05 (P1 Segurança 1, 3)
+**Requirement**: RNF04, RNF05 (P1 Segurança 1, 3, 4), AD-007
 
 **Tools**: MCP: `gh` · Skill: NONE
 
 **Done when**:
 - [ ] CI verde no push
-- [ ] Checagem de `.env` comprovada localmente (arquivo de teste fora do commit)
+- [ ] Testar a regra com listas simuladas contendo .env, dados, caches, os três arquivos de revisão/respostas e notebook com output. Confirmar que as referências autorizadas e fixtures sintéticas passam
+- [ ] Simular uma publicação com conteúdo sentinela no corpus e falhar se ele aparecer em um artefato versionável
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build
@@ -245,17 +249,18 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 ### T9: Reprodução em máquina limpa e latência real
 
 **Effort**: medium
-**What**: Clonar em diretório novo (ou VM/Codespace), usar volumes novos e seguir o roteiro de instalação desta spec; rodar ingerir, avaliar e medir-api; versionar results/latencia_api.csv. A T10 incorpora ao README o roteiro efetivamente verificado aqui.
-**Where**: `results/latencia_api.csv`
+**What**: Reproduzir em clone e volumes novos sem chaves, comparar métricas e verificar a integridade de `results/`. Medir e5-base nessa instalação e bge-m3 em ambiente com os dois modelos. Publicar apenas o CSV de latência HTTP validado após os testes.
+**Where**: `data/resultados/latencia_api.csv` e `results/latencia_api.csv`
 **Depends on**: T8
-**Requirement**: RNF01 (P1 Docker 2), RNF02 (P1 Latência 2), critério "sobe do zero"
+**Requirement**: RNF01 (P1 Docker 2, 6), RNF02 (P1 Latência 1–3), critério "sobe do zero"
 
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] `metricas.csv` do e5-base reproduzido (diferença ≤ 0,5 ponto)
+- [ ] Comparar as 12 chaves esperadas com referências de 18 e 24 linhas. Exigir contagens exatas e diferença máxima de 0,5 ponto por métrica e chave. Testar chave ausente ou duplicada
+- [ ] Comparar nomes e hashes de todos os arquivos de `results/` antes e depois de ingerir, avaliar, medir e gerar gráfico. Exigir diretório idêntico antes da publicação
 - [ ] Sem SQL manual: API saudável com banco vazio, busca 503 antes da carga e 200 após ingerir, sem reiniciar o serviço
-- [ ] p95 do padrão registrado; < 500 ms ou causa medida
+- [ ] Cada modelo local tem sua série válida em CPU, p95 e veredito independente. Publicar a causa medida se ≥ 500 ms e identificar série ausente como pendente
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build
@@ -266,7 +271,7 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 ### T10: README final e demonstração
 
 **Effort**: low
-**What**: Reescrever `README.md` com as seções da spec, tabela, gráfico, limitações e atribuição; gravar `docs/demo.gif`.
+**What**: Reescrever `README.md` com tabela, gráfico validado e atribuição. Gravar `docs/demo.gif` com dados sintéticos.
 **Where**: `README.md`, `docs/demo.gif`
 **Depends on**: T9
 **Requirement**: RNF06, entregáveis (P1 README 1, 3, 4)
@@ -276,7 +281,7 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 **Done when**:
 - [ ] Todas as seções da spec, na ordem
 - [ ] Todos os números do README batem com `results/`
-- [ ] Limitações cobrem os 6 itens da spec
+- [ ] Limitações cobrem todos os itens da spec. Distinguir medição CPU/GPU da geração de trechos, latência interna da busca e latência HTTP em CPU
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build
@@ -288,7 +293,7 @@ T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 
 ```
 Phase 1:  T1 ──→ T2 ──→ T3
-Phase 2:  T3 ──→ T4 ──→ T5        T3 ──→ { T6 [P], T7 [P] }
+Phase 2:  T3 ──→ T4 ──→ T5        T3 ──→ T6 [P] ──→ T7
 Phase 3:  T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 ```
 
@@ -317,7 +322,7 @@ Phase 3:  T5, T6, T7 ──→ T8 ──→ T9 ──→ T10
 | T4 | T3 | T3 → T4 | ✅ Match |
 | T5 | T4 | T4 → T5 | ✅ Match |
 | T6 | T3 | T3 → T6 | ✅ Match |
-| T7 | T3 | T3 → T7 | ✅ Match |
+| T7 | T6 | T6 → T7 | ✅ Match |
 | T8 | T5, T6, T7 | T5, T6, T7 → T8 | ✅ Match |
 | T9 | T8 | T8 → T9 | ✅ Match |
 | T10 | T9 | T9 → T10 | ✅ Match |
