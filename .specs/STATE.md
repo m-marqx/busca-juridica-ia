@@ -9,6 +9,7 @@
 - **Scope**: features 02-comparacao-modelos, 04-api-entrega
 - **Date**: 2026-12-20
 - **Status**: active
+- **Ver também**: AD-011 muda o modelo e o modo padrão da busca
 
 ### AD-002
 - **Decision**: A geração do RAG usa o SDK `openai` apontado para o OpenRouter (`https://openrouter.ai/api/v1`), com modelos gratuitos (`:free`) definidos em `OPENROUTER_MODEL` (principal) e `OPENROUTER_MODEL_FALLBACK` (reserva). Os modelos indicados pelo usuário são o Nemotron 3.5 Super VL e o GLM 5.3; os slugs exatos são conferidos em `GET /api/v1/models` antes do uso.
@@ -88,6 +89,14 @@
 - **Reason**: Decisão do usuário (2026-12-21). O v4 devolve 2.048 dimensões por padrão, acima do limite de 2.000 do índice HNSW do pgvector para `vector`, e a API aceita `dimensions`. A alternativa era trocar para `jina-embeddings-v5-text-small`.
 - **Trade-off**: A tabela não mede o v4 na dimensão completa. Mudar a dimensão exige alterar o código, regenerar o cache e substituir o modelo no banco.
 - **Scope**: features 02-comparacao-modelos, 04-api-entrega
+- **Date**: 2026-12-21
+- **Status**: active
+
+### AD-011
+- **Decision**: A busca padrão do RAG e da API é `modo=densa` com `modelo=bge-m3`. Os embeddings dos trechos e a codificação das consultas usam a GPU quando a CUDA é utilizável e voltam para a CPU quando não é. Híbrida, lexical e e5-base continuam disponíveis como escolha explícita.
+- **Reason**: Decisão do usuário (2026-12-21), com base na T13 da feature 02: nDCG@10 de 43,3 / 60,1 / 63,7 (G1 / G2 / G3) para a densa com bge-m3, contra 20,4 / 36,6 / 36,8 para a híbrida com e5-base, e p95 menor (89 ms contra 330 ms, com a consulta codificada na CPU).
+- **Trade-off**: Uma instalação nova precisa gerar os embeddings do bge-m3: cerca de 35 minutos em uma RTX 3070 e cerca de 8 horas na CPU desta máquina, tempo estimado pela mediana de 32 textos. O padrão deixa de ser o e5-base citado no AD-001. A busca continua sem exigir chave de API. Em 2026-12-21, `embeddings.codificar_consulta` só usa a CPU; a feature 03 acrescenta a GPU. As tabelas publicadas pela feature 02 mantêm o protocolo dela, com consultas codificadas na CPU.
+- **Scope**: features 03, 04 e 05
 - **Date**: 2026-12-21
 - **Status**: active
 
