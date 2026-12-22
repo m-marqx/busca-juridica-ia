@@ -264,14 +264,14 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Mini-corpus com e5-base e um 2º modelo falso: linhas = (lexical + bm25 + 2×densa + 2×hibrida) × 3 grupos
-- [ ] Modelo registrado sem tabela é pulado com aviso
-- [ ] Modelo inativo ou sem metadados é pulado. Empates do RRF/BM25 preservam a ordem de `busca.*` nas métricas
-- [ ] Com Jina carregada, `avaliar --modelos e5-base,bge-m3` restringe métricas e latência aos dois modelos locais e não faz requisição à Jina
-- [ ] Ingerir e avaliar com referências preexistentes preserva todos os arquivos de `results/`, incluindo relatórios de truncamento e avisos. A saída da execução fica em `data/resultados/`
-- [ ] `latencia.csv` com p50 ≤ p95 para cada linha
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 3 tests pass
+- [x] Mini-corpus com e5-base e um 2º modelo falso: linhas = (lexical + bm25 + 2×densa + 2×hibrida) × 3 grupos
+- [x] Modelo registrado sem tabela é pulado com aviso
+- [x] Modelo inativo ou sem metadados é pulado. Empates do RRF/BM25 preservam a ordem de `busca.*` nas métricas
+- [x] Com Jina carregada, `avaliar --modelos e5-base,bge-m3` restringe métricas e latência aos dois modelos locais e não faz requisição à Jina
+- [x] Ingerir e avaliar com referências preexistentes preserva todos os arquivos de `results/`, incluindo relatórios de truncamento e avisos. A saída da execução fica em `data/resultados/`
+- [x] `latencia.csv` com p50 ≤ p95 para cada linha
+- [x] Gate check passes: full
+- [x] Test count: ≥ 3 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(avaliacao): full metrics grid and latency`

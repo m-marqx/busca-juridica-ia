@@ -61,12 +61,6 @@ def _tokenizador(slug: str):
     return AutoTokenizer.from_pretrained(m.hf_id, revision=m.revisao)
 
 
-def _pasta_resultados() -> Path:
-    pasta = config.DATA_DIR / "resultados"  # results/ só tem as referências publicadas (AD-007)
-    pasta.mkdir(parents=True, exist_ok=True)
-    return pasta
-
-
 def relatorio_truncamento(slug: str, trechos: list[Trecho]) -> dict:
     """Trechos acima do limite de tokens; grava data/resultados/truncamento_<slug>.csv.
 
@@ -92,7 +86,7 @@ def relatorio_truncamento(slug: str, trechos: list[Trecho]) -> dict:
             "maximo_tokens": max(tamanhos),
             "limite_tokens": m.max_tokens,
         }
-    destino = _pasta_resultados() / f"truncamento_{slug}.csv"
+    destino = config.pasta_resultados() / f"truncamento_{slug}.csv"
     pd.DataFrame([relatorio]).to_csv(destino, index=False, lineterminator="\n")
     return relatorio
 
@@ -191,7 +185,7 @@ def _gravar_jina(cache: Path, tabela: pa.Table, identidade: dict, tokens: int) -
         "trechos": tabela.num_rows,
         "tokens": tokens,
     }
-    destino = _pasta_resultados() / "jina_uso.json"
+    destino = config.pasta_resultados() / "jina_uso.json"
     destino.write_text(json.dumps(uso, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
