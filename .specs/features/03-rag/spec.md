@@ -1,6 +1,6 @@
 # 03 — RAG com citações verificáveis — Specification
 
-**Status**: Implementada e verificada (2026-12-22). Pendente: notas da T10 (passo do usuário)
+**Status**: Implementada e verificada (2026-12-22). Revisão da T10 feita pelo autor
 **PRD**: RF11, RF12; critério de aceite "precisão das citações do RAG reportada e recusa correta em 10 perguntas fora do domínio"
 **Depends on**: 02-comparacao-modelos (busca densa com bge-m3, AD-011)
 **Scope**: Complex (LLM externo com limite de uso, avaliação parcialmente manual)
@@ -13,7 +13,7 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 
 - [x] `rag.responder(pergunta)` devolve resposta com citações [n] mapeadas para acórdãos, ou a recusa padrão.
 - [x] Publicar os agregados de `data/resultados/rag_metricas.csv` em `results/rag_metricas.csv`, com precisão das citações (nota ≥ 2) no G3 e taxa de recusa fora do domínio.
-- [ ] 30 respostas do G3 revisadas à mão.
+- [x] 30 respostas do G3 revisadas à mão.
 
 ## Out of Scope
 
@@ -182,7 +182,7 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 | RF11 (consulta na GPU, AD-011) | P1: Consulta na GPU | Execute | Verified |
 | RF11 (cliente, cache, fallback) | P1: Cliente LLM | Execute | Verified |
 | RF12 (precisão, fora do domínio) | P1: Avaliação | Execute | Verified |
-| RF12 (revisão de 30) | P1: Revisão manual | Execute | Código verificado; notas humanas pendentes |
+| RF12 (revisão de 30) | P1: Revisão manual | Execute | Verified; 30 notas do autor |
 | RF12 (modelo reserva) | P2: Modelo reserva | Execute | Verified |
 
 **Coverage:** 6 total, 6 mapped to tasks, 0 unmapped.
@@ -193,4 +193,4 @@ Gestores e advogados públicos querem perguntar "O TCU admite X? Em quais acórd
 
 - [x] Precisão das citações reportada para o modelo principal: 77,8%.
 - [x] Recusa em 10/10 perguntas fora do domínio (meta; o valor real é publicado de qualquer jeito): 10/10 nos dois modelos.
-- [ ] 30 respostas revisadas à mão com `pct_fiel` publicado.
+- [x] 30 respostas revisadas à mão com `pct_fiel` publicado: 76,7%, com 66,7% de citações corretas.

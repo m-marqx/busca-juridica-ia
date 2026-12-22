@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/03-rag/design.md`
-**Status**: Implementada e verificada (2026-12-22). Pendente: notas da T10 (passo do usuário)
+**Status**: Implementada e verificada (2026-12-22). Revisão da T10 feita pelo autor
 **Pré-requisito**: busca densa com bge-m3 da feature 02 verificada (AD-011). A rodada comercial da Jina não bloqueia o RAG.
 
 ---
@@ -305,11 +305,15 @@ T8 ──→ T9 ──→ T10
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] 30 linhas preenchidas pelo usuário (passo manual)
-- [ ] Percentuais de fidelidade e citações corretas publicados. Revisões individuais permanecem ignoradas e disponíveis para retomada local
-- [ ] Gate check passes: build
+- [x] 30 linhas preenchidas pelo usuário (passo manual)
+- [x] Percentuais de fidelidade e citações corretas publicados. Revisões individuais permanecem ignoradas e disponíveis para retomada local
+- [x] Gate check passes: build
 
-**Situação** (2026-12-22): a planilha com as 30 linhas da execução `ea164064d6cb0218f` foi gerada, com as notas vazias. Falta o passo manual.
+**Resultado** (2026-12-22): execução `ea164064d6cb0218f`, 30 linhas preenchidas e nenhuma pendente. `fiel`: 23 de 30 (76,7%). `citacoes_corretas`: 20 de 30 (66,7%). O comando usou as respostas gravadas, sem chamar o LLM. A linha do reserva fica sem esses percentuais, porque só o principal foi revisado.
+
+**Origem das notas**: dadas pelo autor. Depois, a pedido do autor, um LLM (Claude) releu a revisão e corrigiu o texto de 9 observações. A comparação do arquivo anterior com o final deu 0 notas diferentes.
+
+**Gate**: só resultados e documentos mudaram. O gate vale pelo CI verde em `main` (`924c316`), com o mesmo código; lint, formatação e testes unitários foram repetidos aqui. Os testes de integração não foram repetidos.
 
 **Tests**: none · **Gate**: build
 **Commit**: `chore(results): manual review of 30 RAG answers`
