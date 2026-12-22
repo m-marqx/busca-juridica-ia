@@ -1,223 +1,252 @@
 # Projeto B — busca semântica em jurisprudência do TCU
 
-Buscador da jurisprudência selecionada do Tribunal de Contas da União que entende perguntas em linguagem natural e responde citando os acórdãos usados. A qualidade da busca é medida com o gabarito público do [JurisTCU](https://huggingface.co/datasets/LeandroRibeiro/JurisTCU) e comparada com os resultados publicados no [artigo do dataset](https://arxiv.org/abs/2503.08379).
+## O que é
 
-> **Status:** em desenvolvimento. As features 01, 02 e 03 estão implementadas. As revisões manuais [do gabarito](#revisão-manual-do-gabarito) e [das respostas do RAG](#revisão-manual-das-respostas) estão concluídas. As specs estão em [`.specs/`](.specs/).
+Buscador da jurisprudência selecionada do Tribunal de Contas da União (TCU). Ele aceita perguntas em linguagem natural, devolve os acórdãos mais próximos e pode responder citando os acórdãos usados.
 
-## O que vai ter
+- **Dados:** 16.045 documentos do [JurisTCU](https://huggingface.co/datasets/LeandroRibeiro/JurisTCU), divididos em 64.855 trechos.
+- **Busca:** lexical (PostgreSQL), densa (embeddings e pgvector) e híbrida (fusão das duas). O padrão é a densa com o modelo aberto bge-m3, que roda na própria máquina e não exige chave de API.
+- **Avaliação:** as 150 consultas do gabarito público, com os resultados ao lado dos publicados no [artigo do dataset](https://arxiv.org/abs/2503.08379).
+- **Entrega:** API HTTP com FastAPI e Docker Compose.
 
-- Busca lexical (full-text do PostgreSQL), densa (pgvector + HNSW) e híbrida (Reciprocal Rank Fusion).
-- Comparação de modelos de embedding: multilingual-e5-base, bge-m3 e um modelo da Jina AI.
-- Avaliação com P@10, R@10, MRR@10, nDCG@10 e Judged@10 por grupo de consulta, recall do HNSW e latência.
-- RAG com citações verificáveis e recusa quando não há base.
-- API FastAPI, Docker Compose e interface web opcional.
+Filtros, reranqueamento e interface web em Next.js são [opcionais](.specs/features/05-opcionais/) e não estão implementados.
 
-## Specs
+## Demonstração
 
-| Feature | Conteúdo | Requisitos do PRD |
-| ------- | -------- | ----------------- |
-| [01-fundacao](.specs/features/01-fundacao/) | Ingestão, fatiamento, embeddings e5-base, índices, buscas lexical e densa, primeira tabela de métricas | RF01, RF02, RF03, RF05, RF06, RF07, RF09, RNF04, RNF05 |
-| [02-comparacao-modelos](.specs/features/02-comparacao-modelos/) | bge-m3, Jina, busca híbrida, BM25 de referência, Judged@10, latência, recall do HNSW, análise de erros | RF03, RF04, RF08, RF09, RF10 |
-| [03-rag](.specs/features/03-rag/) | Respostas citadas via OpenRouter, avaliação das citações e da recusa | RF11, RF12 |
-| [04-api-entrega](.specs/features/04-api-entrega/) | API, Docker Compose, latência publicada, README final | RF13, RF14, RNF01, RNF02, RNF03, RNF05, RNF06 |
-| [05-opcionais](.specs/features/05-opcionais/) | Filtros, reranqueamento, interface Next.js | RF15, RF16, RF17 |
+![Swagger da API: GET /buscar devolve três acórdãos para "pagamento adiantado ao fornecedor", e POST /perguntar responde "Posso pagar o fornecedor antes da entrega?" citando um acórdão](docs/demo.gif)
 
-Decisões de projeto: [`.specs/STATE.md`](.specs/STATE.md).
+*Dados sintéticos: o GIF usa os 30 documentos fictícios dos testes, não acórdãos reais. A resposta foi gerada pelo LLM principal, pelo OpenRouter.*
 
-## Gerar embeddings localmente
+## Resultados
 
-O ambiente padrão roda em CPU e precisa só do [uv](https://docs.astral.sh/uv/):
+nDCG@10 × 100 por grupo de consultas. Vai de 0 a 100, e maior é melhor. Cada grupo tem 50 consultas: G1 vem do log de busca, G2 são expressões tiradas de perguntas escritas por um LLM e G3 são perguntas escritas por um LLM.
 
-```
-uv sync
-uv run python -m projeto_b embeddar --modelo bge-m3
-```
+| Origem | Busca | Modelo | G1 | G2 | G3 |
+| ------ | ----- | ------ | ---: | ---: | ---: |
+| Projeto | Lexical (PostgreSQL) | - | 8,4 | 15,1 | 11,7 |
+| Projeto | BM25 de referência | - | 28,2 | 56,1 | 53,0 |
+| Projeto | Densa | e5-base | 28,6 | 46,5 | 51,3 |
+| Projeto | Híbrida | e5-base | 20,4 | 36,6 | 36,8 |
+| **Projeto** | **Densa (padrão)** | **bge-m3** | **43,3** | **60,1** | **63,7** |
+| Projeto | Híbrida | bge-m3 | 25,7 | 39,8 | 40,8 |
+| Projeto | Densa | Jina v4, 1.024 dimensões | 28,7 | 46,8 | 54,3 |
+| Projeto | Híbrida | Jina v4, 1.024 dimensões | 19,3 | 37,3 | 36,4 |
+| Artigo | BM25 (baseline) | - | 27,5 | 51,1 | 53,3 |
+| Artigo | OpenAI.small | - | 44,5 | 58,8 | 60,9 |
+| Artigo | OpenAI.large | - | 47,3 | 61,8 | 60,8 |
 
-`embeddar` baixa o corpus e grava `data/cache/emb/<modelo>.parquet`, sem usar o banco. Se for interrompido, rode de novo: só o que falta é codificado.
+![Barras de nDCG@10 no G1: densa com bge-m3 43,3; densa com Jina v4 28,7; densa com e5-base 28,6; BM25 de referência 28,2; híbrida com bge-m3 25,7; híbrida com e5-base 20,4; híbrida com Jina v4 19,3; lexical 8,4. Referências do artigo: BM25 27,5 e OpenAI.large 47,3](results/ndcg10.png)
 
-### GPU NVIDIA (opcional)
+- **A densa com bge-m3 passa o BM25 do artigo nos três grupos.** Fica abaixo do OpenAI.large no G1 e no G2 e acima no G3.
+- **A híbrida perde para a densa.** A fusão dá o mesmo peso à busca lexical do PostgreSQL, que é fraca nesse corpus. O notebook [`analise_erros.ipynb`](notebooks/analise_erros.ipynb) detalha.
+- **O modelo comercial fica atrás do bge-m3.** O `jina-embeddings-v4` foi medido só com vetores reduzidos a 1.024 dimensões.
+- **Diferenças pequenas para o artigo podem vir da fórmula.** O artigo não informa o ganho do nDCG; aqui ele é linear, igual à nota.
 
-O `uv.lock` fixa o PyTorch de CPU, e um `uv sync` ou `uv run` comum o reinstala. Por isso a versão CUDA fica em um ambiente separado, usado com `--no-sync`. O CUDA 13 exige [driver NVIDIA 580 ou mais novo](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html).
+Tabelas completas: [métricas](results/metricas.csv) e [comparação com todos os métodos do artigo](results/comparacao.md).
 
-No PowerShell:
+## Como rodar
 
-```powershell
-$env:UV_PROJECT_ENVIRONMENT = ".venv-cuda"
-uv sync --locked --no-install-package torch
-uv pip install --python .venv-cuda --index-url https://download.pytorch.org/whl/cu132 "torch==2.16.0"
-uv run --no-sync python -m projeto_b embeddar --modelo bge-m3
-```
+Você precisa do Docker com Compose. Não precisa de GPU nem de chave de API para buscar.
 
-No bash, troque a primeira linha por `export UV_PROJECT_ENVIRONMENT=.venv-cuda`. A variável vale só para o terminal atual. Enquanto ela estiver definida, use `--no-sync` em todo `uv run`, inclusive no `ingerir`. A versão do PyTorch deve ser a mesma do `uv.lock`.
-
-Sem GPU local, o notebook [`gerar_embeddings_colab.ipynb`](notebooks/gerar_embeddings_colab.ipynb) gera o parquet do bge-m3 no Colab.
-
-### Escolha do dispositivo
-
-Na primeira geração de cada modelo, o comando mede até 32 textos na CPU e na GPU e usa o mais rápido. A decisão fica em `data/cache/dispositivos/` e é refeita quando mudam o hardware, o lote ou as versões. Se a GPU não estiver disponível ou falhar, a geração segue na CPU.
-
-Medianas para os mesmos 32 textos no Windows, com uma RTX 3070 de 8 GB:
-
-| Modelo | Lote | CPU | GPU | CPU/GPU |
-| ------ | ---- | --- | --- | ------- |
-| e5-base | 32 | 6.331,8 ms | 337,2 ms | 18,78x |
-| bge-m3 | 16 | 14.755,8 ms | 1.000,7 ms | 14,75x |
-
-Opções de `embeddar`:
-
-| Opção | Efeito |
-| ----- | ------ |
-| `--modelo` | `e5-base` (padrão), `bge-m3` ou `jina` (veja [Modelo da Jina](#modelo-da-jina-opcional)) |
-| `--dispositivo auto\|cpu\|cuda` | `auto` (padrão) usa a medição; `cpu` e `cuda` valem só para a execução e não mudam a preferência |
-| `--batch-size N` | Tamanho do lote (padrão: 32). Em um teste, o bge-m3 usou até 3,2 GB de memória da GPU com lote 16 e 4,1 GB com lote 32 |
-| `--comparar-dispositivos` | Só refaz a medição, sem gerar vetores |
-| `--regenerar` | Descarta o cache e começa outro |
-
-### Modelo da Jina (opcional)
-
-A busca não precisa de chave de API. O modelo da Jina AI entra só na comparação, com `JINA_API_KEY` e `JINA_MODEL` definidas no ambiente. A rodada publicada usa o `jina-embeddings-v4` com vetores reduzidos a 1.024 dimensões; o padrão dele é 2.048, acima do limite do índice HNSW do pgvector.
-
-```
-uv run python -m projeto_b embeddar --modelo jina --estimar
-uv run python -m projeto_b embeddar --modelo jina --confirmar
+```bash
+git clone https://github.com/m-marqx/projeto-b-juristcu.git
+cd projeto-b-juristcu
+cp .env.example .env
 ```
 
-O primeiro comando codifica 200 trechos e estima os tokens do corpus inteiro. O segundo gera os vetores e gasta tokens da conta. Sem `--confirmar`, nada é gerado.
+A cópia do `.env` é opcional: o Compose funciona sem ela. Use o arquivo para trocar `POSTGRES_PORT`, se a porta 5432 estiver ocupada, ou `API_PORT`, se for a 8000.
 
-Cada lote é gravado ao terminar, e rodar de novo retoma do ponto em que parou. Isso importa em chaves com limite baixo: com 100.000 tokens por minuto, a API recusa parte dos lotes, e o comando pode sair com erro várias vezes antes de terminar o corpus.
+Os três comandos:
 
-### Carregar no banco
-
-Com o PostgreSQL no ar (`docker compose up -d`) e `DATABASE_URL` definida como em [`.env.example`](.env.example), `--modelos` recebe a lista separada por vírgula:
-
-```
-uv run python -m projeto_b ingerir --modelos e5-base,bge-m3
+```bash
+docker compose up -d
+docker compose exec api python -m projeto_b ingerir --modelos bge-m3
+docker compose exec api python -m projeto_b avaliar
 ```
 
-Vetores que já estão no cache não são recodificados. Os que faltam são gerados nesse comando, que também aceita `--dispositivo`. A exceção é a Jina: a ingestão só aceita o cache completo e nunca chama a API.
+O primeiro sobe o banco e a API. O segundo baixa o corpus, **gera os embeddings** e carrega o banco. O terceiro calcula as métricas em `data/resultados/`. A API fica em <http://localhost:8000/docs> e não precisa ser reiniciada depois da carga.
 
-Se o banco já tem o modelo com outra configuração, ou uma tabela de origem desconhecida, o comando para e mostra o que fazer. `--substituir-modelo` autoriza a troca.
+> **Uma instalação nova precisa gerar os embeddings do bge-m3:** cerca de 35 min em uma RTX 3070 (modo GPU) e cerca de 8 h na CPU, por estimativa. Se for interrompido, o comando continua de onde parou. Um parquet já pronto em `data/cache/emb/bge-m3.parquet` é reaproveitado, e [um notebook gera esse arquivo no Colab](notebooks/gerar_embeddings_colab.ipynb).
 
-## Avaliar
+Depois da avaliação:
 
+```bash
+docker compose exec api python -m projeto_b conferir    # compara com results/metricas.csv
+docker compose exec api python -m projeto_b grafico     # desenha data/resultados/ndcg10.png
+docker compose exec api python -m projeto_b medir-api   # mede p50 e p95 de GET /buscar
 ```
-uv run python -m projeto_b avaliar --modelos e5-base,bge-m3
+
+`conferir` compara as 12 linhas de lexical, BM25, densa e híbrida com bge-m3. Aceita até 0,5 ponto de diferença na lexical e no BM25 e até 4 na densa e na híbrida. O índice HNSW do pgvector sai diferente a cada construção e pode perder consultas inteiras; uma em 50 vale até 2 pontos. Em 10 reconstruções com os mesmos vetores, só 2 ficaram em 0,5, e a maior diferença foi 4,0 ([AD-015](.specs/STATE.md#ad-015)).
+
+### Modo GPU (opcional)
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml exec api python -m projeto_b ingerir --modelos bge-m3
 ```
 
-O comando roda as 150 consultas do gabarito em cada modo e grava os relatórios em `data/resultados/`, que fica fora do git. A pasta [`results/`](results/) guarda a versão publicada, copiada à mão, e nenhum comando a altera.
+Use os mesmos `-f` em todo comando. Exige driver NVIDIA 580 ou mais novo e, no Linux, o NVIDIA Container Toolkit. A imagem tem 10,1 GB, e construí-la pede cerca de 25 GB de disco temporário. Nesse modo, codificar uma consulta levou 9,3 ms (p50).
 
-| Opção | Efeito |
-| ----- | ------ |
-| `--modelos a,b` | Restringe a avaliação a esses modelos. Sem a opção, entram todos os carregados, inclusive a Jina, que chama a API a cada consulta |
-| `--hnsw` | Mede também o recall do índice HNSW contra a busca exata e indica o `ef_search` de cada modelo |
-| `--revisao` | Cria ou retoma a revisão manual dos documentos sem julgamento |
+Para gerar embeddings sem Docker ou usar a Jina, veja [docs/embeddings.md](docs/embeddings.md).
 
-| Arquivo | Conteúdo |
-| ------- | -------- |
-| `metricas.csv` | P@10, R@10, MRR@10, nDCG@10 e Judged@10 por modo, modelo e grupo de consultas |
-| `latencia.csv` | p50 e p95 por modo e modelo, com a codificação da consulta na CPU |
-| `hnsw_recall.csv` | Recall médio e mínimo e p95 por `ef_search` (com `--hnsw`) |
-| `comparacao.md` | nosso nDCG@10 ao lado dos números do artigo |
-| `avisos.txt` | Modelos pulados, avisos do HNSW e contagens da revisão do gabarito |
+### O que foi reproduzido
 
-### Revisão manual do gabarito
+Em 2026-12-22, o roteiro rodou em um clone limpo, com volumes novos, imagem de CPU e nenhuma chave de API. A maior diferença em `conferir` foi de 2,0 pontos.
 
-Um documento sem julgamento no gabarito conta como irrelevante. Para saber quanto isso pesa, `--revisao` sorteia 20 consultas da configuração com menor Judged@10 e grava em `data/revisoes/julgados/<id>/` o arquivo `revisao_julgados.csv`, com os documentos do top 10 que ninguém julgou.
+**Os vetores do corpus inteiro não foram gerados nessa instalação.** Eles foram importados de parquets gerados antes. A geração do zero no contêiner foi comprovada só em um corpus sintético de 30 documentos (33 trechos). A geração completa na CPU nunca foi executada: as 8 h são uma estimativa.
 
-Preencha `nota_manual` com 0 a 3, sem mudar as outras colunas, e rode o mesmo comando de novo. O texto de cada consulta está em `manifesto.json`, na mesma pasta. O resumo vai para `avisos.txt`; as notas individuais nunca são publicadas.
+| Item | Medido |
+| ---- | ------ |
+| `ingerir`, com o parquet pronto | 107 s |
+| `avaliar` | 88 s |
+| Imagem da API (CPU) | 2,3 GB |
+| Pesos do bge-m3 | 2,3 GB |
+| Banco, com bge-m3 e e5-base | cerca de 2,8 GB |
+| `data/`, com bge-m3 e e5-base | cerca de 580 MB |
 
-Na revisão publicada em [`results/avisos.txt`](results/avisos.txt), 74 das 184 notas são positivas (40,2%). O número vale só para a busca lexical, a de menor Judged@10, nas 20 consultas sorteadas.
+### Usar a API
+
+```bash
+curl -G http://localhost:8000/buscar --data-urlencode "q=pagamento adiantado ao fornecedor" -d k=3
+
+curl http://localhost:8000/perguntar -H "Content-Type: application/json" \
+  -d '{"pergunta": "Posso pagar o fornecedor antes da entrega?"}'
+```
+
+Os exemplos são para bash. No Windows, a página `/docs` faz as mesmas chamadas pelo navegador.
+
+| Endpoint | Parâmetro | Valores |
+| -------- | --------- | ------- |
+| `GET /buscar` | `q` | Obrigatório, de 1 a 500 caracteres |
+| | `modo` | `densa` (padrão), `hibrida` ou `lexical` |
+| | `modelo` | `bge-m3` (padrão), `e5-base` ou `jina`, se já ingerido; a lexical ignora |
+| | `k` | De 1 a 50 (padrão: 10) |
+| `POST /perguntar` | `pergunta` | Obrigatório, de 1 a 500 caracteres, em JSON; outro campo no corpo é erro |
+| `GET /saude` | - | Verifica só a conexão com o banco |
+
+| Erro | Quando |
+| ---- | ------ |
+| 422 | Parâmetro inválido, ou modelo desconhecido ou sem carga no banco |
+| 503 | Banco fora do ar, dados ainda não ingeridos, modelo indisponível, falha da Jina ou LLM indisponível |
+
+`/perguntar` exige `OPENROUTER_API_KEY` e `OPENROUTER_MODEL` no `.env`; `OPENROUTER_MODEL_FALLBACK`, o reserva, é opcional. Depois de defini-las, rode `docker compose up -d` de novo.
+
+### Observações práticas
+
+- **Primeira busca:** depois de iniciar, a primeira busca vetorial espera o modelo carregar (7,9 s medidos). A primeira com e5-base também baixa cerca de 1 GB.
+- **Memória:** `ingerir` dentro do contêiner da API chegou ao limite de 6 GB usado no teste. Reserve memória suficiente para o Docker.
+- **Linux:** os arquivos que a API cria em `data/` pertencem ao uid 1000.
+- **Rede:** a porta da API é publicada só em `127.0.0.1`, porque não há autenticação.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    cliente[Cliente HTTP] --> api[API FastAPI<br/>busca, RAG e bge-m3]
+    cli[CLI<br/>ingerir e avaliar] --> db
+    api --> db[(PostgreSQL 16<br/>texto e pgvector)]
+    api -. "só em /perguntar" .-> llm[OpenRouter<br/>LLM]
+    api -. "só com modelo=jina" .-> jina[API da Jina]
+```
+
+- **Um banco só.** Documentos, texto indexado, vetores e gabarito ficam no PostgreSQL, com uma tabela e um índice HNSW por modelo ([AD-003](.specs/STATE.md#ad-003)).
+- **A avaliação mede o que a API usa.** `avaliar` e a API chamam as mesmas funções de busca ([AD-004](.specs/STATE.md#ad-004)).
+- **Densa com bge-m3 por padrão.** Teve o melhor nDCG@10 e latência menor que a da híbrida ([AD-011](.specs/STATE.md#ad-011)).
+- **GPU se houver.** A API pede a GPU para codificar a consulta e volta para a CPU sem ela ([AD-013](.specs/STATE.md#ad-013)).
+- **LLM gratuito com reserva.** Os dois modelos vêm do OpenRouter ([AD-002](.specs/STATE.md#ad-002), [AD-014](.specs/STATE.md#ad-014)).
+
+O projeto foi feito a partir de specs: [requisitos e tarefas por feature](.specs/features/) e [todas as decisões](.specs/STATE.md).
+
+## Avaliação
+
+Comandos, opções, arquivos gerados e a configuração do BM25 estão em [docs/avaliacao.md](docs/avaliacao.md).
+
+### Métricas e Julgados@10
+
+`avaliar` calcula P@10, R@10, MRR@10, nDCG@10 e Judged@10 (Julgados@10) por modo, modelo e grupo. Julgados@10 é a parte dos 10 primeiros resultados que tem nota no gabarito. Um documento sem nota conta como irrelevante.
+
+| Busca | Julgados@10 no G1 | G2 | G3 |
+| ----- | ---: | ---: | ---: |
+| Densa, bge-m3 | 39,0% | 48,4% | 50,0% |
+| BM25 de referência | 25,8% | 41,4% | 39,6% |
+| Lexical | 7,0% | 12,4% | 9,6% |
+
+Para saber quanto isso pesa, receberam nota os 184 resultados sem julgamento de 20 consultas sorteadas na busca lexical, a de menor Judged@10. Entre eles, 74 das 184 notas são positivas (40,2%), e o número vale só para essa busca ([resumo](results/avisos.txt)).
 
 **Essas notas foram atribuídas por um LLM (Claude Opus 5.6) em 2026-12-22, a pedido do autor, e depois revisadas pelo autor, que mudou algumas.** Elas são separadas das notas do JurisTCU, que o artigo descreve como geradas pelo GPT-4 e revisadas por um especialista. As métricas deste projeto usam só as notas do JurisTCU.
 
-## Perguntas com resposta citada (RAG)
+### Recall do HNSW
 
-`rag.responder` busca cinco documentos, pede a resposta a um LLM gratuito do [OpenRouter](https://openrouter.ai/) e devolve o texto com as citações `[n]` ligadas aos acórdãos. Se os documentos não sustentam uma resposta, devolve uma recusa fixa. O endpoint HTTP vem na feature 04.
+O índice aproximado é comparado com a busca exata. Com `ef_search` 400, o maior valor testado e o usado na busca, o [recall médio](results/hnsw_recall.csv) fica abaixo da meta de 95% nos três modelos:
 
-A busca é a densa com bge-m3. A pergunta é codificada na GPU quando a CUDA funciona, e na CPU quando não: 9,3 ms contra 61,6 ms por consulta (p50) em uma RTX 3070. As duas recuperaram os mesmos cinco documentos nas 60 perguntas da avaliação.
+| Modelo | Recall médio | p95 com índice | p95 exata |
+| ------ | ---: | ---: | ---: |
+| bge-m3 | 94,8% | 12 ms | 164 ms |
+| Jina v4, 1.024 dimensões | 94,4% | 13 ms | 166 ms |
+| e5-base | 89,9% | 12 ms | 132 ms |
 
-> **Privacidade:** a pergunta e os trechos recuperados vão para o provedor do modelo no OpenRouter, que pode registrar o conteúdo nas variantes gratuitas. Não envie dados pessoais nem sigilosos.
+### Latência
 
-Defina `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` e, para ter um reserva, `OPENROUTER_MODEL_FALLBACK`, como em [`.env.example`](.env.example). Só identificadores terminados em `:free` são aceitos. O reserva entra quando o principal responde 429 ou 5xx, fica 60 s sem enviar dados ou perde a conexão.
+São duas medições diferentes, ambas com a consulta codificada na CPU.
 
-### Avaliar as respostas
+**HTTP, em `GET /buscar`** ([latencia_api.csv](results/latencia_api.csv)). A meta é p95 abaixo de 500 ms, e os dois modelos locais cumprem:
 
-```
-uv run python -m projeto_b avaliar-rag
-uv run python -m projeto_b avaliar-rag --modelo-llm fallback
-```
+| Modelo | p50 | p95 | p95 nas 3 rodadas |
+| ------ | ---: | ---: | ---: |
+| bge-m3 | 88,83 ms | 100,90 ms | 94 a 109 ms |
+| e5-base | 43,68 ms | 53,20 ms | 49 a 297 ms |
 
-O comando responde as 50 consultas do G3 e [10 perguntas fora do domínio](tests/fixtures/fora_dominio.json) com um só modelo, sem trocar para o reserva. Cada resposta é gravada ao chegar em `data/revisoes/rag/`. Se o limite do modelo acabar, ele para com código 2, e rodar de novo continua de onde parou. As métricas saem em `data/resultados/rag_metricas.csv`.
+- **Protocolo:** busca densa, `k=10`, sem filtros, 150 consultas em sequência depois de 10 de aquecimento, na imagem de CPU, com a medição feita dentro do contêiner da API. A tabela traz a rodada mediana de três, pelo p95.
+- **Máquina:** Intel Core i9-14900K, com a API limitada a 6 GB de memória e o banco a 3 GB.
+- **Cache frio:** é a causa dos 297 ms do e5-base. Uma rodada extra do bge-m3, logo depois de reiniciar, teve p95 de 439 ms.
+- **Fora da meta:** a Jina, porque depende da rede.
+
+**Interna, só a função de busca** ([latencia.csv](results/latencia.csv)):
+
+| Busca | Modelo | p50 | p95 |
+| ----- | ------ | ---: | ---: |
+| Lexical | - | 76 ms | 392 ms |
+| BM25 de referência | - | 0,4 ms | 0,8 ms |
+| Densa | e5-base | 37 ms | 41 ms |
+| Híbrida | e5-base | 126 ms | 306 ms |
+| Densa | bge-m3 | 77 ms | 85 ms |
+| Híbrida | bge-m3 | 170 ms | 339 ms |
+| Densa | Jina v4, 1.024 dimensões | 660 ms | 9.166 ms |
+| Híbrida | Jina v4, 1.024 dimensões | 606 ms | 1.092 ms |
+
+O tempo de gerar os embeddings dos trechos, na CPU e na GPU, é uma terceira medição e está em [docs/embeddings.md](docs/embeddings.md#escolha-do-dispositivo).
+
+### RAG
+
+`/perguntar` recupera cinco documentos com a densa e o bge-m3 e pede a resposta ao LLM. A resposta traz citações `[n]` ligadas aos acórdãos. Se os documentos não sustentam uma resposta, ela é uma recusa fixa. A avaliação usou as 50 consultas do G3 e [10 perguntas fora do domínio](tests/fixtures/fora_dominio.json):
 
 | Modelo | Precisão das citações | Citações não julgadas | Respostas sem citação | Recusas no G3 | Recusas fora do domínio |
 | ------ | ---: | ---: | ---: | ---: | ---: |
 | `nvidia/nemotron-3.5-super-vl:free` (principal) | 77,8% | 21,0% | 0,0% | 0,0% | 10/10 |
 | `nvidia/nemotron-3-ultra-550b-a55b:free` (reserva) | 81,1% | 18,9% | 0,0% | 0,0% | 10/10 |
 
-- **Precisão das citações** é a parte das citações cujo documento tem nota 2 ou 3 no gabarito. Um documento que ninguém julgou conta como errado, então o número tende a subestimar a qualidade.
-- **A métrica não lê a resposta.** Ela diz se o documento citado é relevante para a pergunta, não se ele sustenta a frase. Isso depende da revisão manual.
-- Rodadas de 2026-12-22, com consultas na GPU. Tabela completa: [`rag_metricas.csv`](results/rag_metricas.csv).
-
-### Revisão manual das respostas
-
-`avaliar-rag --revisao` sorteia 30 respostas do G3 e grava em `data/revisoes/rag/` a planilha `rag_revisao.csv` e um arquivo `.md` com os documentos que o modelo recebeu. Preencha `fiel` e `citacoes_corretas` com `s` ou `n` e rode o mesmo comando de novo: os percentuais entram em `rag_metricas.csv`.
-
-Na revisão das 30 respostas do modelo principal:
+A precisão das citações diz se o documento citado tem nota 2 ou 3 no gabarito, não se ele sustenta a frase. Isso foi conferido à mão em 30 respostas do modelo principal:
 
 - **Fiéis:** 23 de 30 (76,7%). Tudo o que a resposta afirma está nos documentos recebidos.
 - **Citações corretas:** 20 de 30 (66,7%). Cada citação da resposta sustenta a afirmação que acompanha.
 
-As notas são do autor deste projeto. Depois, a pedido do autor, um LLM (Claude) releu a revisão e corrigiu o texto de 9 observações, sem mudar nenhuma nota. As respostas do modelo reserva não foram revisadas, por isso os dois percentuais dele estão vazios em `rag_metricas.csv`.
+As notas são do autor deste projeto. Depois, a pedido do autor, um LLM (Claude) releu a revisão e corrigiu o texto de 9 observações, sem mudar nenhuma nota. As respostas do modelo reserva não foram revisadas, por isso os dois percentuais dele estão vazios em [`rag_metricas.csv`](results/rag_metricas.csv).
 
-## Resultados
+## Limitações
 
-nDCG@10 × 100 por grupo de consultas do JurisTCU:
+- **Gabarito incompleto.** Documento não julgado conta como irrelevante, então as métricas tendem a subestimar a busca.
+- **Notas do gabarito.** Foram geradas pelo GPT-4 e revisadas por um especialista, segundo o artigo.
+- **Só jurisprudência selecionada.** A base tem enunciados e excertos, não o texto integral dos acórdãos.
+- **Não é aconselhamento jurídico** e não substitui a pesquisa oficial de jurisprudência do TCU.
+- **As respostas podem errar.** Na revisão manual, 7 das 30 não eram totalmente fiéis aos documentos.
+- **`/perguntar` envia dados para fora.** A pergunta e os trechos recuperados vão para o provedor do modelo no OpenRouter, que pode registrar o conteúdo nas variantes gratuitas. Não envie dados pessoais nem sigilosos.
+- **A Jina recebe a consulta só quando é escolhida**, com `modelo=jina` na densa ou na híbrida.
+- **O HNSW varia entre reconstruções.** Duas instalações com os mesmos vetores podem diferir em alguns pontos na densa e na híbrida.
+- **O recall do HNSW está abaixo da meta de 95%** nos três modelos.
+- **A híbrida é pior que a densa** com os três modelos.
 
-| Busca | Modelo | G1 | G2 | G3 | p50 | p95 |
-| ----- | ------ | ---: | ---: | ---: | ---: | ---: |
-| Lexical (PostgreSQL) | - | 8,4 | 15,1 | 11,7 | 76 ms | 392 ms |
-| BM25 de referência | - | 28,2 | 56,1 | 53,0 | 0,4 ms | 0,8 ms |
-| Densa | e5-base | 28,6 | 46,5 | 51,3 | 37 ms | 41 ms |
-| Híbrida | e5-base | 20,4 | 36,6 | 36,8 | 126 ms | 306 ms |
-| Densa | bge-m3 | **43,3** | **60,1** | **63,7** | 77 ms | 85 ms |
-| Híbrida | bge-m3 | 25,7 | 39,8 | 40,8 | 170 ms | 339 ms |
-| Densa | Jina v4, 1.024 dimensões | 28,7 | 46,8 | 54,3 | 660 ms | 9.166 ms |
-| Híbrida | Jina v4, 1.024 dimensões | 19,3 | 37,3 | 36,4 | 606 ms | 1.092 ms |
-| Artigo: BM25 | - | 27,5 | 51,1 | 53,3 | | |
-| Artigo: OpenAI.large | - | 47,3 | 61,8 | 60,8 | | |
+## Licença e atribuição
 
-Tabelas completas: [métricas](results/metricas.csv), [latência](results/latencia.csv), [comparação com o artigo](results/comparacao.md) e [recall do HNSW](results/hnsw_recall.csv).
+Os dados vêm do [JurisTCU](https://huggingface.co/datasets/LeandroRibeiro/JurisTCU) (Fernandes et al., [arXiv:2503.08379](https://arxiv.org/abs/2503.08379)), publicado sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). O projeto remove o HTML dos textos e os divide em trechos. Os arquivos não são versionados neste repositório; `ingerir` os baixa. Decisões e atos oficiais não têm proteção de direito autoral (Lei 9.610/1998, art. 8º, IV).
 
-- **Meta mínima atingida.** A densa com bge-m3 passa os 27,5 do BM25 do artigo no G1.
-- **A híbrida perde para a densa.** A fusão dá o mesmo peso à busca lexical do PostgreSQL, que é fraca nesse corpus. O notebook [`analise_erros.ipynb`](notebooks/analise_erros.ipynb) detalha.
-- **O recall do HNSW fica abaixo da meta de 95%.** Com o maior `ef_search` testado (400), é de 89,9% no e5-base, 94,8% no bge-m3 e 94,4% na Jina. Os três usam 400, e o aviso está em [`avisos.txt`](results/avisos.txt). A latência do índice quase não muda entre 40 e 400.
-- **O modelo comercial fica atrás do bge-m3.** Reduzido a 1.024 dimensões, o `jina-embeddings-v4` tem resultado próximo ao do e5-base. A dimensão completa não foi medida.
-- **A latência da Jina depende da rede.** Ela inclui a chamada à API e as esperas das novas tentativas. O p95 da densa foi de 1,8 s em uma rodada e 9,2 s na publicada. As métricas da Jina também mudam um pouco entre execuções, porque a API não devolve vetores idênticos para o mesmo texto: até 0,2 ponto no nDCG@10 e 1,1 no MRR@10.
-- **Comparação com o artigo.** O artigo não informa a fórmula de ganho do nDCG. Aqui o ganho é linear, igual à nota, então diferenças pequenas podem vir daí.
-
-## BM25 de referência
-
-O modo `bm25` da avaliação usa a biblioteca [`bm25s`](https://github.com/xhluca/bm25s) para interpretar os números do [artigo do JurisTCU](https://arxiv.org/html/2503.08379v1). Ele não é uma reprodução exata do BM25 publicado: o artigo informa os parâmetros e os campos, mas não o preparo do texto.
-
-| Item | Neste projeto | No artigo (seções 4.1.1 e 4.1.3) |
-| ---- | ------------- | -------------------------------- |
-| `k1` e `b` | 1,2 e 0,75, passados explicitamente | Confirmado |
-| Campos indexados | ENUNCIADO e EXCERTO | Confirmado |
-| Junção dos campos | Um texto só, com o mesmo peso | Não informado |
-| Variante do BM25 | `method="lucene"` do `bm25s` | Não informado; o motor de busca também não |
-| HTML do dataset | Removido na leitura dos CSVs | Não informado |
-| Separação em termos | Sequências de letras, dígitos e `_`, inclusive de um caractere: `8.666/93` vira `8`, `666` e `93` | Não informado |
-| Maiúsculas | Convertidas em minúsculas | Não informado |
-| Stopwords | Removidas: as 207 da lista em português do `bm25s`, que inclui "não" | Não informado |
-| Stemming | Nenhum: "licitação" e "licitações" são termos distintos | Não informado |
-| Acentos | Preservados: "licitacao" não encontra "licitação". Isso afeta 3 dos 836 termos das 150 consultas. O texto passa só pela forma Unicode NFC | Não informado |
-
-Consultas e documentos passam pela mesma tokenização. Um documento sem nenhum termo da consulta não aparece no resultado, e empates saem por `documento_id` crescente.
-
-O índice fica em `data/cache/bm25/`. Ele é refeito quando mudam o corpus, a tokenização, os parâmetros ou a versão do `bm25s`, e também quando algum arquivo está ausente ou danificado.
-
-## Dados e licença
-
-Os dados vêm do JurisTCU (Fernandes et al.), publicado sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os arquivos não são versionados neste repositório; um comando os baixa. Decisões e atos oficiais não têm proteção de direito autoral (Lei 9.610/1998, art. 8º, IV).
-
-Este projeto não dá aconselhamento jurídico e não substitui a pesquisa oficial de jurisprudência do TCU.
+O repositório ainda não define uma licença para o código.
