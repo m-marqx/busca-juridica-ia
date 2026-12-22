@@ -4,7 +4,7 @@
 **Context**: `.specs/features/02-comparacao-modelos/context.md`
 **Status**: Draft
 
-Decisões ativas respeitadas: AD-001 (Jina só como comparação), AD-003 (tabela por modelo), AD-004 (mesmo caminho de busca), AD-005 (RRF em Python), AD-006, AD-007.
+Decisões ativas respeitadas: AD-001 (Jina só como comparação), AD-003 (tabela por modelo), AD-004 (mesmo caminho de busca), AD-005 (RRF em Python), AD-006, AD-007, AD-010 (Jina v4 em 1.024 dimensões).
 
 ---
 
@@ -51,7 +51,7 @@ graph TD
 
 - Novas entradas:
   - `bge-m3`: `provedor="st"`, `hf_id="BAAI/bge-m3"`, sem prefixos, `dim=1024`, `max_tokens=8192`.
-  - `jina`: `provedor="jina"`, `hf_id=None`, `modelo_id` lido de `JINA_MODEL` em tempo de execução, `dim=None` (do retorno), `max_tokens=None` (relatório de truncamento usa o campo `usage` e marca "n/d").
+  - `jina`: `provedor="jina"`, `hf_id=None`, `modelo_id` lido de `JINA_MODEL` em tempo de execução, `dim=1024` (enviada em `dimensions`, AD-010), `max_tokens=None` (relatório de truncamento usa o campo `usage` e marca "n/d").
 - `EF_SEARCH: dict[str, int]` — padrão por modelo, gravado pela T de recall do HNSW.
 
 ### jina (novo)
@@ -61,14 +61,14 @@ graph TD
 - **Interfaces**:
   - `codificar(textos: list[str], task: str) -> tuple[np.ndarray, int]` — retorna vetores e tokens usados
   - `estimar(trechos: list[Trecho], amostra=200, semente=42) -> int`
-- **Notas**: `httpx` com timeout de 60 s; lote de 64 textos; retry em 429/5xx com espera 1, 2, 4, 8, 16 s; `Authorization: Bearer $JINA_API_KEY`; nunca loga a chave. Cada lote concluído é persistido por substituição atômica do parquet, com a identidade de codificação, antes de iniciar o seguinte.
+- **Notas**: `httpx` com timeout de 60 s; lote de 64 textos; retry em 429/5xx com espera 1, 2, 4, 8, 16 s; `Authorization: Bearer $JINA_API_KEY`; nunca loga a chave. Toda requisição envia `dimensions=1024` (AD-010), e os vetores devolvidos são conferidos em quantidade, dimensão, finitude e norma. Cada lote concluído é persistido por substituição atômica do parquet, com a identidade de codificação, antes de iniciar o seguinte.
 - **Dependencies**: `httpx`
 
 ### embeddings (modificado)
 
 - `gerar(slug, trechos, cache, dispositivo="auto", regenerar=False)` valida a identidade, resolve os textos pendentes e só então seleciona o dispositivo dos modelos locais. Jina segue o cliente remoto, fora da comparação.
 - A instância local é identificada pelo modelo e dispositivo. O dispositivo escolhido não muda a identidade dos vetores, desde que a configuração numérica seja a mesma. A consulta permanece em CPU. Os relatórios de truncamento vão para `data/resultados/`.
-- Jina grava `modelo_id=JINA_MODEL`, `revisao=null` (provedor remoto sem revisão dos pesos exposta), dimensão retornada e tasks/normalização/truncamento nos metadados do próprio parquet. Validar dimensão de todos os vetores; a checagem de origem funciona sem PostgreSQL. `--regenerar --confirmar` inicia um cache da nova identidade; após interrupção, retomar sem `--regenerar` para preservar os lotes novos.
+- Jina grava `modelo_id=JINA_MODEL`, `revisao=null` (provedor remoto sem revisão dos pesos exposta), dimensão pedida (1.024) e tasks/normalização/truncamento nos metadados do próprio parquet. Validar dimensão de todos os vetores; a checagem de origem funciona sem PostgreSQL. `--regenerar --confirmar` inicia um cache da nova identidade; após interrupção, retomar sem `--regenerar` para preservar os lotes novos.
 
 ### Escolha de dispositivo para geração local (RF03)
 
@@ -156,6 +156,7 @@ data/revisoes/julgados/<revisao_id>/revisao_julgados.csv  revisao_id, consulta_i
 | `JINA_API_KEY`/`JINA_MODEL` ausente | Erro antes de qualquer chamada | Exit ≠ 0 nomeando a variável |
 | Jina 429/5xx | Retry exponencial ×5; depois grava progresso e sai | Exit ≠ 0; rodar de novo retoma |
 | Jina 401/403 | Sem retry | Exit ≠ 0, "chave Jina inválida" |
+| Dimensão devolvida pela Jina ≠ 1.024 ou norma não unitária | Falha definitiva, sem gravar o lote | Exit ≠ 0 com a dimensão recebida |
 | Dimensão > 2.000 | Erro antes de criar tabela | Pede modelo/dimensão menor |
 | Tabela ausente, inativa ou sem metadados | `avaliar` pula e avisa. Tabela órfã exige reconstrução explícita | Linhas ausentes e aviso |
 | Parquet sem identidade ou divergente da configuração | Erro antes de usar vetores, inclusive sem banco | Pede `embeddar --modelo jina --regenerar --confirmar` |

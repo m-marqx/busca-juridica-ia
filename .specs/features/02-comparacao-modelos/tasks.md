@@ -122,7 +122,8 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: Context7 (`/websites/jina_ai` embeddings API, httpx MockTransport) · Skill: NONE
 
 **Done when**:
-- [ ] Corpo da requisição tem `model`, `input`, `task`, `normalized: true`, `truncate: true`
+- [ ] Corpo da requisição tem `model`, `input`, `task`, `dimensions: 1024`, `normalized: true`, `truncate: true`
+- [ ] Vetor devolvido com dimensão ≠ 1.024 ou norma não unitária → exceção (AD-010)
 - [ ] 429, 429, 200 → sucesso com 3 chamadas; 6×503 → exceção após 5 retries; 401 → exceção sem retry
 - [ ] Sem `JINA_API_KEY` → erro nomeando a variável; a chave não aparece em logs nem na mensagem de erro
 - [ ] `estimar` usa 200 trechos com semente 42 e extrapola `usage.total_tokens`

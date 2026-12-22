@@ -18,6 +18,7 @@ Comparar lexical, densa e híbrida com e5-base e bge-m3, incluir Jina após auto
 
 - O RF04 usa modelos de embedding da Jina AI, não o Qwen3-Embedding-0.6B.
 - A chave vem de `JINA_API_KEY` e o modelo de `JINA_MODEL`.
+- Em 2026-12-21 o usuário manteve `jina-embeddings-v4` com vetores reduzidos a 1.024 dimensões (AD-010) e autorizou a geração completa.
 - A busca padrão continua local e sem chave (AD-001).
 
 ### Escopo extra do PRD
