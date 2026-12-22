@@ -166,12 +166,12 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: Context7 (bm25s) · Skill: NONE
 
 **Done when**:
-- [ ] Mini-corpus: consulta com termo exclusivo de um documento → esse documento em 1º
-- [ ] 2ª construção com mesmo corpus lê o cache (sem reindexar); corpus alterado reindexa
-- [ ] Construtor recebe explicitamente k1=1.2, b=0.75 e method=lucene; trocar parâmetro ou tokenização invalida cache mesmo com corpus idêntico
-- [ ] Tokenização documentada na docstring
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 3 tests pass
+- [x] Mini-corpus: consulta com termo exclusivo de um documento → esse documento em 1º
+- [x] 2ª construção com mesmo corpus lê o cache (sem reindexar); corpus alterado reindexa
+- [x] Construtor recebe explicitamente k1=1.2, b=0.75 e method=lucene; trocar parâmetro ou tokenização invalida cache mesmo com corpus idêntico
+- [x] Tokenização documentada na docstring
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 3 tests pass
 
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(bm25): reference BM25 with bm25s`
