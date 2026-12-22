@@ -77,14 +77,16 @@ def vetor_falso(texto: str, dim: int = 768) -> np.ndarray:
 
 
 class CodificadorFalso:
-    """Imita SentenceTransformer.encode com vetor_falso e registra os textos recebidos."""
+    """Imita SentenceTransformer.encode com vetor_falso e registra os textos e lotes recebidos."""
 
     def __init__(self, dim: int = 768):
         self.dim = dim
         self.textos: list[str] = []
+        self.batch_sizes: list[int] = []
 
     def encode(self, textos, batch_size=32, normalize_embeddings=True):
         self.textos.extend(textos)
+        self.batch_sizes.append(batch_size)
         return np.stack([vetor_falso(t, self.dim) for t in textos])
 
 

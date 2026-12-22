@@ -289,6 +289,16 @@ def test_medianas_vazao_e_aceleracao_sem_o_aquecimento(monkeypatch):
     assert decisao["motivo"] is None
 
 
+def test_um_tempo_extremo_nao_muda_o_vencedor(monkeypatch):
+    # Pela média, a GPU (200 ms) perderia da CPU (100 ms).
+    m = _usar(monkeypatch, Maquina([100, 90, 110], [50, 500, 50]))
+
+    decisao = _comparar(m)
+
+    assert decisao["mediana_ms"] == {"cpu": 100, "cuda": 50}
+    assert decisao["preferencia"] == "cuda"
+
+
 @pytest.mark.parametrize(
     ("gpu", "aceleracao"),
     [([200, 210, 190], 0.5), ([100, 90, 110], 1)],

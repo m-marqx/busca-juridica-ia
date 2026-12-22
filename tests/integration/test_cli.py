@@ -36,6 +36,7 @@ def test_ingerir_carrega_o_mini_corpus(mini, db):
 def test_embeddar_grava_o_cache_no_caminho_convencional(mini):
     assert not _cache().exists()
     assert main(["embeddar", "--modelo", "e5-base", "--batch-size", "8"]) == 0
+    assert set(mini.codificador.batch_sizes) == {8}
     assert _cache() == mini.raw.parent / "cache" / "emb" / "e5-base.parquet"
     assert pq.read_table(_cache()).num_rows > 0
 
