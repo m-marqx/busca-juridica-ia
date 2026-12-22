@@ -80,9 +80,9 @@ T8 ──→ T9 ──→ T10
 **Tools**: MCP: Context7 (`/websites/openrouter_ai`) · Skill: NONE
 
 **Done when**:
-- [ ] Slugs confirmados pelo usuário e anotados no `.env.example` como comentário
-- [ ] Documentar o envio de perguntas ao provedor no `.env.example` e manter o aviso previsto pelo RNF06 na entrega da feature 04
-- [ ] Gate check passes: build
+- [x] Slugs confirmados pelo usuário e anotados no `.env.example` como comentário
+- [x] Documentar o envio de perguntas ao provedor no `.env.example` e manter o aviso previsto pelo RNF06 na entrega da feature 04
+- [x] Gate check passes: build
 
 **Tests**: none · **Gate**: build
 **Commit**: `chore: document OpenRouter variables`
