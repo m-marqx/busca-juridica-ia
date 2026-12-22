@@ -422,9 +422,9 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Lista consultas do G1 com nDCG@10 densa < lexical − 0,2, com top 3 de cada modo
-- [ ] Conclusão agregada em Markdown. Remover outputs e exemplos reais do arquivo versionado. Confirmar que um enunciado sentinela não aparece no notebook salvo
-- [ ] Gate check passes: build
+- [x] Lista consultas do G1 com nDCG@10 densa < lexical − 0,2, com top 3 de cada modo
+- [x] Conclusão agregada em Markdown. Remover outputs e exemplos reais do arquivo versionado. Confirmar que um enunciado sentinela não aparece no notebook salvo
+- [x] Gate check passes: build
 
 **Tests**: none · **Gate**: build
 **Commit**: `docs(notebooks): error analysis of dense vs lexical`
