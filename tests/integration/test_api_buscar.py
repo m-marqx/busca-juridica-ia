@@ -452,3 +452,18 @@ def test_openapi_descreve_parametros_limites_e_erros(cliente_api):
     assert [type(e) for e in exemplos] == [list, str]
     assert modelo("503")["properties"]["detail"]["type"] == "string"
     assert respostas["503"]["example"] == SEM_DADOS[1]
+
+
+def test_pesos_que_nao_carregam_dao_503_e_a_lexical_segue_no_ar(
+    corpus_bge, cliente_api, monkeypatch
+):
+    def sem_pesos(slug):
+        raise OSError("sem rede para baixar os pesos")
+
+    monkeypatch.setattr(embeddings, "_modelo", sem_pesos)
+
+    r = cliente_api.get("/buscar", params={"q": "licitação"})
+
+    detalhe = "modelo indisponível: não foi possível carregar os pesos"
+    assert (r.status_code, r.json()) == (503, {"detail": detalhe})
+    assert cliente_api.get("/buscar", params={"q": "licitação", "modo": "lexical"}).is_success

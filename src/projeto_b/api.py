@@ -167,6 +167,13 @@ def _banco_indisponivel(_request: Request, erro: Exception) -> JSONResponse:
     return JSONResponse({"detail": "banco indisponível"}, status_code=503)
 
 
+@app.exception_handler(OSError)  # sem rede para baixar os pesos ou sem espaço para eles
+def _pesos_indisponiveis(_request: Request, erro: OSError) -> JSONResponse:
+    log.warning("%s", erro)
+    detalhe = "modelo indisponível: não foi possível carregar os pesos"
+    return JSONResponse({"detail": detalhe}, status_code=503)
+
+
 @app.exception_handler(jina.ErroJina)
 def _jina_falhou(_request: Request, erro: jina.ErroJina) -> JSONResponse:
     log.warning("%s", erro)
