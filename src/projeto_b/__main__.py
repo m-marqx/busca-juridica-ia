@@ -151,7 +151,13 @@ def main(argv: list[str] | None = None) -> int:
         default="principal",
         help="principal usa OPENROUTER_MODEL; fallback, OPENROUTER_MODEL_FALLBACK",
     )
-    p.set_defaults(fn=lambda a: avaliacao_rag.avaliar_rag(a.modelo_llm), banco=True)
+    p.add_argument(
+        "--revisao",
+        action="store_true",
+        help="cria ou retoma em data/revisoes/rag/ a revisão manual de 30 respostas do G3 e resume "
+        "as notas em rag_metricas.csv",
+    )
+    p.set_defaults(fn=lambda a: avaliacao_rag.avaliar_rag(a.modelo_llm, a.revisao), banco=True)
     args = parser.parse_args(argv)
     if args.comando == "embeddar":
         _conferir_opcoes(embeddar, args)

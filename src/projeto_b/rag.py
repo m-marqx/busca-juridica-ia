@@ -83,7 +83,8 @@ def _sem_marcadores(texto: str) -> str:
     return _GRUPO.sub(r"(\1)", texto)
 
 
-def _bloco(n: int, doc: Documento) -> str:
+def campos_do_prompt(doc: Documento) -> list[str]:
+    """Uma linha "Rótulo: valor" por campo preenchido, como o LLM recebe."""
     campos = {
         "Acórdão": _acordao(doc),
         "Área": doc.area,
@@ -91,8 +92,11 @@ def _bloco(n: int, doc: Documento) -> str:
         "Enunciado": _sem_marcadores(doc.enunciado),
         "Excerto": " ".join(_sem_marcadores(doc.excerto or "").split()[:PALAVRAS_EXCERTO]),
     }
-    linhas = [f"{rotulo}: {valor}" for rotulo, valor in campos.items() if valor]
-    return "\n".join([f"[{n}]", "<documento>", *linhas, "</documento>"])
+    return [f"{rotulo}: {valor}" for rotulo, valor in campos.items() if valor]
+
+
+def _bloco(n: int, doc: Documento) -> str:
+    return "\n".join([f"[{n}]", "<documento>", *campos_do_prompt(doc), "</documento>"])
 
 
 def montar_prompt(pergunta: str, docs: list[Documento]) -> tuple[str, str]:

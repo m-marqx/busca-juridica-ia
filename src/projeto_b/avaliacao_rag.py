@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import os
+import random
 import re
 import sys
 from collections.abc import Iterable, Sequence
@@ -21,10 +22,36 @@ MODO, MODELO_EMB = "densa", "bge-m3"  # a busca do atendimento (AD-011)
 FORA_DOMINIO = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "fora_dominio.json"
 COLUNAS_MANUAIS = ["pct_fiel", "pct_citacoes_corretas"]  # vêm da revisão manual
 PREFIXO_AVISO = "rag: "  # marca, em avisos.txt, as linhas deste comando
+AMOSTRA = 30  # respostas do G3 na revisão manual
+COLUNAS_REVISAO = [
+    "execucao_id",
+    "modelo_alvo",
+    "consulta_id",
+    "pergunta",
+    "resposta",
+    "citacoes",
+    "fiel",
+    "citacoes_corretas",
+    "observacao",
+]
+INSTRUCOES = """# Revisão das respostas do RAG: execução {id}
+
+Modelo: {alvo}. Leia aqui e preencha as linhas desta execução em `rag_revisao.csv`, com `s` ou `n`:
+
+- `fiel`: `s` quando tudo o que a resposta da linha afirma está nos documentos; senão, `n`.
+- `citacoes_corretas`: `s` quando cada citação da resposta da linha sustenta a afirmação que ela
+  acompanha; senão, `n`.
+- Recusa: `fiel` é `s` se os documentos realmente não respondem à pergunta. Deixe
+  `citacoes_corretas` vazia, porque não há citação. Faça o mesmo em outra resposta sem citação.
+- Deixe vazio o que ainda não revisou. `observacao` é livre.
+
+Os documentos estão como o modelo os recebeu, com o excerto cortado em {palavras} palavras.
+Depois de preencher, salve como CSV, feche o arquivo e rode `avaliar-rag --revisao` de novo.
+"""
 
 
 class AvaliacaoInvalida(Exception):
-    """As respostas gravadas não podem ser lidas, ou uma resposta não é do modelo avaliado."""
+    """Respostas ou revisão manual ilegíveis, ou uma resposta que não é do modelo avaliado."""
 
 
 class Pergunta(NamedTuple):
@@ -170,14 +197,156 @@ def _responder_pendentes(
 
 
 def _trocar(caminho: Path, conteudo: str) -> None:
-    # Troca atômica: os dois arquivos guardam linhas que este comando não sabe refazer.
+    # Troca atômica: os arquivos guardam linhas que este comando não sabe refazer.
     parcial = caminho.with_suffix(".part")
     parcial.write_text(conteudo, encoding="utf-8", newline="")
-    os.replace(parcial, caminho)
+    try:
+        os.replace(parcial, caminho)
+    except PermissionError as e:
+        parcial.unlink()
+        raise AvaliacaoInvalida(f"{caminho}: sem acesso; feche o arquivo no Excel") from e
+
+
+def _ler_revisao(caminho: Path, execucao_id: str, amostra: Sequence[str]) -> list[dict]:
+    """Linhas de todas as execuções; AvaliacaoInvalida se as de `execucao_id` não valem.
+
+    Aceita o que o Excel grava: separador ";" ou ",", UTF-8 com ou sem BOM ou ANSI (cp1252), e
+    linhas sem os separadores finais quando as últimas colunas estão vazias.
+    """
+    if not caminho.exists():
+        return []
+    try:
+        conteudo = caminho.read_bytes()
+    except PermissionError as e:
+        raise AvaliacaoInvalida(f"{caminho}: sem acesso; feche o arquivo no Excel") from e
+    try:
+        try:
+            texto = conteudo.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            texto = conteudo.decode("cp1252")
+    except UnicodeDecodeError as e:
+        raise AvaliacaoInvalida(f"{caminho}: salve como CSV UTF-8") from e
+    separador = ";" if ";" in texto.partition("\n")[0] else ","
+    # strict: aspas sem par juntariam em silêncio as linhas seguintes numa só célula.
+    leitor = csv.reader(io.StringIO(texto, newline=""), delimiter=separador, strict=True)
+    linhas, vistas = [], set()
+    try:
+        if next(leitor, None) != COLUNAS_REVISAO:
+            raise AvaliacaoInvalida(
+                f"{caminho}, linha 1: cabeçalho diferente de {', '.join(COLUNAS_REVISAO)}; "
+                "salve como CSV UTF-8, sem mudar as colunas"
+            )
+        inicio = leitor.line_num + 1  # uma resposta pode ocupar várias linhas do arquivo
+        for campos in leitor:
+            onde, inicio = f"{caminho}, linha {inicio}", leitor.line_num + 1
+            if not any(campos):
+                continue
+            faltam = len(COLUNAS_REVISAO) - len(campos)
+            if not 0 <= faltam <= 3:
+                raise AvaliacaoInvalida(
+                    f"{onde}: {len(campos)} campos, esperados {len(COLUNAS_REVISAO)}"
+                )
+            linha = dict(zip(COLUNAS_REVISAO, campos + [""] * faltam, strict=True))
+            chave = linha["execucao_id"], linha["consulta_id"]
+            onde += f" (consulta {chave[1]})"
+            if chave in vistas:
+                raise AvaliacaoInvalida(f"{onde}: linha duplicada")
+            vistas.add(chave)
+            linhas.append(linha)
+            if chave[0] != execucao_id:
+                continue
+            if chave[1] not in amostra:
+                raise AvaliacaoInvalida(f"{onde}: consulta fora da amostra desta execução")
+            for coluna in ("fiel", "citacoes_corretas"):
+                if linha[coluna].strip().lower() not in ("s", "n", ""):
+                    raise AvaliacaoInvalida(f"{onde}: {coluna} inválido; use s, n ou deixe vazio")
+    except csv.Error as e:
+        raise AvaliacaoInvalida(f"{caminho}, linha {leitor.line_num}: CSV inválido ({e})") from e
+    faltam = [c for c in amostra if (execucao_id, c) not in vistas]
+    if 0 < len(faltam) < len(amostra):
+        raise AvaliacaoInvalida(
+            f"{caminho}: faltam linhas da execução {execucao_id}: consultas {', '.join(faltam)}"
+        )
+    return linhas
+
+
+def _citacao(n: int, doc: rag.Documento) -> str:
+    return f"[{n}] Acórdão {rag._acordao(doc)}" if doc.numacordao else f"[{n}] {doc.id}"
+
+
+def _documentos_da_revisao(execucao: Execucao, amostra: Sequence[Pergunta], feitas: dict) -> str:
+    """rag_revisao_<execucao_id>.md: o que é preciso ler para dar as notas."""
+    partes = [INSTRUCOES.format(id=execucao.id, alvo=execucao.alvo, palavras=rag.PALAVRAS_EXCERTO)]
+    for p in amostra:
+        partes += [
+            f"## Consulta {p.id}\n",
+            f"**Pergunta:** {p.texto}\n",
+            f"**Resposta:** {feitas[p.id]['resposta']}\n",
+        ]
+        for n, doc in enumerate(p.documentos, 1):
+            partes += [f"**[{n}]**\n", *(f"- {campo}" for campo in rag.campos_do_prompt(doc)), ""]
+        if not p.documentos:
+            partes.append("Nenhum documento recuperado.\n")
+    return "\n".join(partes)
+
+
+def _revisar(execucao: Execucao, feitas: dict[str, dict]) -> dict:
+    """Cria ou retoma a revisão manual da execução e devolve os percentuais das notas.
+
+    Só grava depois de conferir o CSV inteiro, que não é regravado se já tem as linhas da execução.
+    """
+    g3 = {p.id: p for p in execucao.perguntas if p.grupo == "G3"}
+    sorteio = random.Random(avaliacao.SEMENTE)
+    amostra = [g3[id_] for id_ in sorteio.sample(sorted(g3), min(AMOSTRA, len(g3)))]
+    pasta = config.DATA_DIR.resolve() / "revisoes" / "rag"
+    caminho = pasta / "rag_revisao.csv"
+    linhas = _ler_revisao(caminho, execucao.id, [p.id for p in amostra])
+    proprias = [linha for linha in linhas if linha["execucao_id"] == execucao.id]
+    if not proprias:
+        proprias = [
+            {
+                "execucao_id": execucao.id,
+                "modelo_alvo": execucao.alvo,
+                "consulta_id": p.id,
+                "pergunta": p.texto,
+                "resposta": feitas[p.id]["resposta"],
+                "citacoes": "; ".join(
+                    _citacao(c["n"], p.documentos[c["n"] - 1]) for c in feitas[p.id]["citacoes"]
+                ),
+            }
+            for p in amostra
+        ]
+        saida = io.StringIO()
+        escritor = csv.DictWriter(
+            saida, COLUNAS_REVISAO, restval="", delimiter=";", lineterminator="\n"
+        )
+        escritor.writeheader()
+        escritor.writerows(linhas + proprias)
+        # ";" e BOM: é o que o Excel em português abre em colunas e com os acentos certos.
+        _trocar(caminho, "\ufeff" + saida.getvalue())
+    documentos = pasta / f"rag_revisao_{execucao.id}.md"
+    _trocar(documentos, _documentos_da_revisao(execucao, amostra, feitas))
+    print(f"avaliar-rag: revisão em {caminho}\navaliar-rag: documentos em {documentos}")
+    percentuais = {}
+    for coluna, percentual in zip(("fiel", "citacoes_corretas"), COLUNAS_MANUAIS, strict=True):
+        notas = {linha["consulta_id"]: linha.get(coluna, "").strip().lower() for linha in proprias}
+        preenchidas = [nota for nota in notas.values() if nota]
+        percentuais[percentual] = _pct(preenchidas.count("s"), len(preenchidas))
+        # Sem citação não há o que julgar em citacoes_corretas: vazia, a linha não está pendente.
+        pendentes = sum(
+            not nota
+            and bool(coluna == "fiel" or feitas[c]["citacoes"] or feitas[c]["citacoes_invalidas"])
+            for c, nota in notas.items()
+        )
+        print(f"avaliar-rag: {coluna}: {len(preenchidas)} preenchidas, {pendentes} pendentes")
+    return percentuais
 
 
 def _gravar_metricas(execucao: Execucao, metricas: dict) -> None:
-    """Insere ou atualiza a linha da execução; as outras e as colunas manuais ficam como estão."""
+    """Insere ou atualiza a linha da execução; as outras ficam como estão.
+
+    As colunas manuais só mudam quando vêm em `metricas`.
+    """
     caminho = config.pasta_resultados() / "rag_metricas.csv"
     linhas = {}
     if caminho.exists():
@@ -186,7 +355,7 @@ def _gravar_metricas(execucao: Execucao, metricas: dict) -> None:
     nova = {"execucao_id": execucao.id, "modelo_llm": execucao.alvo, **metricas}
     linhas[execucao.id] = linhas.get(execucao.id, {}) | nova
     saida = io.StringIO()
-    escritor = csv.DictWriter(saida, [*nova, *COLUNAS_MANUAIS], lineterminator="\n")
+    escritor = csv.DictWriter(saida, dict.fromkeys([*nova, *COLUNAS_MANUAIS]), lineterminator="\n")
     escritor.writeheader()
     escritor.writerows(linhas.values())
     _trocar(caminho, saida.getvalue())
@@ -206,7 +375,9 @@ def _gravar_avisos(consultas: Sequence[str]) -> None:
     _trocar(caminho, outras + "".join(novas))
 
 
-def avaliar_rag(modelo_llm: Literal["principal", "fallback"] = "principal") -> int:
+def avaliar_rag(
+    modelo_llm: Literal["principal", "fallback"] = "principal", revisao: bool = False
+) -> int:
     """Responde o G3 e as perguntas fora do domínio com um só modelo e grava as métricas.
 
     Cada resposta vai para data/revisoes/rag/rag_respostas.jsonl assim que chega: rodar de novo
@@ -214,6 +385,10 @@ def avaliar_rag(modelo_llm: Literal["principal", "fallback"] = "principal") -> i
     perguntas respondidas. Devolve o código de saída: 0; 2 no limite de uso (HTTP 429); 1 em
     configuração inválida ou LLM indisponível. AvaliacaoInvalida se as respostas gravadas estão
     ilegíveis ou se outro modelo respondeu.
+
+    Com `revisao`, a execução completa ganha em data/revisoes/rag/ a revisão manual de 30 respostas
+    do G3, ou retoma a que já tem, e as notas vão para pct_fiel e pct_citacoes_corretas.
+    AvaliacaoInvalida, sem gravar métricas nem revisão, se o CSV anotado não vale.
     """
     try:
         alvo = llm.resolver_modelo(modelo_llm)
@@ -240,6 +415,9 @@ def avaliar_rag(modelo_llm: Literal["principal", "fallback"] = "principal") -> i
         eng.dispose()
     respostas = [feitas[p.id] for p in execucao.perguntas]
     g3 = [p.id for p in execucao.perguntas if p.grupo == "G3"]
-    _gravar_metricas(execucao, precisao_citacoes(respostas, execucao.qrels))
+    metricas = precisao_citacoes(respostas, execucao.qrels)
+    if revisao:  # antes das métricas: uma nota inválida não pode mudar nenhum arquivo
+        metricas |= _revisar(execucao, feitas)
+    _gravar_metricas(execucao, metricas)
     _gravar_avisos(sem_nota_minima(execucao.qrels, g3))
     return 0
