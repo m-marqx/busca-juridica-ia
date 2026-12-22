@@ -2,7 +2,7 @@
 
 Buscador da jurisprudência selecionada do Tribunal de Contas da União que entende perguntas em linguagem natural e responde citando os acórdãos usados. A qualidade da busca é medida com o gabarito público do [JurisTCU](https://huggingface.co/datasets/LeandroRibeiro/JurisTCU) e comparada com os resultados publicados no [artigo do dataset](https://arxiv.org/abs/2503.08379).
 
-> **Status:** em desenvolvimento. As features 01, 02 e 03 estão implementadas. Falta confirmar a revisão humana das notas da [revisão do gabarito](#revisão-manual-do-gabarito), que foram atribuídas por um LLM, e falta a [revisão humana das respostas do RAG](#revisão-manual-das-respostas). As specs estão em [`.specs/`](.specs/).
+> **Status:** em desenvolvimento. As features 01, 02 e 03 estão implementadas. As revisões manuais [do gabarito](#revisão-manual-do-gabarito) e [das respostas do RAG](#revisão-manual-das-respostas) estão concluídas. As specs estão em [`.specs/`](.specs/).
 
 ## O que vai ter
 
@@ -128,7 +128,7 @@ Preencha `nota_manual` com 0 a 3, sem mudar as outras colunas, e rode o mesmo co
 
 Na revisão publicada em [`results/avisos.txt`](results/avisos.txt), 74 das 184 notas são positivas (40,2%). O número vale só para a busca lexical, a de menor Judged@10, nas 20 consultas sorteadas.
 
-**Essas notas foram atribuídas por um LLM (Claude Opus 5.6), a pedido do autor, e a revisão humana ainda não está confirmada.** Elas são separadas das notas do JurisTCU, que o artigo descreve como geradas pelo GPT-4 e revisadas por um especialista. As métricas deste projeto usam só as notas do JurisTCU.
+**Essas notas foram atribuídas por um LLM (Claude Opus 5.6) em 2026-12-22, a pedido do autor, e depois revisadas pelo autor, que mudou algumas.** Elas são separadas das notas do JurisTCU, que o artigo descreve como geradas pelo GPT-4 e revisadas por um especialista. As métricas deste projeto usam só as notas do JurisTCU.
 
 ## Perguntas com resposta citada (RAG)
 
@@ -160,7 +160,14 @@ O comando responde as 50 consultas do G3 e [10 perguntas fora do domínio](tests
 
 ### Revisão manual das respostas
 
-`avaliar-rag --revisao` sorteia 30 respostas do G3 e grava em `data/revisoes/rag/` a planilha `rag_revisao.csv` e um arquivo `.md` com os documentos que o modelo recebeu. Preencha `fiel` e `citacoes_corretas` com `s` ou `n` e rode o mesmo comando de novo: os percentuais entram em `rag_metricas.csv`. **Essa revisão ainda não foi feita.**
+`avaliar-rag --revisao` sorteia 30 respostas do G3 e grava em `data/revisoes/rag/` a planilha `rag_revisao.csv` e um arquivo `.md` com os documentos que o modelo recebeu. Preencha `fiel` e `citacoes_corretas` com `s` ou `n` e rode o mesmo comando de novo: os percentuais entram em `rag_metricas.csv`.
+
+Na revisão das 30 respostas do modelo principal:
+
+- **Fiéis:** 23 de 30 (76,7%). Tudo o que a resposta afirma está nos documentos recebidos.
+- **Citações corretas:** 20 de 30 (66,7%). Cada citação da resposta sustenta a afirmação que acompanha.
+
+As notas são do autor deste projeto. Depois, a pedido do autor, um LLM (Claude) releu a revisão e corrigiu o texto de 9 observações, sem mudar nenhuma nota. As respostas do modelo reserva não foram revisadas, por isso os dois percentuais dele estão vazios em `rag_metricas.csv`.
 
 ## Resultados
 
