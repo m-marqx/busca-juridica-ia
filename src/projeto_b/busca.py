@@ -54,3 +54,20 @@ def rrf(listas: list[list[str]], k: int = 60) -> list[tuple[str, float]]:
             scores[id_] = scores.get(id_, 0) + Fraction(1, k + posicao)
     ordenados = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
     return [(id_, float(score)) for id_, score in ordenados]
+
+
+def hibrida(
+    conn: Connection,
+    consulta: str,
+    modelo: str,
+    k: int = 10,
+    n_lex: int = 100,
+    n_densa: int = 100,
+    k_rrf: int = 60,
+) -> list[Resultado]:
+    """Funde os `n_lex` primeiros da lexical e os `n_densa` primeiros da densa por RRF (AD-005)."""
+    if not 0 <= k <= min(n_lex, n_densa):  # k negativo cortaria o fim da lista em silêncio
+        raise ValueError(f"k={k} deve estar entre 0 e min(n_lex={n_lex}, n_densa={n_densa})")
+    listas = [lexical(conn, consulta, n_lex), densa(conn, consulta, modelo, n_densa)]
+    fundida = rrf([[r.documento_id for r in lista] for lista in listas], k_rrf)
+    return [Resultado(id_, score, i) for i, (id_, score) in enumerate(fundida[:k], start=1)]
