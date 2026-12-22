@@ -518,7 +518,7 @@ def test_sem_outra_reserva_definida_a_falha_do_principal_e_propagada(monkeypatch
 
 
 @pytest.mark.parametrize("no_corpo", [False, True])
-@pytest.mark.parametrize("status", [400, 401, 404, 428, 430, 499])
+@pytest.mark.parametrize("status", [400, 401, 404, 408, 428, 430, 499])
 def test_outro_status_falha_sem_fallback(monkeypatch, tmp_path, status, no_corpo):
     falha = {"error": {"code": status, "message": f"motivo {status}"}} if no_corpo else status
     pedidos = _api(monkeypatch, falha)
