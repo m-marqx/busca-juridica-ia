@@ -127,11 +127,14 @@
 
 ## Handoff
 
-- **Feature**: `.specs/features/03-rag`: T1–T9 e T11 concluídas. T10: planilha gerada, notas do usuário pendentes.
+- **Feature**: `.specs/features/03-rag`: T1–T11 concluídas. A revisão da T14 da feature 02 também está concluída.
 - **Phase / Task**: Execute concluído; Verifier PASS (`.specs/features/03-rag/validation.md`).
 - **Completed**: de `0f2803d` (spec alinhada ao AD-011) ao commit que fecha estes documentos, com um commit por task, um complementar na T7 e na T8 e as correções pedidas pelo Verifier (`e82ffa7`, `eb342c4`, `923358b`). Decisões novas: AD-012, AD-013 e AD-014.
 - **Resultados** (`results/rag_metricas.csv`): `nvidia/nemotron-3.5-super-vl:free`, 77,8% de precisão das citações, 21,0% não julgadas, 0,0% sem citação, 0,0% de recusa no G3 e 10/10 recusas fora do domínio. Reserva `nvidia/nemotron-3-ultra-550b-a55b:free`: 81,1%, 18,9%, 0,0%, 0,0% e 10/10.
-- **Validation**: build gate verde com 820 testes (537 unitários, 283 de integração). O CI roda no PR deste branch para `main`.
+- **Revisões manuais**:
+  - **T10 da feature 03.** 30 respostas do principal: 76,7% fiéis (23) e 66,7% com citações corretas (20). Notas do autor; depois um LLM (Claude), a pedido do autor, corrigiu o texto de 9 observações e não mudou nenhuma nota. O reserva não foi revisado.
+  - **T14 da feature 02.** 184 notas de `r4e3a9dde117b29bd`, 40,2% positivas (74), atribuídas por um LLM (Claude Opus 5.6) em 2026-12-22, a pedido do autor, e depois revisadas pelo autor, que mudou algumas. Não são as notas do JurisTCU.
+- **Validation**: build gate verde com 820 testes (537 unitários, 283 de integração). CI verde em `main` (`924c316`).
 - **O que a feature 04 precisa saber**:
   - **Interface.** `rag.responder(conn, pergunta, ...)` devolve `RespostaRAG`. Passe uma conexão sem transação aberta: `recuperar_documentos` abre e fecha a dela, para não prender uma transação durante a chamada ao LLM. O atendimento usa `permitir_fallback=True`.
   - **Specs desatualizadas.** As specs de 04 e 05 ainda citam a híbrida com e5-base como padrão. O AD-011 manda densa com bge-m3; cada feature alinha a sua.
@@ -146,10 +149,8 @@
   - **Chamadas à Jina.** `avaliar` sem `--modelos` chama a API paga quando `JINA_API_KEY` e `JINA_MODEL` estão no ambiente. Use `--modelos e5-base,bge-m3`.
   - **Publicação.** Todo arquivo novo em `results/` precisa entrar na lista do `.gitignore`.
 - **In-progress** (file:line): none
-- **Next step**: feature 04-api-entrega, a partir deste branch.
-- **Pendente do usuário**:
-  - **T10 da feature 03.** Preencher `fiel` e `citacoes_corretas` com `s` ou `n` em `data/revisoes/rag/rag_revisao.csv`, lendo `rag_revisao_ea164064d6cb0218f.md` na mesma pasta. Depois, no ambiente da rodada e com `OPENROUTER_MODEL=nvidia/nemotron-3.5-super-vl:free`, rodar `avaliar-rag --revisao` de novo e copiar `data/resultados/rag_metricas.csv` para `results/`. As notas não podem ser atribuídas por LLM.
-  - **T14 da feature 02.** Dizer se revisou pessoalmente as 184 notas de `r4e3a9dde117b29bd`, atribuídas por um LLM (Claude Opus 5.6) a pedido do autor. O arquivo fica em `data/revisoes/julgados/` do worktree `02-comparacao-modelos-855555`. Se sim, registrar a revisão do autor ao lado da origem por LLM e marcar a caixa aberta da T14. Se não, registrar que a revisão foi só por LLM. Se alguma nota mudar, rodar lá `avaliar --modelos e5-base,bge-m3,jina --hnsw --revisao`, copiar `avisos.txt` para `results/` e repor a última linha, com a origem das notas, que é escrita à mão.
+- **Next step**: feature 04-api-entrega.
+- **Pendente do usuário**: nada.
 - **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env`). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo nesse banco.
 - **Uncommitted files**: none
-- **Branch**: `claude/03-rag-d78456`, no remoto, com PR para `main` que leva as features 01, 02 e 03, com `claude/02-comparacao-modelos-855555` (`7683582`) já mesclado.
+- **Branch**: `claude/03-revisao-autor`, local, a partir de `main`. O [PR #2](https://github.com/m-marqx/projeto-b-juristcu/pull/2) levou as features 01, 02 e 03 para `main` por rebase: 69 ids curtos de commit citados nos documentos não estão no histórico de `main` e são encontrados por esse PR.
