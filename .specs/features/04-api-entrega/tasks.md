@@ -202,11 +202,11 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 **Tools**: MCP: Context7 (httpx) · Skill: NONE
 
 **Done when**:
-- [ ] Transporte falso para cada modelo local comprova 10 aquecimentos descartados e 150 medidas válidas. Conferir os parâmetros e a preservação da linha do outro modelo
-- [ ] 503 no aquecimento ou na série, timeout, 200 com corpo inválido ou configuração diferente e série incompleta encerram com erro sem publicar p95 nem sobrescrever CSV anterior
-- [ ] Percentis conferidos num caso conhecido (1..100 ms → p50 = 50,5, p95 = 95,05, interpolação linear)
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 3 tests pass
+- [x] Transporte falso para cada modelo local comprova 10 aquecimentos descartados e 150 medidas válidas. Conferir os parâmetros e a preservação da linha do outro modelo
+- [x] 503 no aquecimento ou na série, timeout, 200 com corpo inválido ou configuração diferente e série incompleta encerram com erro sem publicar p95 nem sobrescrever CSV anterior
+- [x] Percentis conferidos num caso conhecido (1..100 ms → p50 = 50,5, p95 = 95,05, interpolação linear)
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 3 tests pass
 
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(cli): medir-api latency command`

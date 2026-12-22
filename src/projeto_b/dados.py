@@ -87,6 +87,15 @@ def _sem_html(texto: str) -> str:
     return " ".join(html.unescape(_TAG.sub(" ", texto)).split())
 
 
+def ler_consultas(raw: Path) -> pd.DataFrame:
+    consultas = _ler_csv(raw / "query.csv", COLUNAS_CONSULTA)
+    desconhecidos = set(consultas.grupo) - set(GRUPOS)
+    if desconhecidos:
+        raise DadosInvalidos(f"SOURCE desconhecido em query.csv: {sorted(desconhecidos)}")
+    consultas["grupo"] = consultas.grupo.map(GRUPOS)
+    return consultas
+
+
 def ler(raw: Path) -> Corpus:
     docs = _ler_csv(raw / "doc.csv", COLUNAS_DOC)
     docs["numacordao"] = docs.numacordao.str.removesuffix(".0")
@@ -94,11 +103,7 @@ def ler(raw: Path) -> Corpus:
     for col in ("enunciado", "excerto"):
         docs[col] = docs[col].map(_sem_html, na_action="ignore")
 
-    consultas = _ler_csv(raw / "query.csv", COLUNAS_CONSULTA)
-    desconhecidos = set(consultas.grupo) - set(GRUPOS)
-    if desconhecidos:
-        raise DadosInvalidos(f"SOURCE desconhecido em query.csv: {sorted(desconhecidos)}")
-    consultas["grupo"] = consultas.grupo.map(GRUPOS)
+    consultas = ler_consultas(raw)
 
     qrels = _ler_csv(
         raw / "qrel.csv", COLUNAS_QREL, {"QUERY_ID": str, "DOC_ID": str, "SCORE": "int64"}

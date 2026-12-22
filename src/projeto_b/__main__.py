@@ -1,10 +1,11 @@
-"""CLI: python -m projeto_b ingerir | embeddar | avaliar | avaliar-rag | conferir | grafico.
+"""CLI: python -m projeto_b ingerir | embeddar | avaliar | avaliar-rag | conferir | grafico |
+medir-api.
 
 Código de saída: 0 ok; 1 erro conhecido (dados inválidos, cache ou modelo publicado incompatível,
 falha da API da Jina, medição do HNSW sem validade, revisão manual inválida, LLM indisponível,
 respostas do RAG ilegíveis, variável de ambiente ausente, modelo desconhecido, reprodução que não
-confere com as referências), com a mensagem no stderr; 2 uso inválido (argparse) ou,
-em avaliar-rag, limite de uso do LLM atingido.
+confere com as referências, medição da API sem validade), com a mensagem no stderr; 2 uso
+inválido (argparse) ou, em avaliar-rag, limite de uso do LLM atingido.
 """
 
 import argparse
@@ -24,6 +25,7 @@ from projeto_b import (
     ingestao,
     jina,
     llm,
+    medir_api,
     modelos,
 )
 from projeto_b.fatiamento import fatiar
@@ -171,6 +173,14 @@ def main(argv: list[str] | None = None) -> int:
         help="desenha em ndcg10.png o nDCG@10 do G1 de data/resultados/metricas.csv",
     )
     p.set_defaults(fn=lambda a: grafico.gerar(), banco=False)
+    p = sub.add_parser(
+        "medir-api",
+        help="mede p50 e p95 de GET /buscar por HTTP e grava latencia_api.csv em data/resultados/; "
+        "a API não informa o dispositivo: para publicar, meça a imagem padrão, de CPU",
+    )
+    p.add_argument("--url", default="http://localhost:8000")
+    p.add_argument("--modelo", choices=medir_api.LOCAIS, default="bge-m3")
+    p.set_defaults(fn=lambda a: medir_api.medir(a.url, a.modelo), banco=False)
     args = parser.parse_args(argv)
     if args.comando == "embeddar":
         _conferir_opcoes(embeddar, args)
@@ -198,6 +208,7 @@ def main(argv: list[str] | None = None) -> int:
         db.ModeloIndisponivel,
         embeddings.CacheIncompativel,
         jina.ErroJina,
+        medir_api.MedicaoInvalida,
     ) as e:
         print(e, file=sys.stderr)
         return 1
