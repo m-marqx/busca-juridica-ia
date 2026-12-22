@@ -337,7 +337,12 @@ def _parametros(conn: Connection, modo: str, modelo: str) -> dict:
 
     def padroes(funcao: Callable) -> dict:  # _buscador só informa k, igual ao padrão
         parametros = inspect.signature(funcao).parameters.values()
-        return {p.name: p.default for p in parametros if p.default is not p.empty}
+        # O dispositivo fica fora: ele mudaria o revisao_id e soltaria as notas já preenchidas.
+        return {
+            p.name: p.default
+            for p in parametros
+            if p.default is not p.empty and p.name != "dispositivo"
+        }
 
     if modo == "lexical":
         return padroes(busca.lexical)

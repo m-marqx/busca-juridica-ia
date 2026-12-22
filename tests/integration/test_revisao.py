@@ -416,3 +416,31 @@ def test_grupo_menor_que_a_amostra_e_recusado(corpus_mini, capsys):
     assert main(["avaliar", "--modelos", "e5-base", "--revisao"]) == 1
     assert "G1 tem 2 consultas, precisa de 7" in capsys.readouterr().err
     assert _pastas() == {}
+
+
+@pytest.mark.parametrize(
+    ("modo", "proprios", "revisao_id"),
+    [
+        ("densa", {}, "re9ccee000d1588a6"),
+        ("hibrida", {"n_lex": 100, "n_densa": 100, "k_rrf": 60}, "r24220b5cf5708cb7"),
+    ],
+)
+def test_dispositivo_da_consulta_nao_entra_na_identidade_da_revisao(
+    revisao, monkeypatch, modo, proprios, revisao_id
+):
+    # Valores de antes de existir a opção: outro id soltaria as notas já preenchidas (AD-011).
+    monkeypatch.setitem(modelos.EF_SEARCH, "e5-base", 400)  # o padrão muda com a medição (RF09.4)
+    revisao[modo, "e5-base"] = {t: DOCS[20:] for t in revisao[modo, "e5-base"]}  # o pior par
+
+    pasta = _rodar()
+
+    m = _manifesto(pasta)
+    assert (m["modo"], m["modelo"]) == (modo, "e5-base")
+    assert m["parametros"] == {
+        "k": 10,
+        "n_trechos": 300,
+        "ef_search": 400,
+        "trechos": "8f322d3e497c6f0520b8c955a69fff8df0180de17b5c968b9d75a6c7a102826f",
+        **proprios,
+    }
+    assert pasta.name == revisao_id

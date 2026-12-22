@@ -57,6 +57,7 @@ def densa(
     k: int = 10,
     n_trechos: int = N_TRECHOS,
     ef_search: int | None = None,
+    dispositivo: str = "cpu",
 ) -> list[Resultado]:
     """Documentos pelo melhor dos `n_trechos` mais próximos; sem `ef_search`, o do modelo."""
     if not consulta.strip():
@@ -64,7 +65,7 @@ def densa(
     ajustes, _, sql = _sql_densa(modelo)
     if motivo := db.motivo_indisponivel(conn, modelo):
         raise db.ModeloIndisponivel(motivo)
-    qv = embeddings.codificar_consulta(modelo, consulta)
+    qv = embeddings.codificar_consulta(modelo, consulta, dispositivo)
     _ajustar(conn, ajustes, modelo, ef_search)  # na transação do autobegin
     linhas = conn.execute(text(sql), {"qv": qv, "n_trechos": n_trechos, "k": k})
     return [Resultado(id_, score, i) for i, (id_, score) in enumerate(linhas, start=1)]
@@ -143,10 +144,14 @@ def hibrida(
     n_lex: int = 100,
     n_densa: int = 100,
     k_rrf: int = 60,
+    dispositivo: str = "cpu",
 ) -> list[Resultado]:
     """Funde os `n_lex` primeiros da lexical e os `n_densa` primeiros da densa por RRF (AD-005)."""
     if not 0 <= k <= min(n_lex, n_densa):  # k negativo cortaria o fim da lista em silêncio
         raise ValueError(f"k={k} deve estar entre 0 e min(n_lex={n_lex}, n_densa={n_densa})")
-    listas = [lexical(conn, consulta, n_lex), densa(conn, consulta, modelo, n_densa)]
+    listas = [
+        lexical(conn, consulta, n_lex),
+        densa(conn, consulta, modelo, n_densa, dispositivo=dispositivo),
+    ]
     fundida = rrf([[r.documento_id for r in lista] for lista in listas], k_rrf)
     return [Resultado(id_, score, i) for i, (id_, score) in enumerate(fundida[:k], start=1)]

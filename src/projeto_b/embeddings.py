@@ -4,9 +4,11 @@ import functools
 import hashlib
 import json
 import os
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -24,6 +26,11 @@ BLOCO = 2048  # textos codificados entre dois checkpoints do cache; na Jina, jin
 ESQUEMA = pa.schema(
     [("trecho_id", pa.string()), ("sha1", pa.string()), ("vetor", pa.list_(pa.float32()))]
 )
+# Modelo de cada slug na GPU, para as consultas; None: fica na CPU até o fim do processo.
+_gpu_consultas: dict[str, Any] = {}
+# Sem ela, duas threads carregariam o modelo duas vezes na GPU, e a que falha não conseguiria
+# liberar a memória enquanto a outra ainda usa o modelo.
+_trava_gpu = threading.Lock()
 
 
 class CacheIncompativel(Exception):
@@ -120,11 +127,40 @@ def identidade_atual(slug: str) -> dict:
     }
 
 
-def codificar_consulta(slug: str, texto: str) -> np.ndarray:
+def _consulta_na_gpu(slug: str, entrada: str) -> np.ndarray | None:
+    """Vetor da consulta, ou None se ela deve sair da CPU. Chamar com `_trava_gpu`."""
+    if slug not in _gpu_consultas and (motivo := dispositivos.verificar_cuda()):
+        _gpu_consultas[slug] = None
+        print(f"{slug}: consultas usando cpu ({motivo})", flush=True)
+    if slug in _gpu_consultas and _gpu_consultas[slug] is None:
+        return None
+    try:
+        if slug not in _gpu_consultas:
+            _gpu_consultas[slug] = _carregar(slug, "cuda")
+            print(f"{slug}: consultas usando cuda", flush=True)
+        return _gpu_consultas[slug].encode([entrada], normalize_embeddings=True)[0]
+    except Exception as e:
+        if not dispositivos.falha_cuda(e):
+            raise
+        motivo = f"{type(e).__name__}: {str(e).partition('\n')[0]}"
+    _gpu_consultas[slug] = None  # fora do except: a exceção prende os tensores do quadro que falhou
+    dispositivos.liberar_cuda()
+    print(f"{slug}: a GPU falhou ({motivo}); consultas usando cpu", flush=True)
+    return None
+
+
+def codificar_consulta(slug: str, texto: str, dispositivo: str = "cpu") -> np.ndarray:
+    """Vetor da consulta. Com "cuda", tenta a GPU e volta para a CPU; a Jina ignora a opção."""
     m = MODELOS[slug]
     if m.provedor == "jina":
         return jina.codificar([texto], "retrieval.query")[0][0]
-    return _modelo(slug).encode([m.prefixo_consulta + texto], normalize_embeddings=True)[0]
+    entrada = m.prefixo_consulta + texto
+    if dispositivo == "cuda":
+        with _trava_gpu:
+            vetor = _consulta_na_gpu(slug, entrada)
+        if vetor is not None:
+            return vetor
+    return _modelo(slug).encode([entrada], normalize_embeddings=True)[0]
 
 
 def _ler_cache(cache: Path, slug: str, identidade: dict) -> dict[str, np.ndarray]:
