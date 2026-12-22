@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Busca lexical, densa e híbrida sobre o JurisTCU"
 requires-python = "==3.12.*"
 dependencies = [
+    "httpx>=0.29.0",
     "huggingface-hub>=2.8.0",
     "ir-measures>=0.4.3",
     "numpy>=2.5.5",

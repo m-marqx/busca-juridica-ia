@@ -62,7 +62,7 @@ def test_entrada_jina_segue_o_design():
 
     assert m.slug == "jina"
     assert m.provedor == "jina"
-    assert (m.hf_id, m.revisao, m.dim, m.max_tokens) == (None, None, None, None)
+    assert (m.hf_id, m.revisao, m.dim, m.max_tokens) == (None, None, 1024, None)
 
 
 def test_modelo_id_da_jina_e_lido_do_ambiente_a_cada_chamada(monkeypatch):

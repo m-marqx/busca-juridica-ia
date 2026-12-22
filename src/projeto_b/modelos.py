@@ -12,7 +12,7 @@ class ModeloEmb(NamedTuple):
     revisao: str | None
     prefixo_consulta: str
     prefixo_trecho: str
-    dim: int | None
+    dim: int
     max_tokens: int | None
 
 
@@ -37,7 +37,8 @@ MODELOS: dict[str, ModeloEmb] = {
         dim=1024,
         max_tokens=8192,
     ),
-    # A API da Jina define a dimensão no retorno e não expõe a revisão dos pesos.
+    # A dimensão é fixada aqui e pedida em toda requisição (AD-010); a API da Jina não expõe a
+    # revisão dos pesos.
     "jina": ModeloEmb(
         slug="jina",
         provedor="jina",
@@ -45,7 +46,7 @@ MODELOS: dict[str, ModeloEmb] = {
         revisao=None,
         prefixo_consulta="",
         prefixo_trecho="",
-        dim=None,
+        dim=1024,
         max_tokens=None,
     ),
 }
