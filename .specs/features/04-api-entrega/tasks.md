@@ -311,7 +311,7 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 - [x] Comparar nomes e hashes de todos os arquivos de `results/` antes e depois de ingerir, avaliar, medir e gerar gráfico. Exigir diretório idêntico antes da publicação
 - [x] Sem SQL manual: API saudável com banco vazio, busca 503 antes da carga e 200 após ingerir, sem reiniciar o serviço
 - [x] Nenhuma chave de API no ambiente do contêiner
-- [ ] Geração de embeddings do zero comprovada no contêiner, e o README diz o que não foi gerado do zero
+- [x] Geração de embeddings do zero comprovada no contêiner, e o README diz o que não foi gerado do zero
 - [x] Cada modelo local tem sua série válida em CPU, p95 e veredito independente. Publicar a causa medida se ≥ 500 ms e identificar série ausente como pendente
 - [ ] Gate check passes: build
 
@@ -331,9 +331,9 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 **Tools**: MCP: navegador (gravação) · Skill: NONE
 
 **Done when**:
-- [ ] Todas as seções da spec, na ordem
-- [ ] Todos os números do README batem com `results/`
-- [ ] Limitações cobrem todos os itens da spec. Distinguir medição CPU/GPU da geração de trechos, latência interna da busca e latência HTTP em CPU
+- [x] Todas as seções da spec, na ordem
+- [x] Todos os números do README batem com `results/`
+- [x] Limitações cobrem todos os itens da spec. Distinguir medição CPU/GPU da geração de trechos, latência interna da busca e latência HTTP em CPU
 - [ ] Gate check passes: build
 
 **Tests**: none · **Gate**: build
