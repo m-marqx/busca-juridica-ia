@@ -333,11 +333,11 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Notebook clona, instala, roda `embeddar --modelo bge-m3` com seleção automática e baixa o parquet. Versão publicada sem outputs
-- [ ] Registrar a comparação por modelo no ambiente de geração ou a indisponibilidade real de CUDA. Com GPU utilizável, apresentar as duas medianas na mesma amostra e o dispositivo vencedor. Conferir o caminho CPU sem GPU. CI continua instalável em CPU
-- [ ] `ingerir --modelos e5-base,bge-m3` carrega com 0 recodificações (log)
-- [ ] Copiar apenas o relatório agregado `data/resultados/truncamento_bge-m3.csv` para `results/`
-- [ ] Gate check passes: build
+- [x] Notebook clona, instala, roda `embeddar --modelo bge-m3` com seleção automática e baixa o parquet. Versão publicada sem outputs
+- [x] Registrar a comparação por modelo no ambiente de geração ou a indisponibilidade real de CUDA. Com GPU utilizável, apresentar as duas medianas na mesma amostra e o dispositivo vencedor. Conferir o caminho CPU sem GPU. CI continua instalável em CPU
+- [x] `ingerir --modelos e5-base,bge-m3` carrega com 0 recodificações (log)
+- [x] Copiar apenas o relatório agregado `data/resultados/truncamento_bge-m3.csv` para `results/`
+- [x] Gate check passes: build
 
 **Tests**: none · **Gate**: build
 **Commit**: `feat(notebooks): colab notebook to generate bge-m3 embeddings`

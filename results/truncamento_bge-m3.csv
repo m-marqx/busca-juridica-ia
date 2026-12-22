@@ -1,0 +1,2 @@
+modelo,trechos,acima_limite,percentual,maximo_tokens,limite_tokens
+bge-m3,64855,0,0.0,1215,8192
