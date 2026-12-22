@@ -138,7 +138,7 @@ A busca é a densa com bge-m3. A pergunta é codificada na GPU quando a CUDA fun
 
 > **Privacidade:** a pergunta e os trechos recuperados vão para o provedor do modelo no OpenRouter, que pode registrar o conteúdo nas variantes gratuitas. Não envie dados pessoais nem sigilosos.
 
-Defina `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` e, para ter um reserva, `OPENROUTER_MODEL_FALLBACK`, como em [`.env.example`](.env.example). Só identificadores terminados em `:free` são aceitos. O reserva entra quando o principal responde 429 ou 5xx, demora mais de 60 s ou perde a conexão.
+Defina `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` e, para ter um reserva, `OPENROUTER_MODEL_FALLBACK`, como em [`.env.example`](.env.example). Só identificadores terminados em `:free` são aceitos. O reserva entra quando o principal responde 429 ou 5xx, fica 60 s sem enviar dados ou perde a conexão.
 
 ### Avaliar as respostas
 
