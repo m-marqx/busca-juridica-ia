@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/02-comparacao-modelos/design.md`
-**Status**: Implementado e verificado (2026-12-22, `validation.md`). Pendente: confirmar a revisão humana das notas da T14, atribuídas por LLM (Claude Opus 5.6)
+**Status**: Implementado e verificado (2026-12-22, `validation.md`). Notas da T14 atribuídas por LLM (Claude Opus 5.6) e revisadas pelo autor
 **Pré-requisito**: feature 01 concluída e verificada.
 
 ---
@@ -402,8 +402,8 @@ T16 foi inserida antes de T6 para preservar os IDs originais. T13–T15 têm uma
 - [x] Repetir preserva notas. Trocar par, configuração, ranking, corpus ou gabarito cria nova revisão vazia sem apagar a anterior. Rejeitar duplicatas e notas inválidas
 - [x] Conferir contagens e percentual com revisão parcial, completa e sem notas. Nenhuma pergunta, resposta, trecho ou nota individual entra em `results/`
 - [x] Substituir a exceção ampla de CSVs por uma lista de artefatos autorizados e ignorar também os antigos caminhos de revisão e respostas em `results/`. `git check-ignore` cobre revisao_julgados.csv, rag_revisao.csv e rag_respostas.jsonl
-- [ ] Revisão humana feita (passo manual do usuário) e percentual versionado
-  - Percentual versionado em 2026-12-22: 184 de 184 itens com nota, 40,2% positivas. As notas foram atribuídas por um LLM (Claude Opus 5.6), a pedido do autor. A caixa fica aberta até a revisão humana ser confirmada
+- [x] Revisão humana feita (passo manual do usuário) e percentual versionado
+  - Percentual versionado em 2026-12-22: 184 de 184 itens com nota, 40,2% positivas. As notas foram atribuídas por um LLM (Claude Opus 5.6) em 2026-12-22, a pedido do autor, e depois revisadas pelo autor, que mudou algumas. O autor confirmou a revisão em 2026-12-22, e o percentual não mudou
 - [x] Gate check passes: full
 - [x] Test count: ≥ 2 tests pass
 

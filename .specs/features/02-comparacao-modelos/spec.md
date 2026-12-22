@@ -1,6 +1,6 @@
 # 02 — Comparação de modelos, busca híbrida e análise de erros — Specification
 
-**Status**: Implementado e verificado (2026-12-22, `validation.md`). Pendente: confirmar a revisão humana das notas da T14, atribuídas por LLM (Claude Opus 5.6)
+**Status**: Implementado e verificado (2026-12-22, `validation.md`). Notas da T14 atribuídas por LLM (Claude Opus 5.6) e revisadas pelo autor
 **PRD**: RF03 (bge-m3), RF04 (Jina, substitui Qwen3 — AD-001), RF08, RF09 (restante), RF10; critérios de aceite "tabela completa", "meta mínima", "Julgados@10", "recall do HNSW"
 **Depends on**: 01-fundacao
 **Scope**: Complex (modelo externo por API, métricas comparadas com artigo)
@@ -187,7 +187,7 @@ Uma métrica isolada não diz se embeddings ajudam: no artigo do JurisTCU, os mo
 | RF09 (Judged, latência, HNSW, comparação) | P1: Métricas completas | Execute (T4, T8, T9, T10, T13) | Verified |
 | RF04 (Jina) | P2: Jina | Execute (T3, T6, T12, T13) | Verified |
 | RF10 | P2: BM25 | Execute (T5) | Verified |
-| CA-Julgados (revisão de 20 consultas) | P2: Análise de erros | Execute (T14, T15) | Verified; notas atribuídas por LLM (Claude Opus 5.6), revisão humana não confirmada |
+| CA-Julgados (revisão de 20 consultas) | P2: Análise de erros | Execute (T14, T15) | Verified; notas atribuídas por LLM (Claude Opus 5.6) e revisadas pelo autor |
 
 **Coverage:** 6 total, 6 mapped to tasks, 0 unmapped.
 

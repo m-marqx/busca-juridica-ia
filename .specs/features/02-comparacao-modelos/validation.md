@@ -9,7 +9,7 @@
 - Rodada 2, em `cc8cfb8`: ❌ FAIL. Cobriu `1357a36` (testes), `2ce2721` (T12), `8ec1b48` (T13) e `cc8cfb8` (notebook). Um mutante novo sobreviveu, o N7.
 - Rodada 3, em `67001a7`: ✅ PASS. Cobriu o teste que faltava e as correções nos documentos.
 
-**Atualização depois do veredito (2026-12-22)**, feita pelo orquestrador, sem nova passada do verificador e sem mudança de código: as 184 notas da T14 foram preenchidas, e o percentual está em `results/avisos.txt` (40,2% positivas). Elas foram atribuídas por um LLM (Claude Opus 5.6), a pedido do autor, e a revisão humana não está confirmada. `avaliar --modelos e5-base,bge-m3,jina --hnsw --revisao` foi repetido: mesmo `revisao_id` (`r4e3a9dde117b29bd`) e CSV sem mudança de bytes. Dos arquivos dessa repetição, só `avisos.txt` foi publicado, com uma linha escrita à mão sobre a origem das notas. Fora os itens pendentes, atualizados aqui, o relatório descreve o estado em `67001a7`.
+**Atualização depois do veredito (2026-12-22)**, feita pelo orquestrador, sem nova passada do verificador e sem mudança de código: as 184 notas da T14 foram preenchidas, e o percentual está em `results/avisos.txt` (40,2% positivas). Elas foram atribuídas por um LLM (Claude Opus 5.6) em 2026-12-22, a pedido do autor, e depois revisadas pelo autor, que mudou algumas. O autor confirmou essa revisão no mesmo dia, o que fecha os itens da T14 marcados abaixo como pendentes. `avaliar --modelos e5-base,bge-m3,jina --hnsw --revisao` foi repetido: mesmo `revisao_id` (`r4e3a9dde117b29bd`) e CSV sem mudança de bytes. Dos arquivos dessa repetição, só `avisos.txt` foi publicado, com uma linha escrita à mão sobre a origem das notas. Fora os itens pendentes, atualizados aqui, o relatório descreve o estado em `67001a7`.
 
 ## Veredito: ✅ PASS
 

@@ -2,4 +2,4 @@ hnsw: modelo 'e5-base': nenhum ef_search atingiu recall médio de 0.95; usar 400
 hnsw: modelo 'bge-m3': nenhum ef_search atingiu recall médio de 0.95; usar 400
 hnsw: modelo 'jina': nenhum ef_search atingiu recall médio de 0.95; usar 400
 revisao r4e3a9dde117b29bd (lexical -): consultas sorteadas: 20; consultas com itens: 20; consultas avaliadas (sem item pendente): 20; itens pendentes: 0; itens avaliados: 184; notas positivas: 40.2%
-origem das notas da revisao r4e3a9dde117b29bd: atribuídas por um LLM (Claude Opus 5.6) em 2026-12-22, a pedido do autor; revisão humana não confirmada; não são as notas do JurisTCU
+origem das notas da revisao r4e3a9dde117b29bd: atribuídas por um LLM (Claude Opus 5.6) em 2026-12-22, a pedido do autor; depois revisadas pelo autor, que mudou algumas; não são as notas do JurisTCU
