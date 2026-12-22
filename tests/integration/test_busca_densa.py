@@ -93,21 +93,21 @@ def _show(conn, nome):
 
 def test_ajustes_do_hnsw_valem_so_na_transacao_da_busca(corpus_mini, db, monkeypatch):
     monkeypatch.setitem(modelos.EF_SEARCH, "e5-base", 100)  # o padrão muda com a medição (RF09.4)
+    # Valores próprios da sessão: o padrão do pgvector 1.0 já é strict_order e esconderia a troca.
+    sessao = {"hnsw.ef_search": "50", "hnsw.iterative_scan": "off", "plan_cache_mode": "auto"}
     with db.connect() as conn:
+        for nome, valor in sessao.items():
+            conn.exec_driver_sql(f"SET {nome} = {valor}")
+        conn.commit()
         busca.densa(conn, _texto(db, "10027:1"), "e5-base")
         # densa deixa aberta a transação do autobegin: os ajustes valem até ela acabar.
-        assert _show(conn, "hnsw.ef_search") == "100"
-        assert _show(conn, "hnsw.iterative_scan") == "strict_order"
-        conn.rollback()
-        padroes = dict(
-            conn.exec_driver_sql(
-                "SELECT name, reset_val FROM pg_settings "
-                "WHERE name IN ('hnsw.ef_search', 'hnsw.iterative_scan')"
-            ).all()
-        )
-        assert padroes["hnsw.ef_search"] != "100"  # senão a volta ao padrão não prova nada
-        assert _show(conn, "hnsw.ef_search") == padroes["hnsw.ef_search"]
-        assert _show(conn, "hnsw.iterative_scan") == padroes["hnsw.iterative_scan"]
+        assert {nome: _show(conn, nome) for nome in sessao} == {
+            "hnsw.ef_search": "100",
+            "hnsw.iterative_scan": "strict_order",
+            "plan_cache_mode": "force_custom_plan",
+        }
+        conn.commit()  # rollback desfaria também um ajuste feito para a sessão
+        assert {nome: _show(conn, nome) for nome in sessao} == sessao
 
 
 def test_n_trechos_maior_que_ef_search_agrega_os_n_trechos_exatos(corpus_mini, db, monkeypatch):

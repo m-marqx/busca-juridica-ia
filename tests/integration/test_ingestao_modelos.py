@@ -522,6 +522,26 @@ def test_troca_de_identidade_exige_substituicao_explicita(mini, api, db, monkeyp
         assert conn.scalar(text("SELECT modelo_id FROM modelo_emb")) == "jina-b"
 
 
+def test_registro_de_outra_identidade_sem_tabela_exige_substituicao(
+    mini, api, db, monkeypatch, capsys
+):
+    # Só a ausência simultânea de tabela e registro é primeira carga.
+    identidade_b = _publicar_a_e_gerar_b(api, monkeypatch)
+    with db.begin() as conn:
+        conn.exec_driver_sql("DROP TABLE emb_jina")
+
+    assert main(["ingerir", "--modelos", "jina"]) == 1
+
+    comando = "`python -m projeto_b ingerir --modelos jina --substituir-modelo`"
+    assert comando in capsys.readouterr().err
+    assert _registros(db) == {"jina": (JINA_A, True)}
+    assert _tipo_e_indice(db, "jina") == (None, [])
+
+    assert main(["ingerir", "--modelos", "jina", "--substituir-modelo"]) == 0
+    assert _registros(db) == {"jina": (identidade_b, True)}
+    _conferir_vetores_jina(db, api, "jina-b")
+
+
 @pytest.mark.parametrize("dim", [1024, 512])
 def test_falha_na_substituicao_mantem_o_modelo_anterior_completo(mini, api, db, monkeypatch, dim):
     _publicar_a_e_gerar_b(api, monkeypatch, dim)
@@ -554,6 +574,17 @@ def test_substituir_nao_refaz_modelo_de_mesma_identidade(mini, db):
     assert main(["ingerir", "--substituir-modelo"]) == 0
 
     assert _estado(db, "e5-base") == antes  # inclusive gerado_em
+
+
+def test_dimensao_no_limite_e_aceita(mini, api, db, monkeypatch):
+    monkeypatch.setitem(modelos.MODELOS, "jina", modelos.MODELOS["jina"]._replace(dim=2000))
+
+    assert main(["embeddar", "--modelo", "jina", "--confirmar"]) == 0
+    assert main(["ingerir", "--modelos", "jina"]) == 0
+
+    tipo, indices = _tipo_e_indice(db, "jina")
+    assert tipo == "vector(2000)"
+    assert any("USING hnsw (vetor vector_cosine_ops)" in i for i in indices)
 
 
 def test_dimensao_acima_do_limite_e_rejeitada_antes_de_publicar(mini, api, db, monkeypatch, capsys):

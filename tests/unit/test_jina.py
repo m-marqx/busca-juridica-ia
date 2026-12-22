@@ -230,6 +230,8 @@ A, B = _vetor("a"), _vetor("b")
         (_dados((0, A * 2), (1, B * 2)), "dimensão 2048, não 1024"),
         (_dados((0, A), (1, [1.02 * x for x in B])), "norma unitária"),
         (_dados((0, A), (1, [0.98 * x for x in B])), "norma unitária"),
+        (_dados((0, A), (1, [1.011 * x for x in B])), "norma unitária"),
+        (_dados((0, A), (1, [0.989 * x for x in B])), "norma unitária"),
         (_dados((0, A), (1, [None, *B[1:]])), "não finito"),
         (_dados((0, A), (1, B), uso={}), "malformada"),
         (_dados((0, A), (1, B), uso={"total_tokens": None}), "malformada"),
@@ -246,6 +248,8 @@ A, B = _vetor("a"), _vetor("b")
         "dimensao-padrao-do-v4",
         "norma-acima-de-1",
         "norma-abaixo-de-1",
+        "norma-logo-acima-da-tolerancia",
+        "norma-logo-abaixo-da-tolerancia",
         "componente-nulo",
         "sem-total-tokens",
         "total-tokens-nulo",
@@ -265,8 +269,10 @@ def test_200_com_resposta_errada_e_falha_definitiva(monkeypatch, esperas, conteu
     assert esperas == []
 
 
-def test_norma_dentro_da_tolerancia_e_aceita(monkeypatch):
-    quase = [0.998 * x for x in A]  # norma medida no jina-embeddings-v4 em 1.024 dimensões
+# 0,998 é a norma medida no jina-embeddings-v4 em 1.024 dimensões.
+@pytest.mark.parametrize("norma", [0.991, 0.998, 1.009])
+def test_norma_dentro_da_tolerancia_e_aceita(monkeypatch, norma):
+    quase = [norma * x for x in A]
     _api(monkeypatch, [lambda p: httpx.Response(200, json=_dados((0, quase)))])
 
     vetores, _ = codificar(["a"], "retrieval.passage")

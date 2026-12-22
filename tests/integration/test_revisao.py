@@ -5,7 +5,7 @@ import json
 import pytest
 from sqlalchemy import text
 
-from projeto_b import avaliacao, busca, config, ingestao, modelos
+from projeto_b import avaliacao, busca, config, embeddings, ingestao, modelos
 from projeto_b.__main__ import main
 
 pytestmark = pytest.mark.integration
@@ -50,8 +50,12 @@ def revisao(corpus_mini, db, monkeypatch):
                 {"i": id_, "g": grupo, "t": f"pergunta {id_}"},
             )
             # Julgados: 10001 a 10008; na consulta JULGADA, também 10009 e 10010.
+            # O 10008 tem nota 0, que também é um julgamento: nunca vai para o CSV.
             for doc in DOCS[: 10 if id_ == JULGADA else 8]:
-                conn.execute(text("INSERT INTO qrel VALUES (:c, :d, 1)"), {"c": id_, "d": doc})
+                conn.execute(
+                    text("INSERT INTO qrel VALUES (:c, :d, :n)"),
+                    {"c": id_, "d": doc, "n": 0 if doc == "10008" else 1},
+                )
     textos = [f"pergunta {id_}" for _, id_ in ids]
     rankings = {
         ("lexical", "-"): {t: DOCS[:8] for t in textos},
@@ -167,6 +171,15 @@ def test_empate_do_pior_par_pela_ordem_alfabetica(revisao):
     }
 
 
+def test_lista_menor_que_10_divide_pelos_documentos_devolvidos(revisao):
+    # Um só resultado, julgado: Judged@10 = 1, e não 1/10 nem 0, que fariam da lexical o pior par.
+    revisao["lexical", "-"] = {t: DOCS[:1] for t in revisao["lexical", "-"]}
+
+    m = _manifesto(_rodar())
+
+    assert (m["modo"], m["modelo"]) == ("densa", "e5-base")
+
+
 def test_revisao_parcial_completa_e_sem_notas(revisao):
     pasta = _rodar()
     prefixo = (
@@ -227,16 +240,46 @@ def _mudar_configuracao(rankings, db, monkeypatch):
     monkeypatch.setitem(modelos.EF_SEARCH, "e5-base", 123)
 
 
+def _mudar_revisao_do_modelo(rankings, db, monkeypatch):
+    novo = modelos.MODELOS["e5-base"]._replace(revisao="b" * 40)
+    monkeypatch.setitem(modelos.MODELOS, "e5-base", novo)
+    with db.begin() as conn:  # publicado com a mesma identidade; senão avaliar pularia o modelo
+        conn.execute(
+            text("UPDATE modelo_emb SET identidade = CAST(:i AS jsonb) WHERE slug = 'e5-base'"),
+            {"i": json.dumps(embeddings.identidade_atual("e5-base"))},
+        )
+
+
+def _mudar_consulta_nao_sorteada(rankings, db, monkeypatch):
+    assert "2" not in AMOSTRA["G1"]
+    for lista in rankings.values():
+        lista["outra pergunta"] = lista["pergunta 2"]
+    with db.begin() as conn:
+        conn.exec_driver_sql("UPDATE consulta SET texto = 'outra pergunta' WHERE id = '2'")
+
+
 @pytest.mark.parametrize(
     "mudar",
     [
         _mudar_par,
         _mudar_configuracao,
+        _mudar_revisao_do_modelo,
         _mudar_ranking,
         _executar("UPDATE documento SET excerto = 'outro' WHERE id = '10030'"),
+        _mudar_consulta_nao_sorteada,
+        _executar("UPDATE trecho SET texto = 'outro' WHERE id = '10030:0'"),
         _executar("UPDATE qrel SET nota = 2 WHERE consulta_id = '1' AND documento_id = '10001'"),
     ],
-    ids=["par", "configuracao", "ranking", "corpus", "gabarito"],
+    ids=[
+        "par",
+        "configuracao",
+        "revisao-do-modelo",
+        "ranking",
+        "corpus",
+        "consulta-nao-sorteada",
+        "trecho",
+        "gabarito",
+    ],
 )
 def test_mudanca_cria_revisao_vazia_sem_apagar_a_anterior(revisao, db, monkeypatch, mudar):
     antiga = _rodar()
@@ -246,6 +289,8 @@ def test_mudanca_cria_revisao_vazia_sem_apagar_a_anterior(revisao, db, monkeypat
     nova = _rodar()
 
     assert nova != antiga
+    m = _manifesto(nova)  # só o caso "par" troca o par; nos outros, a causa é a mudança pedida
+    assert ((m["modo"], m["modelo"]) == ("densa", "e5-base")) == (mudar is not _mudar_par)
     assert set(_pastas()) == {antiga.name, nova.name}
     assert (antiga / "revisao_julgados.csv").read_bytes() == anotado
     assert {linha["nota_manual"] for linha in _linhas(nova)} == {""}
