@@ -406,7 +406,10 @@ def medicao_falsa(corpus_mini, monkeypatch):
     return preparar
 
 
-def test_recall_medio_e_minimo_e_escolha_na_meta_exata(corpus_mini, db, medicao_falsa, capsys):
+def test_recall_medio_e_minimo_e_escolha_na_meta_exata(
+    corpus_mini, db, medicao_falsa, monkeypatch, capsys
+):
+    monkeypatch.setitem(modelos.EF_SEARCH, "e5-base", 77)  # o padrão muda com a medição (RF09.4)
     acertos = {40: [18, 20, 18], 100: [18, 20], 200: [19], 400: [20]}
     medicao_falsa(_consultas(db), acertos)
 
@@ -419,7 +422,7 @@ def test_recall_medio_e_minimo_e_escolha_na_meta_exata(corpus_mini, db, medicao_
         ["400", "1.0", "1.0"],
     ]
     # Média de exatamente 0,95 atinge a meta.
-    assert "ef_search escolhido para e5-base: 100 (em uso: 100)" in capsys.readouterr().out
+    assert "ef_search escolhido para e5-base: 100 (em uso: 77)" in capsys.readouterr().out
     assert _avisos() == ["102\tG3"]
 
 
@@ -438,7 +441,7 @@ def test_nenhum_ef_search_na_meta_usa_400_e_avisa(corpus_mini, db, medicao_falsa
 
 
 def test_tempos_do_hnsw_sem_codificacao_aquecimento_nem_explain(corpus_mini, db, medicao_falsa):
-    with db.begin() as conn:  # 12 consultas no total: duas ficam fora do aquecimento
+    with db.begin() as conn:  # 12 consultas no total, mais que as 10 do aquecimento da grade
         for i in range(6):
             conn.execute(
                 text("INSERT INTO consulta VALUES (:id, 'G1', :t)"), {"id": f"x{i}", "t": f"x{i}"}
@@ -459,8 +462,8 @@ def test_tempos_do_hnsw_sem_codificacao_aquecimento_nem_explain(corpus_mini, db,
         ["22900.0", "111450.0"],
         ["45800.0", "111450.0"],
     ]
-    # Cada configuração: 10 consultas de aquecimento e as 12 medidas, na ordem.
-    passada = [*range(10), *range(12)]
+    # Cada configuração: as 12 consultas descartadas e as mesmas 12 medidas, na ordem.
+    passada = [*range(12), *range(12)]
     assert chamadas == [(ef, i) for ef, i in itertools.product([None, *GRADE], passada)]
     # Um vetor por consulta para as cinco configurações; os outros 22 são da busca densa.
     assert len(corpus_mini.codificador.textos) - _textos_da_ingestao(db) == 12 + 22
