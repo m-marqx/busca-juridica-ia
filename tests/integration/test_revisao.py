@@ -258,6 +258,16 @@ def _mudar_consulta_nao_sorteada(rankings, db, monkeypatch):
         conn.exec_driver_sql("UPDATE consulta SET texto = 'outra pergunta' WHERE id = '2'")
 
 
+def _mudar_grupo_fora_da_amostra(rankings, db, monkeypatch):
+    # Troca de grupo que mantém tamanhos e posições: a amostra sorteada continua a mesma.
+    assert "2" not in AMOSTRA["G1"] and "110" not in AMOSTRA["G3"]
+    with db.begin() as conn:
+        conn.exec_driver_sql(
+            "UPDATE consulta SET grupo = CASE id WHEN '2' THEN 'G3' ELSE 'G1' END "
+            "WHERE id IN ('2', '110')"
+        )
+
+
 @pytest.mark.parametrize(
     "mudar",
     [
@@ -267,6 +277,7 @@ def _mudar_consulta_nao_sorteada(rankings, db, monkeypatch):
         _mudar_ranking,
         _executar("UPDATE documento SET excerto = 'outro' WHERE id = '10030'"),
         _mudar_consulta_nao_sorteada,
+        _mudar_grupo_fora_da_amostra,
         _executar("UPDATE trecho SET texto = 'outro' WHERE id = '10030:0'"),
         _executar("UPDATE qrel SET nota = 2 WHERE consulta_id = '1' AND documento_id = '10001'"),
     ],
@@ -277,6 +288,7 @@ def _mudar_consulta_nao_sorteada(rankings, db, monkeypatch):
         "ranking",
         "corpus",
         "consulta-nao-sorteada",
+        "grupo-fora-da-amostra",
         "trecho",
         "gabarito",
     ],
