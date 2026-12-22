@@ -100,26 +100,48 @@
 - **Date**: 2026-12-21
 - **Status**: active
 
+### AD-012
+- **Decision**: Os parâmetros de geração são resolvidos por modelo tentado, em `llm.parametros_do_modelo`. O padrão é `temperature=0`, `max_tokens=600` e raciocínio desligado (`reasoning: {"enabled": false}`). O `z-ai/glm-5.3:free` usa `max_tokens=4000` e `reasoning: {"effort": "low"}`.
+- **Reason**: Conferido em 2026-12-22 na API do OpenRouter. No Nemotron, o raciocínio padrão gastou 507 dos 600 tokens numa pergunta de teste e pode deixar a resposta vazia. O GLM devolve HTTP 400 quando se tenta desligar o raciocínio.
+- **Trade-off**: Os dois modelos não são comparados com os mesmos parâmetros. Um modelo novo que exija raciocínio falha com 400 até ganhar uma entrada própria. Mudar um parâmetro muda o `execucao_id` e separa as notas da revisão manual.
+- **Scope**: features 03-rag, 04-api-entrega
+- **Date**: 2026-12-22
+- **Status**: active
+
+### AD-013
+- **Decision**: A GPU na codificação da consulta é pedida por quem chama, com `dispositivo="cuda"` em `codificar_consulta`, `busca.densa` e `busca.hibrida`. O padrão é `"cpu"`. O RAG pede a GPU; `avaliar` não pede. O dispositivo fica fora do `revisao_id` e do `execucao_id`.
+- **Reason**: Aplica o AD-011 sem mudar o protocolo das latências publicadas na feature 02 nem separar as notas já dadas. As duas opções recuperaram os mesmos cinco documentos nas 60 perguntas da avaliação do RAG.
+- **Trade-off**: Um chamador novo que esqueça o argumento usa a CPU sem aviso (61,6 ms contra 9,3 ms por consulta, p50 na RTX 3070).
+- **Scope**: features 02, 03 e 04
+- **Date**: 2026-12-22
+- **Status**: active
+
 ## Handoff
 
-- **Feature**: `.specs/features/02-comparacao-modelos`: T1–T16 implementadas. Falta só confirmar a revisão humana das notas da T14, que foram atribuídas por um LLM.
-- **Phase / Task**: Execute concluído; Verifier PASS na terceira passada, em `e5bf811..67001a7` (`.specs/features/02-comparacao-modelos/validation.md`): 37 de 37 critérios e 141 de 141 mutantes mortos.
-- **Completed**: um commit por task, de `8e75da1` (T1) a `8ec1b48` (rodada da T13 com a Jina), mais quatro correções (`72c0a3f`, tolerância da norma da Jina; `c492ffc`, aquecimento do `--hnsw`; `1357a36` e `67001a7`, testes pedidos pelo Verifier) e `cc8cfb8` (Jina na conclusão do notebook). Decisões novas: AD-010 e AD-011.
-- **Resultados** (`results/`, 24 linhas, nDCG@10 em G1 / G2 / G3): densa bge-m3 43,3 / 60,1 / 63,7; densa jina 28,7 / 46,8 / 54,3; densa e5-base 28,6 / 46,5 / 51,3; BM25 de referência 28,2 / 56,1 / 53,0; lexical 8,4 / 15,1 / 11,7. As híbridas ficam abaixo da densa do mesmo modelo. Meta mínima atingida (27,5 no G1). O recall do HNSW não chega a 95% em nenhum modelo; todos usam `ef_search` 400, com aviso publicado.
-- **Revisão do gabarito (T14)**: `r4e3a9dde117b29bd`, busca lexical, 20 consultas, 184 de 184 itens com nota, 40,2% positivas. Notas atribuídas por LLM (Claude Opus 5.6), a pedido do autor; revisão humana não confirmada. Não confundir com as notas do JurisTCU, geradas pelo GPT-4 e revisadas por especialista, as únicas usadas nas métricas.
-- **Validation**: build gate verde com 486 testes (307 unitários, 179 de integração). O CI não rodou, porque o branch não está no remoto.
-- **O que a feature 03 precisa saber**:
-  - **Busca padrão (AD-011).** `busca.densa(conn, consulta, "bge-m3", k)`. As specs de 03, 04 e 05 ainda não refletem o AD-011; cada feature alinha a sua.
-  - **GPU nas consultas.** `embeddings.codificar_consulta` só usa a CPU. A feature 03 precisa acrescentar a GPU, com volta para a CPU. Teste na RTX 3070 em 2026-12-21: mediana de 9,6 ms por consulta na GPU contra 67,5 ms na CPU, com cosseno mínimo de 0,9999999 entre as duas. Um contêiner enxerga a GPU com `docker run --gpus all`.
-  - **Ambiente CUDA.** Não há um pronto no repositório. Recriar com os comandos do README, seção "GPU NVIDIA (opcional)": `.venv-cuda`, `torch==2.16.0` do índice `cu132`, driver 580 ou mais novo, `--no-sync` em todo `uv run`.
-  - **Caches.** `data/` fica fora do git e não acompanha um worktree novo. Copiar `data/cache/emb/*.parquet` deste worktree em vez de regenerar: e5-base levou 3 h 45 min na CPU, bge-m3 cerca de 35 min na GPU, e a Jina gastou 32,2 milhões de tokens em cerca de 6 h.
-  - **Banco.** Os três modelos estão carregados no banco do Compose do projeto `01-fundacao-impl-7e5f77`, porta 5433. Um modelo sem carga completa levanta `db.ModeloIndisponivel`.
-  - **Chamadas à Jina.** `avaliar` sem `--modelos` avalia todos os modelos carregados e, com `JINA_API_KEY` e `JINA_MODEL` no ambiente, chama a API a cada consulta. Para uma rodada local, usar `--modelos e5-base,bge-m3`.
-  - **Lexical fraca.** A lexical do PostgreSQL puxa a híbrida para baixo. Em análise, BM25 com densa bge-m3 deu 39,3 / 63,2 / 63,8: ganha da densa no G2, empata no G3 e perde no G1. Não é um modo do projeto.
-  - **Publicação.** `.gitignore` ignora `results/*` e libera uma lista explícita. Todo arquivo novo em `results/` precisa entrar nela.
+- **Feature**: `.specs/features/03-rag`: T1–T8 e T11 concluídas. T9: principal publicado; o reserva parou em 3 de 60 por limite do provedor. T10: planilha gerada, notas do usuário pendentes.
+- **Phase / Task**: Execute concluído; Verifier PASS (`.specs/features/03-rag/validation.md`).
+- **Completed**: de `0f2803d` (spec alinhada ao AD-011) ao commit que fecha estes documentos, com um commit por task e um complementar na T7 e na T8. Decisões novas: AD-012 e AD-013.
+- **Resultados** (`results/rag_metricas.csv`): `nvidia/nemotron-3.5-super-vl:free`, 77,8% de precisão das citações, 21,0% não julgadas, 0,0% sem citação, 0,0% de recusa no G3 e 10/10 recusas fora do domínio.
+- **Validation**: build gate verde com 820 testes (537 unitários, 283 de integração). O CI não rodou, porque o branch não está no remoto.
+- **O que a feature 04 precisa saber**:
+  - **Interface.** `rag.responder(conn, pergunta, ...)` devolve `RespostaRAG`. Passe uma conexão sem transação aberta: `recuperar_documentos` abre e fecha a dela, para não prender uma transação durante a chamada ao LLM. O atendimento usa `permitir_fallback=True`.
+  - **Specs desatualizadas.** As specs de 04 e 05 ainda citam a híbrida com e5-base como padrão. O AD-011 manda densa com bge-m3; cada feature alinha a sua.
+  - **GPU.** `busca.densa` só usa a GPU com `dispositivo="cuda"` (AD-013). Consultas simultâneas na GPU passam uma de cada vez por uma trava. A carga do modelo na CPU (`_modelo`) não tem trava: com threads, carregue-o na partida.
+  - **Tempo de resposta.** O timeout de 60 s vale por leitura, não para a chamada inteira. O intervalo mínimo de 4 s entre chamadas ao LLM vale para o processo inteiro, então pedidos simultâneos esperam.
+  - **Erros do LLM.** `LLMIndisponivel.status` traz o código da última tentativa, ou `None` em timeout e perda de conexão. A API traduz para 503.
+  - **Reserva.** Em 2026-12-22 o GLM respondeu 3 perguntas e deu 429 em quase todas as outras chamadas, por limite do provedor. Como reserva, ele falharia na maior parte do tempo. O fallback está testado com cliente falso, não com o serviço real.
+  - **Arquivos lidos em execução.** `avaliar-rag` lê `tests/fixtures/fora_dominio.json`; uma imagem Docker sem `tests/` não roda esse comando.
+  - **avisos.txt.** `avaliar` reescreve o arquivo inteiro; rode `avaliar-rag` depois dele.
+  - **Ambiente CUDA e caches.** `data/`, `.env` e `.venv-cuda` não acompanham um worktree novo. Copie `data/raw/` e `data/cache/` deste worktree. O README, seção "GPU NVIDIA (opcional)", recria o ambiente. O `data/revisoes/julgados/` da feature 02 fica só no worktree dela.
+  - **Banco.** Os três modelos estão carregados no Compose do projeto `01-fundacao-impl-7e5f77`, porta 5433. Não reingerir: mudar o corpus ou a ordem da busca separa as notas das revisões.
+  - **Chamadas à Jina.** `avaliar` sem `--modelos` chama a API paga quando `JINA_API_KEY` e `JINA_MODEL` estão no ambiente. Use `--modelos e5-base,bge-m3`.
+  - **Publicação.** Todo arquivo novo em `results/` precisa entrar na lista do `.gitignore`.
 - **In-progress** (file:line): none
-- **Next step**: feature 03-rag, a partir deste branch, começando por alinhar a spec dela ao AD-011.
-- **Pendente do usuário**: dizer se revisou pessoalmente as notas de `data/revisoes/julgados/r4e3a9dde117b29bd/revisao_julgados.csv`. Se sim, registrar a revisão do autor ao lado da origem por LLM e marcar a caixa aberta da T14. Se não, registrar que a revisão foi só por LLM. Se alguma nota mudar, rodar `avaliar --modelos e5-base,bge-m3,jina --hnsw --revisao`, copiar `avisos.txt` para `results/` e repor a última linha, com a origem das notas, que é escrita à mão.
-- **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env`). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo.
+- **Next step**: feature 04-api-entrega, a partir deste branch.
+- **Pendente do usuário**:
+  - **T10 da feature 03.** Preencher `fiel` e `citacoes_corretas` com `s` ou `n` em `data/revisoes/rag/rag_revisao.csv`, lendo `rag_revisao_ea164064d6cb0218f.md` na mesma pasta. Depois, no ambiente da rodada e com `OPENROUTER_MODEL=nvidia/nemotron-3.5-super-vl:free`, rodar `avaliar-rag --revisao` de novo e copiar `data/resultados/rag_metricas.csv` para `results/`. As notas não podem ser atribuídas por LLM.
+  - **Modelo reserva da feature 03.** Decidir se o `nvidia/nemotron-3-ultra-550b-a55b:free` substitui o GLM. O usuário pediu o teste em 2026-12-22, e ele completou as 60 perguntas sem 429 (números na T9 de `tasks.md`). Se sim: trocar o reserva no AD-002, em `.env.example` e nas specs, copiar `data/resultados/rag_metricas.csv` para `results/`, acrescentar a linha no README e fechar a T9. Se não: repetir `avaliar-rag --modelo-llm fallback` com o GLM, que continua da 4ª pergunta, e tirar a linha `e34771321071ba68a` antes de copiar o CSV para `results/`, inclusive na T10.
+  - **T14 da feature 02.** Dizer se revisou pessoalmente as 184 notas de `r4e3a9dde117b29bd`, atribuídas por um LLM (Claude Opus 5.6) a pedido do autor. O arquivo fica em `data/revisoes/julgados/` do worktree `02-comparacao-modelos-855555`. Se sim, registrar a revisão do autor ao lado da origem por LLM e marcar a caixa aberta da T14. Se não, registrar que a revisão foi só por LLM. Se alguma nota mudar, rodar lá `avaliar --modelos e5-base,bge-m3,jina --hnsw --revisao`, copiar `avisos.txt` para `results/` e repor a última linha, com a origem das notas, que é escrita à mão.
+- **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env`). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo nesse banco.
 - **Uncommitted files**: none
-- **Branch**: `claude/02-comparacao-modelos-855555`, só local.
+- **Branch**: `claude/03-rag-d78456`, só local, com `claude/02-comparacao-modelos-855555` (`7683582`) já mesclado.
