@@ -104,7 +104,7 @@
 ### AD-012
 - **Decision**: Os parâmetros de geração são resolvidos por modelo tentado, em `llm.parametros_do_modelo`. O padrão é `temperature=0`, `max_tokens=600` e raciocínio desligado (`reasoning: {"enabled": false}`). O `z-ai/glm-5.3:free` usa `max_tokens=4000` e `reasoning: {"effort": "low"}`.
 - **Reason**: Conferido em 2026-12-22 na API do OpenRouter. No Nemotron, o raciocínio padrão gastou 507 dos 600 tokens numa pergunta de teste e pode deixar a resposta vazia. O GLM devolve HTTP 400 quando se tenta desligar o raciocínio.
-- **Trade-off**: Os dois modelos não são comparados com os mesmos parâmetros. Um modelo novo que exija raciocínio falha com 400 até ganhar uma entrada própria. Mudar um parâmetro muda o `execucao_id` e separa as notas da revisão manual.
+- **Trade-off**: O GLM não seria comparado ao Nemotron com os mesmos parâmetros; o par atual (AD-014) usa o padrão nos dois. Um modelo novo que exija raciocínio falha com 400 até ganhar uma entrada própria. Mudar um parâmetro muda o `execucao_id` e separa as notas da revisão manual.
 - **Scope**: features 03-rag, 04-api-entrega
 - **Date**: 2026-12-22
 - **Status**: active
@@ -129,7 +129,7 @@
 
 - **Feature**: `.specs/features/03-rag`: T1–T9 e T11 concluídas. T10: planilha gerada, notas do usuário pendentes.
 - **Phase / Task**: Execute concluído; Verifier PASS (`.specs/features/03-rag/validation.md`).
-- **Completed**: de `0f2803d` (spec alinhada ao AD-011) ao commit que fecha estes documentos, com um commit por task e um complementar na T7 e na T8. Decisões novas: AD-012, AD-013 e AD-014.
+- **Completed**: de `0f2803d` (spec alinhada ao AD-011) ao commit que fecha estes documentos, com um commit por task, um complementar na T7 e na T8 e as correções pedidas pelo Verifier (`e82ffa7`, `eb342c4`, `923358b`). Decisões novas: AD-012, AD-013 e AD-014.
 - **Resultados** (`results/rag_metricas.csv`): `nvidia/nemotron-3.5-super-vl:free`, 77,8% de precisão das citações, 21,0% não julgadas, 0,0% sem citação, 0,0% de recusa no G3 e 10/10 recusas fora do domínio. Reserva `nvidia/nemotron-3-ultra-550b-a55b:free`: 81,1%, 18,9%, 0,0%, 0,0% e 10/10.
 - **Validation**: build gate verde com 820 testes (537 unitários, 283 de integração). O CI não rodou, porque o branch não está no remoto.
 - **O que a feature 04 precisa saber**:

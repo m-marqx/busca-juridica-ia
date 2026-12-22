@@ -1,14 +1,15 @@
 # Validação da feature 03-rag (T1–T9, T11)
 
-**Data**: 2026-12-22 (rodadas 1, 2 e 3)
+**Data**: 2026-12-22 (rodadas 1, 2 e 3, e conferência de dados do modelo reserva)
 **Spec**: `.specs/features/03-rag/spec.md` (com `design.md`, `tasks.md` e AD-002, AD-004, AD-007, AD-008 e AD-011 de `.specs/STATE.md`)
-**Intervalo**: `7042a45..923358b` (rodada 1 até `5d7e557`; rodada 2 em `5d7e557..db9c153`; rodada 3 em `db9c153..923358b`) em `src/`, `tests/`, `results/`, `README.md`, `.env.example`, `.gitignore`, `pyproject.toml` e `uv.lock`. O merge `b579d07` traz o commit `7683582` da feature 02, que está fora do escopo.
+**Intervalo**: `7042a45..8f802dd` (rodada 1 até `5d7e557`; rodada 2 em `5d7e557..db9c153`; rodada 3 em `db9c153..923358b`; conferência de dados em `923358b..8f802dd`) em `src/`, `tests/`, `results/`, `README.md`, `.env.example`, `.gitignore`, `pyproject.toml` e `uv.lock`. O merge `b579d07` traz o commit `7683582` da feature 02, que está fora do escopo.
 **Verificador**: subagente independente (autor ≠ verificador), com a regra "evidência ou zero"
 
 **Rodadas**:
 - Rodada 1, em `5d7e557`: ✅ PASS, com três observações e sete lacunas de precisão da spec.
 - Rodada 2, em `db9c153`: ❌ FAIL por um teste que falta. As observações foram tratadas. A spec passou a citar o HTTP 408, que o código trata certo, mas nenhum teste usa esse status, e o mutante correspondente sobreviveu.
 - Rodada 3, em `923358b`: ✅ PASS. O commit só acrescenta 408 à lista de status de um teste, e o mutante que sobreviveu na rodada 2 agora morre.
+- Conferência de dados, em `8f802dd`: ✅ Sem mudança em código nem testes. O usuário trocou o modelo reserva (AD-014), e a linha nova confere com as respostas. Duas frases do `STATE.md` precisam de ajuste; ver "Modelo reserva". O gate e o sensor não foram repetidos: o gate dos 820 testes neste commit é do orquestrador.
 
 ## Veredito: ✅ PASS
 
@@ -20,13 +21,11 @@ Nenhum defeito foi encontrado no código nem nos dados publicados. A única lacu
 | Casos de borda | 5 de 5 |
 | Gate de build em `923358b` | exit 0: 820 testes passam (537 unitários e 283 de integração), 0 pulados, `ruff check` e `ruff format --check` sem erros. A feature 02 terminou com 486, então são 334 a mais |
 | Sensor, somando as três rodadas | 178 mutantes válidos, 178 mortos |
-| Dados publicados | Linha `ea164064d6cb0218f` recalculada com código próprio: igual |
+| Dados publicados | Linhas `ea164064d6cb0218f` e `e34771321071ba68a` recalculadas com código próprio: iguais |
 
 **Pendente, sem contar como falha:**
 
 - **T10, passo humano:** as notas das 30 respostas. A planilha existe, com 30 linhas e notas vazias.
-- **T9, modelo reserva:** falta a linha de `z-ai/glm-5.3:free`. O provedor responde 429 do pool compartilhado, segundo o orquestrador. Em `data/` ainda não há resposta nem cache desse modelo. O código do P2 está verificado; a execução real, não.
-- **T9, registro:** o dispositivo e o ambiente da rodada ainda não estão em `tasks.md`. O README já diz que as consultas usaram a GPU.
 
 ---
 
@@ -43,12 +42,12 @@ Nenhum defeito foi encontrado no código nem nos dados publicados. A única lacu
 | T6 `rag.responder` | `4ad7a5e` | ✅ |
 | T7 `avaliar-rag` | `f1798d9` (+ `07b43b6`) | ✅ |
 | T8 revisão manual | `33c7788` (+ `957c7a0` e `e82ffa7`) | ✅ |
-| T9 avaliação real | `5d7e557` | ⏳ Principal publicado; reserva pendente |
+| T9 avaliação real | `5d7e557` (principal) e `8f802dd` (reserva) | ✅ |
 | T10 revisão humana | — | ⏳ Passo do usuário |
 | Respostas à rodada 1 | `e82ffa7`, `eb342c4` e `db9c153` | ✅ |
 | Teste pedido na rodada 2 | `923358b` | ✅ |
 
-As caixas de T9 e T10 estão desmarcadas, o que confere com o estado real.
+Só as caixas da T10 estão desmarcadas, o que confere com o estado real.
 
 ---
 
@@ -117,7 +116,7 @@ Nas tabelas, `I/` é `tests/integration/` e `U/` é `tests/unit/`.
 
 | # | Resultado exigido pela spec | Evidência | Resultado |
 | - | --------------------------- | --------- | --------- |
-| 1 | `--modelo-llm fallback` usa só o reserva e publica a linha dele | `I/test_avaliar_rag.py:465-481`: `[RESERVA] * 12` e duas linhas com ids distintos | ✅ no código. ⏳ Execução real pendente |
+| 1 | `--modelo-llm fallback` usa só o reserva e publica a linha dele | `I/test_avaliar_rag.py:465-481`: `[RESERVA] * 12` e duas linhas com ids distintos. Execução real `e34771321071ba68a`: 60 respostas, todas do reserva | ✅ |
 
 ### Premissas que definem comportamento
 
@@ -167,14 +166,37 @@ O verificador só leu os dados locais e o banco, este com transação em modo de
 | Execução `ea164064d6cb0218f` | 60 linhas, 60 consultas distintas, 50 do G3 e 10 de fora; 5 documentos em cada | ✅ |
 | Modelo | As 60 gerações são de `nvidia/nemotron-3.5-super-vl:free`, igual ao alvo | ✅ |
 | Campos do JSONL | Citações, inválidas, recusa e `sem_citacao` recalculadas do texto | ✅ 0 divergências. Nenhum colchete fora do formato aceito, então nenhuma citação foi perdida pelo parser |
-| Cache | O nome de cada um dos 65 arquivos é o sha256 da identidade; as 60 respostas estão nele | ✅ |
+| Cache | Na rodada 1, o nome de cada um dos 65 arquivos era o sha256 da identidade, e as 60 respostas estavam nele | ✅ |
 | Prompts | Só `[1]` a `[5]` entre colchetes; nenhum excerto passa de 300 palavras | ✅ |
 | Intervalo | 255 s entre a primeira e a última resposta; o mínimo para 60 chamadas é 236 s | ✅ Compatível |
 | GPU e CPU | Recuperação refeita nos dois dispositivos, na RTX 3070: mesmos documentos, mesma ordem, mesmos `geracao_id` e mesmo `execucao_id` nas 60 perguntas | ✅ |
 | Latência no README (9,3 e 61,6 ms) | Medida de novo com o script do autor: 9,0 e 61,8 ms de p50, cosseno mínimo 1,00000000 | ✅ Compatível |
 | Planilha de revisão | 30 linhas, BOM, `;`, notas vazias, amostra igual a um sorteio próprio com semente 42; `.md` com 30 seções e 150 documentos | ✅ |
 | G3 sem nota ≥ 2 | Nenhuma consulta, e o `avisos.txt` local está vazio | ✅ |
-| Tabela do README | 77,8%, 21,0%, 0,0%, 0,0% e 10/10 | ✅ Igual ao CSV |
+| Tabela do README | Principal: 77,8%, 21,0%, 0,0%, 0,0% e 10/10. Reserva: 81,1%, 18,9%, 0,0%, 0,0% e 10/10 | ✅ Igual ao CSV |
+
+### Modelo reserva (conferência em `8f802dd`)
+
+`nvidia/nemotron-3-ultra-550b-a55b:free` entrou no lugar de `z-ai/glm-5.3:free`.
+
+| Dado | Conferência | Resultado |
+| ---- | ----------- | --------- |
+| Linha `e34771321071ba68a` | 164 citações válidas, 133 com nota ≥ 2 e 31 não julgadas. Dá 81,1 e 18,9; 0,0 sem citação; 0,0 de recusa no G3; 10/10; 217.733 e 7.267 tokens | ✅ Igual em todas as colunas, e igual ao arquivo local |
+| Execução | 60 perguntas distintas, 50 do G3 e 10 de fora; todas as gerações pelo slug alvo; nenhuma citação inválida, resposta vazia ou colchete fora do formato | ✅ |
+| Contra o principal | `execucao_id` diferente; mesmos cinco documentos, na mesma ordem, nas 60 perguntas; linha do principal sem mudança | ✅ |
+| Cache | 128 arquivos (65 do principal, 60 do reserva e 3 do GLM); o nome de cada um é o sha256 da identidade; cada resposta está sob o slug que a gerou | ✅ |
+| Rodada incompleta do GLM, `eb611e42b32cbd74f` | 3 respostas em `data/`, nenhuma linha publicada. O log tem 12 tentativas: 11 pararam em 429 na primeira chamada, e a das 14:33 respondeu 3 | ✅ Como em `tasks.md` |
+| Sondagem do GLM | O log tem 20 chamadas, das 12:45 às 13:15, todas com 429 | ✅ |
+| Registro do ambiente na T9 | Os horários conferem com o cache e os logs, e o script da rodada usa a `.venv-cuda` (torch 2.16.0+cu132, conferido na rodada 1). O log do reserva guarda só as últimas linhas, então a frase sobre a GPU nessa rodada se apoia no script | ✅ |
+| Planilha da T10 | 30 linhas da execução do principal, ainda sem notas | ✅ |
+| Vazamento em `923358b..8f802dd` | Respostas dos três modelos, consultas, perguntas fora do domínio, enunciados, excertos e chave | ✅ Nada encontrado |
+
+**Frases conferidas.** `spec.md`, `context.md`, `tasks.md`, `README.md` e `.env.example` estão certos. No `STATE.md`, duas frases precisam de ajuste, sem efeito no código nem nos números:
+
+1. **AD-012, trade-off.** "Os dois modelos não são comparados com os mesmos parâmetros" valia para o par com o GLM. Com o AD-014, as duas execuções publicadas usam os mesmos parâmetros: temperatura 0, 600 tokens e raciocínio desligado.
+2. **Handoff, "Completed".** "Um commit por task e um complementar na T7 e na T8" omite `e82ffa7`, segundo complemento da T8, e `eb342c4` e `923358b`, que respondem ao Verifier.
+
+As duas frases foram corrigidas pelo orquestrador depois desta conferência, no mesmo commit que traz este relatório.
 
 **AD-007.** Nenhuma resposta, enunciado, excerto ou consulta aparece no diff do intervalo. A busca comparou o início de cada texto e as consultas com 25 caracteres ou mais. O valor real da chave não aparece no histórico do git nem em `data/`. `git check-ignore` cobre o cache, o JSONL e a planilha. Fora do intervalo, `tests/fixtures/mini/doc.csv` (`b48e492`, feature 01) contém o texto de três consultas curtas do JurisTCU; não é lacuna desta feature.
 
@@ -295,9 +317,8 @@ As sete da rodada 1 foram resolvidas em `db9c153`. Cada frase nova foi comparada
 | RF11 (cliente, cache, fallback) | ✅ Verificado |
 | RF12 (precisão, fora do domínio) | ✅ Verificado, inclusive a execução publicada |
 | RF12 (revisão de 30) | ✅ Código verificado. ⏳ Notas humanas pendentes |
-| RF12 (modelo reserva) | ✅ Código verificado. ⏳ Execução real pendente |
+| RF12 (modelo reserva) | ✅ Verificado, inclusive a execução publicada |
 
 ## O que falta
 
-1. A linha do modelo reserva e o registro do ambiente em `tasks.md` (T9).
-2. As 30 notas do usuário (T10).
+As 30 notas do usuário (T10).
