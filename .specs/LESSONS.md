@@ -98,6 +98,36 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: validation.md sensor S3; sql/busca_densa.sql:9; tests/integration/test_busca_densa.py:100 (busca)
 - last seen: 2026-12-22T04:12:45Z
 
+### L-015 — When two commands write the same report file, state in the spec which lines each one keeps and test both run orders.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `avaliacao` · harmful: 0
+- features: 03-rag
+- evidence: validation.md observation 1; src/projeto_b/avaliacao.py:591; src/projeto_b/avaliacao_rag.py (avaliacao)
+- last seen: 2026-12-22T19:20:32Z
+
+### L-016 — State in the spec whether a timeout applies to each read or to the whole call.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `external-calls` · harmful: 0
+- features: 03-rag
+- evidence: validation.md precision gaps; src/projeto_b/llm.py (external-calls)
+- last seen: 2026-12-22T19:20:33Z
+
+### L-017 — When a manual field must stay empty in some case, define and test what happens if it is filled.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `avaliacao` · harmful: 0
+- features: 03-rag
+- evidence: validation.md observation 2; src/projeto_b/avaliacao_rag.py:260-262,331-334 (avaliacao)
+- last seen: 2026-12-22T19:20:33Z
+
+### L-018 — Classify every HTTP error status in a fallback rule, 408 included, as retryable, fallback or fatal.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `external-calls` · harmful: 0
+- features: 03-rag
+- evidence: validation.md precision gaps; src/projeto_b/llm.py:164 (external-calls)
+- last seen: 2026-12-22T19:20:33Z
+
+### L-019 — When a spec sentence names a specific value, add that value to the test in the same change.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `testes` · harmful: 0
+- features: 03-rag
+- evidence: validation.md round 2, mutant P408; tests/unit/test_llm.py:521 (testes)
+- last seen: 2026-12-22T19:24:40Z
+
 ## Quarantined (failed when applied — ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.
