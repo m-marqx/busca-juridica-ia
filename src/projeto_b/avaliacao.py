@@ -1,10 +1,20 @@
 """Métricas de RI, latência e recall do HNSW sobre os rankings da busca (RF09)."""
 
+import csv
 import functools
+import hashlib
+import inspect
+import io
+import json
 import math
+import os
+import random
+import re
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from fractions import Fraction
+from pathlib import Path
+from typing import NamedTuple
 
 import ir_measures
 import numpy as np
@@ -20,6 +30,17 @@ AQUECIMENTO = 10  # consultas descartadas antes de medir cada configuração
 EF_GRADE = (40, 100, 200, 400)  # valores de ef_search medidos, em ordem crescente (RF09.3)
 RECALL_ALVO = 0.95
 SEM_ARTIGO = "results/artigo.csv não encontrado; comparacao.md só com as linhas do projeto"
+SEMENTE = 42  # sorteio das consultas da revisão manual
+AMOSTRA = {"G1": 7, "G2": 7, "G3": 6}  # consultas sorteadas por grupo
+COLUNAS_REVISAO = [
+    "revisao_id",
+    "consulta_id",
+    "grupo",
+    "posicao",
+    "documento_id",
+    "enunciado",
+    "nota_manual",
+]
 
 # Relevante = nota ≥ 1 (spec: nota > 0); nDCG com ganho linear igual à nota (trec_eval).
 MEDIDAS = {
@@ -34,6 +55,17 @@ MEDIDAS = {
 
 class RecallInvalido(Exception):
     """A medição do HNSW não vale: um plano não é o esperado ou a grade está incompleta (RF09.4)."""
+
+
+class RevisaoInvalida(Exception):
+    """A revisão manual não pode ser criada, ou o CSV anotado não pode ser lido com segurança."""
+
+
+class Revisao(NamedTuple):
+    pasta: Path
+    manifesto: dict
+    csv_novo: str | None  # None: o CSV já existe e nunca é regravado, para não perder notas
+    aviso: str  # só contagens e percentual (AD-007)
 
 
 def sem_relevantes(qrels: pd.DataFrame, consultas: Iterable[str]) -> list[str]:
@@ -278,11 +310,194 @@ def _comparacao(tabela: pd.DataFrame, artigo: pd.DataFrame | None) -> str:
     return "\n\n".join(["# nDCG@10 por grupo: projeto e artigo", *notas, corpo]) + "\n"
 
 
+def _pior_par(rankings: dict[tuple, dict[str, list]], julgados: set[tuple]) -> tuple[str, str]:
+    """Par (modo, modelo) de menor Judged@10 médio; empate pela ordem alfabética do par."""
+
+    def judged(par: tuple) -> Fraction:  # exata: em float, médias iguais poderiam diferir
+        return sum(
+            Fraction(sum((c, r.documento_id) in julgados for r in lista), len(lista))
+            for c, lista in rankings[par].items()
+            if lista
+        ) / Fraction(len(rankings[par]))
+
+    return min(rankings, key=lambda par: (judged(par), par))
+
+
+def _hash_json(conteudo) -> str:
+    canonico = json.dumps(conteudo, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(canonico.encode()).hexdigest()
+
+
+def _hash_tabela(conn: Connection, sql: str) -> str:
+    return _hash_json(sorted([*linha] for linha in conn.execute(text(sql))))
+
+
+def _parametros(conn: Connection, modo: str, modelo: str) -> dict:
+    """Configuração de busca do par, sem nada dos outros modelos avaliados."""
+
+    def padroes(funcao: Callable) -> dict:  # _buscador só informa k, igual ao padrão
+        parametros = inspect.signature(funcao).parameters.values()
+        return {p.name: p.default for p in parametros if p.default is not p.empty}
+
+    if modo == "lexical":
+        return padroes(busca.lexical)
+    if modo == "bm25":
+        return padroes(bm25.BM25Ref.buscar) | {
+            "pontuacao": bm25.PONTUACAO,
+            "tokenizacao": {"forma_unicode": bm25.FORMA_UNICODE, **bm25.TOKENIZACAO},
+        }
+    parametros = padroes(busca.densa) | {
+        "ef_search": EF_SEARCH[modelo],
+        "trechos": _hash_tabela(conn, "SELECT id, texto FROM trecho"),
+    }
+    if modo == "hibrida":
+        parametros |= padroes(busca.hibrida)
+    return parametros
+
+
+def _ler_notas(caminho: Path, itens: list[dict]) -> dict[tuple[str, str], int]:
+    """(consulta_id, documento_id) -> nota das linhas preenchidas; RevisaoInvalida se algo não bate.
+
+    Aceita o que o Excel grava: separador ";" ou ",", com ou sem BOM, e nota como "2,0" ou "2.0".
+    """
+    try:
+        # As colunas conferidas são ASCII: um arquivo salvo em ANSI só estraga o enunciado, que
+        # não é lido daqui.
+        conteudo = caminho.read_text(encoding="utf-8-sig", errors="replace")
+    except PermissionError as e:
+        raise RevisaoInvalida(f"{caminho}: sem acesso; feche o arquivo no Excel") from e
+    separador = ";" if ";" in conteudo.partition("\n")[0] else ","
+    leitor = csv.reader(io.StringIO(conteudo, newline=""), delimiter=separador)
+    if next(leitor, None) != COLUNAS_REVISAO:
+        raise RevisaoInvalida(
+            f"{caminho}: cabeçalho diferente de {', '.join(COLUNAS_REVISAO)}; "
+            "salve como CSV UTF-8, sem mudar as colunas"
+        )
+    chaves = COLUNAS_REVISAO[:5]
+    esperadas = {tuple(str(item[c]) for c in chaves) for item in itens}
+    vistas, notas = set(), {}
+    for linha in leitor:
+        if not any(linha):
+            continue
+        if len(linha) == len(COLUNAS_REVISAO) - 1:
+            linha.append("")  # o Excel pode omitir o separador final quando a nota está vazia
+        onde = f"{caminho}, linha {leitor.line_num}"
+        chave = tuple(linha[:5])
+        if len(linha) != len(COLUNAS_REVISAO) or chave not in esperadas:
+            raise RevisaoInvalida(f"{onde}: não corresponde a um item do manifesto")
+        if chave in vistas:
+            raise RevisaoInvalida(f"{onde}: item duplicado")
+        vistas.add(chave)
+        nota = linha[6].strip()
+        if not nota:
+            continue
+        if not re.fullmatch(r"[0-3]([.,]0+)?", nota):
+            raise RevisaoInvalida(f"{onde}: nota {nota!r} inválida; use 0, 1, 2, 3 ou deixe vazia")
+        notas[chave[1], chave[4]] = int(nota[0])
+    if faltam := len(esperadas) - len(vistas):
+        raise RevisaoInvalida(f"{caminho}: faltam {faltam} itens do manifesto")
+    return notas
+
+
+def _preparar_revisao(
+    conn: Connection, rankings: dict[tuple, dict[str, list]], consultas: Sequence, qrels
+) -> Revisao:
+    """Revisão manual do par com menor Judged@10, criada ou retomada; não grava nada.
+
+    `revisao_id` depende só do par escolhido, e não dos outros avaliados na mesma rodada: incluir
+    um modelo que não mude o par conserva as notas.
+    """
+    julgados = set(zip(qrels.consulta_id, qrels.documento_id, strict=True))
+    modo, modelo = _pior_par(rankings, julgados)
+    sorteio, amostra = random.Random(SEMENTE), []
+    for grupo, n in AMOSTRA.items():
+        ids = sorted(c.id for c in consultas if c.grupo == grupo)
+        if len(ids) < n:
+            raise RevisaoInvalida(f"revisão: {grupo} tem {len(ids)} consultas, precisa de {n}")
+        amostra += [{"consulta_id": id_, "grupo": grupo} for id_ in sorteio.sample(ids, n)]
+    textos = {c.id: c.texto for c in consultas}
+    for a in amostra:
+        a["texto"] = textos[a["consulta_id"]]  # o CSV não tem a pergunta: quem anota a lê aqui
+        lista = rankings[modo, modelo][a["consulta_id"]]
+        a["ranking"] = [r.documento_id for r in lista[:10]]
+    manifesto = {
+        "modo": modo,
+        "modelo": modelo,
+        "identidade_modelo": None if modelo == "-" else embeddings.identidade_atual(modelo),
+        "parametros": _parametros(conn, modo, modelo),
+        "corpus": {
+            "documentos": _hash_tabela(conn, "SELECT id, enunciado, excerto FROM documento"),
+            "consultas": _hash_tabela(conn, "SELECT id, grupo, texto FROM consulta"),
+        },
+        "qrels": _hash_tabela(conn, "SELECT consulta_id, documento_id, nota FROM qrel"),
+        "semente": SEMENTE,
+        "amostra": amostra,
+    }
+    # Prefixo "r": um id só de dígitos, ou como 12e45, viraria número no Excel.
+    revisao_id = "r" + _hash_json(manifesto)[:16]
+    manifesto = {"revisao_id": revisao_id} | manifesto
+
+    enunciados = dict(conn.execute(text("SELECT id, enunciado FROM documento")).all())
+    itens = [
+        {
+            "revisao_id": revisao_id,
+            "consulta_id": a["consulta_id"],
+            "grupo": a["grupo"],
+            "posicao": posicao,
+            "documento_id": doc,
+            "enunciado": enunciados[doc],
+            "nota_manual": "",
+        }
+        for a in amostra
+        for posicao, doc in enumerate(a["ranking"], 1)
+        if (a["consulta_id"], doc) not in julgados
+    ]
+    pasta = config.DATA_DIR / "revisoes" / "julgados" / revisao_id
+    caminho = pasta / "revisao_julgados.csv"
+    if caminho.exists():
+        csv_novo, notas = None, _ler_notas(caminho, itens)
+    else:
+        # ";" e BOM: é o que o Excel em português abre em colunas e com os acentos certos.
+        csv_novo = "\ufeff" + pd.DataFrame(itens, columns=COLUNAS_REVISAO).to_csv(
+            sep=";", index=False, lineterminator="\n"
+        )
+        notas = {}
+    com_itens = {i["consulta_id"] for i in itens}
+    pendentes = {
+        i["consulta_id"] for i in itens if (i["consulta_id"], i["documento_id"]) not in notas
+    }
+    percentual = (
+        f"{100 * sum(n > 0 for n in notas.values()) / len(notas):.1f}%" if notas else "indefinido"
+    )
+    aviso = (
+        f"revisao {revisao_id} ({modo} {modelo}): consultas sorteadas: {len(amostra)}; "
+        f"consultas com itens: {len(com_itens)}; "
+        f"consultas avaliadas (sem item pendente): {len(com_itens - pendentes)}; "
+        f"itens pendentes: {len(itens) - len(notas)}; itens avaliados: {len(notas)}; "
+        f"notas positivas: {percentual}"
+    )
+    return Revisao(pasta, manifesto, csv_novo, aviso)
+
+
+def _gravar_revisao(revisao: Revisao) -> None:
+    revisao.pasta.mkdir(parents=True, exist_ok=True)
+    manifesto = json.dumps(revisao.manifesto, ensure_ascii=False, indent=2) + "\n"
+    (revisao.pasta / "manifesto.json").write_text(manifesto, encoding="utf-8", newline="\n")
+    caminho = revisao.pasta / "revisao_julgados.csv"
+    if revisao.csv_novo is not None:
+        # Troca atômica: um CSV pela metade seria recusado nas execuções seguintes.
+        parcial = caminho.with_suffix(".part")
+        parcial.write_text(revisao.csv_novo, encoding="utf-8", newline="\n")
+        os.replace(parcial, caminho)
+    print(f"avaliar: {revisao.aviso}\navaliar: preencha nota_manual (0 a 3) em {caminho}")
+
+
 def avaliar(
     configs: Sequence[tuple[str, str]] | None = None,
     modelos: Iterable[str] | None = None,
     hnsw: bool = False,
     relogio: Callable[[], float] = time.perf_counter,
+    revisao: bool = False,
 ) -> pd.DataFrame:
     """Roda as consultas do gabarito com k=10 e grava os relatórios em data/resultados/.
 
@@ -296,6 +511,10 @@ def avaliar(
     Com `hnsw`, mede antes o recall do índice de cada modelo da grade contra a busca exata, grava
     hnsw_recall.csv e imprime o ef_search escolhido por modelo. A grade base continua com o
     `modelos.EF_SEARCH` atual, que não é alterado. RecallInvalido se a medição não vale.
+
+    Com `revisao`, cria ou retoma em data/revisoes/julgados/ a revisão manual do par com menor
+    Judged@10 e põe as contagens em avisos.txt. RevisaoInvalida, sem gravar nada, se o CSV anotado
+    tem duplicatas, notas inválidas ou linhas que não batem com a revisão.
     """
     artigo = _ler_artigo()  # antes de medir: um arquivo inválido falha cedo
     eng = db.engine()
@@ -329,6 +548,10 @@ def avaliar(
                 print(f"avaliar: {modo} {modelo} ({len(consultas)} consultas)")
                 buscar = _buscador(conn, modo, modelo)
                 medidas[modo, modelo] = _medir(buscar, consultas, relogio)
+            revisado = None
+            if revisao:
+                rankings_por_par = {par: rankings for par, (rankings, _) in medidas.items()}
+                revisado = _preparar_revisao(conn, rankings_por_par, consultas, qrels)
     finally:
         eng.dispose()
 
@@ -352,6 +575,8 @@ def avaliar(
         for slug, (ef, atingiu) in escolhas.items()
         if not atingiu
     ]
+    if revisado:
+        avisos.append(revisado.aviso)
 
     saidas = {
         # Média sem consulta elegível (NaN) vira célula vazia; separador decimal ".".
@@ -366,6 +591,8 @@ def avaliar(
         saidas["hnsw_recall.csv"] = (
             pd.DataFrame(recalls).round(casas).to_csv(index=False, lineterminator="\n")
         )
+    if revisado:
+        _gravar_revisao(revisado)
     pasta = config.pasta_resultados()
     for nome, conteudo in saidas.items():
         (pasta / nome).write_text(conteudo, encoding="utf-8", newline="\n")

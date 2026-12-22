@@ -6,9 +6,22 @@
 # Dados do JurisTCU e caches (baixados por script, nunca versionados)
 data/
 *.csv
-!results/*.csv
 !tests/fixtures/**/*.csv
 *.parquet
+
+# Só agregados revisados são publicados (AD-007): todo arquivo novo em results/ entra nesta lista;
+# revisao_julgados.csv, rag_revisao.csv e rag_respostas.jsonl nunca entram
+results/*
+!results/artigo.csv
+!results/avisos.txt
+!results/comparacao.md
+!results/hnsw_recall.csv
+!results/jina_uso.json
+!results/latencia.csv
+!results/metricas.csv
+!results/truncamento_bge-m3.csv
+!results/truncamento_e5-base.csv
+!results/truncamento_jina.csv
 
 # Python
 __pycache__/
