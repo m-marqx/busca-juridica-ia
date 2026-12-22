@@ -225,14 +225,14 @@ T8 ──→ T9 ──→ T10
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Mini-corpus + LLM falso: JSONL em `data/revisoes/rag/` e métricas em `data/resultados/` com os campos da spec. Rodar duas vezes sem alterar o diretório de publicação
-- [ ] 429 na 3ª pergunta → 2 linhas gravadas, exit 2 e mensagem da spec; timeout/503 → exit 1 e mensagem de indisponibilidade; nenhuma falha chama o reserva
-- [ ] Mesma configuração retoma da 3ª pergunta, sem duplicar linhas; linha JSONL final interrompida é descartada sem perder as completas; métricas finais só após concluir o conjunto
-- [ ] Alterar max_tokens, raciocínio, prompt/contexto, recuperação, gabarito ou slug produz outro execucao_id; registros antigos não são tratados como respostas dessa execução
-- [ ] `--modelo-llm fallback` usa exclusivamente o slug do reserva; modelo efetivo diferente do alvo é rejeitado; recusa sem LLM continua na execução do alvo
-- [ ] Intervalo por tentativa verificado no cliente; avaliação não adiciona outro sleep; reexecutar a mesma execução completa atualiza uma linha de métricas, sem duplicá-la
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 5 tests pass
+- [x] Mini-corpus + LLM falso: JSONL em `data/revisoes/rag/` e métricas em `data/resultados/` com os campos da spec. Rodar duas vezes sem alterar o diretório de publicação
+- [x] 429 na 3ª pergunta → 2 linhas gravadas, exit 2 e mensagem da spec; timeout/503 → exit 1 e mensagem de indisponibilidade; nenhuma falha chama o reserva
+- [x] Mesma configuração retoma da 3ª pergunta, sem duplicar linhas; linha JSONL final interrompida é descartada sem perder as completas; métricas finais só após concluir o conjunto
+- [x] Alterar max_tokens, raciocínio, prompt/contexto, recuperação, gabarito ou slug produz outro execucao_id; registros antigos não são tratados como respostas dessa execução
+- [x] `--modelo-llm fallback` usa exclusivamente o slug do reserva; modelo efetivo diferente do alvo é rejeitado; recusa sem LLM continua na execução do alvo
+- [x] Intervalo por tentativa verificado no cliente; avaliação não adiciona outro sleep; reexecutar a mesma execução completa atualiza uma linha de métricas, sem duplicá-la
+- [x] Gate check passes: full
+- [x] Test count: ≥ 5 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(cli): avaliar-rag with resume and rate limiting`
