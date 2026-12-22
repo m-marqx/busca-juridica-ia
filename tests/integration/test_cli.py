@@ -110,4 +110,7 @@ def test_ingerir_sem_database_url(mini, monkeypatch, capsys):
 
 def test_modelo_desconhecido(mini, capsys):
     assert main(["embeddar", "--modelo", "nao-existe"]) == 1
-    assert capsys.readouterr().err == "modelo desconhecido: 'nao-existe'; válidos: e5-base\n"
+    assert (
+        capsys.readouterr().err
+        == "modelo desconhecido: 'nao-existe'; válidos: bge-m3, e5-base, jina\n"
+    )

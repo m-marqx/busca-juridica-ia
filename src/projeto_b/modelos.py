@@ -1,5 +1,6 @@
 """Registro dos modelos de embedding: única fonte de slugs válidos (AD-003)."""
 
+import os
 import re
 from typing import NamedTuple
 
@@ -7,12 +8,12 @@ from typing import NamedTuple
 class ModeloEmb(NamedTuple):
     slug: str
     provedor: str
-    hf_id: str
-    revisao: str
+    hf_id: str | None  # None em provedor remoto: ver modelo_id
+    revisao: str | None
     prefixo_consulta: str
     prefixo_trecho: str
-    dim: int
-    max_tokens: int
+    dim: int | None
+    max_tokens: int | None
 
 
 MODELOS: dict[str, ModeloEmb] = {
@@ -26,7 +27,38 @@ MODELOS: dict[str, ModeloEmb] = {
         dim=768,
         max_tokens=512,
     ),
+    "bge-m3": ModeloEmb(
+        slug="bge-m3",
+        provedor="local",
+        hf_id="BAAI/bge-m3",
+        revisao="5617a9f61b028005a4858fdac845db406aefb181",
+        prefixo_consulta="",
+        prefixo_trecho="",
+        dim=1024,
+        max_tokens=8192,
+    ),
+    # A API da Jina define a dimensão no retorno e não expõe a revisão dos pesos.
+    "jina": ModeloEmb(
+        slug="jina",
+        provedor="jina",
+        hf_id=None,
+        revisao=None,
+        prefixo_consulta="",
+        prefixo_trecho="",
+        dim=None,
+        max_tokens=None,
+    ),
 }
+
+
+def modelo_id(slug: str) -> str:
+    """hf_id dos modelos locais; na Jina, o JINA_MODEL do ambiente no momento da chamada."""
+    if slug != "jina":
+        return MODELOS[slug].hf_id
+    modelo = os.environ.get("JINA_MODEL")
+    if not modelo:
+        raise RuntimeError("JINA_MODEL não definida")
+    return modelo
 
 
 def tabela(slug: str) -> str:
