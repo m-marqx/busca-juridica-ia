@@ -129,12 +129,12 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 **Tools**: MCP: Context7 (sentence-transformers CrossEncoder) · Skill: NONE
 
 **Done when**:
-- [ ] Cross-encoder falso com scores conhecidos recebe no máximo 50 documentos. Empate usa documento_id crescente e o corte final ocorre após pontuação
-- [ ] Lista com 7 documentos → reordena os 7; lista vazia não carrega o modelo
-- [ ] O par enviado tem a consulta e o texto com enunciado e até 300 palavras do excerto; o prompt do RAG não muda
-- [ ] Falha ao carregar o modelo → `RerankIndisponivel`
-- [ ] Gate check passes: quick
-- [ ] Test count: ≥ 3 tests pass
+- [x] Cross-encoder falso com scores conhecidos recebe no máximo 50 documentos. Empate usa documento_id crescente e o corte final ocorre após pontuação
+- [x] Lista com 7 documentos → reordena os 7; lista vazia não carrega o modelo
+- [x] O par enviado tem a consulta e o texto com enunciado e até 300 palavras do excerto; o prompt do RAG não muda
+- [x] Falha ao carregar o modelo → `RerankIndisponivel`
+- [x] Gate check passes: quick
+- [x] Test count: ≥ 3 tests pass
 
 **Tests**: unit · **Gate**: quick
 **Commit**: `feat(rerank): cross-encoder reranking of top 50`
