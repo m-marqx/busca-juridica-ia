@@ -155,8 +155,8 @@
   - **Banco.** Os três modelos estão carregados no Compose do projeto `01-fundacao-impl-7e5f77`, porta 5433. Não reingerir: mudar o corpus ou a ordem da busca separa as notas das revisões. `data/revisoes/` não acompanha um worktree novo.
 - **Não verificado**: API real da Jina pela rota HTTP e instalação em um host Linux fora do CI.
 - **In-progress** (file:line): none
-- **Next step**: PR de `claude/04-api-entrega-ae4a0b` para `main`, quando o usuário pedir. Depois, a feature 05-opcionais, se ele quiser.
+- **Next step**: revisar e mesclar o PR de `feat/04-api-entrega` para `main`. Depois, a feature 05-opcionais, se ele quiser.
 - **Pendente do usuário**: escolher uma licença para o código; o repositório não tem `LICENSE`.
 - **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env` fora do Compose). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo nesse banco.
 - **Uncommitted files**: none
-- **Branch**: `claude/04-api-entrega-ae4a0b`, no remoto, a partir de `main`. O [PR #2](https://github.com/m-marqx/projeto-b-juristcu/pull/2) levou as features 01, 02 e 03 para `main` por rebase: 69 ids curtos de commit citados nos documentos não estão no histórico de `main` e são encontrados por esse PR.
+- **Branch**: `feat/04-api-entrega`, no remoto, a partir de `main`. O [PR #2](https://github.com/m-marqx/projeto-b-juristcu/pull/2) levou as features 01, 02 e 03 para `main` por rebase: 69 ids curtos de commit citados nos documentos não estão no histórico de `main` e são encontrados por esse PR.
