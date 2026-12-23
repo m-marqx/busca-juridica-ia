@@ -345,6 +345,25 @@ test.describe("erros", () => {
     await expect(alertas(page)).toHaveText([k]);
   });
 
+  test("422 em lista: todos os itens aparecem, no mesmo campo ou sem campo", async ({ page }) => {
+    await interceptarBusca(
+      page,
+      comErro(422, [
+        { loc: ["query", "ano_de"], msg: "primeira do campo" },
+        { loc: ["query", "ano_de"], msg: "segunda do campo" },
+        { loc: ["query", "k"], msg: "primeira geral" },
+        { loc: ["query"], msg: "segunda geral" },
+      ]),
+    );
+    await abrir(page, "/");
+    await enviar(page);
+    await esperarErroNoCampo(
+      page.getByLabel("Ano inicial"),
+      "primeira do campo; segunda do campo",
+    );
+    await expect(alertas(page)).toHaveText(["primeira geral", "segunda geral"]);
+  });
+
   for (const [campo, rotulo] of [
     ["modo", "Modo"],
     ["modelo", "Modelo"],
