@@ -23,6 +23,7 @@ Filtros por área, tema e ano; reranqueamento dos 50 primeiros com cross-encoder
 
 - Interface chama só a API, sem Drizzle; serviço `web` em perfil separado do Compose.
 - Cross-encoder leve como padrão.
+- Alinhamento de 2026-12-22 ao AD-011 e ao AD-013: a busca padrão é a densa com bge-m3. `rerank=true` sem `modo=hibrida` explícito responde 422, e a interface começa com o rerank desabilitado. A comparação de rerank continua no e5-base, como o RF15 pede.
 - Revisão de 2026-12-21: consultas densas com filtros usam busca exata sobre os documentos elegíveis antes do corte em k; HNSW permanece no caminho sem filtros. Isso elimina resultados vazios causados por filtrar um top-N global (AD-008).
 - A lista filtrada define os índices de citação e os destinos de cada link. O reranqueamento atua sobre os primeiros 50 candidatos da fusão antes do corte em k, somente no modo híbrido. A comparação de latência por grupo fica separada da medição global.
 
@@ -34,10 +35,11 @@ Filtros por área, tema e ano; reranqueamento dos 50 primeiros com cross-encoder
 
 ## Specific References
 
-- A consulta HNSW sem filtros permanece no design da feature 01. Para filtros, o design desta feature usa conjunto elegível materializado, distância exata e agregação por documento antes de LIMIT.
+- A consulta HNSW sem filtros permanece no design da feature 01. Para filtros, o design desta feature usa distância exata sobre todos os elegíveis e agregação por documento antes de LIMIT.
 
 ---
 
 ## Deferred Ideas
 
 - Página de detalhe do acórdão com link para a pesquisa oficial do TCU.
+- Rerank na GPU.
