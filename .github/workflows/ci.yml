@@ -51,9 +51,33 @@ jobs:
       - run: uv sync --locked
       - run: uv run pytest -q
 
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # Mesma versão exata do web/Dockerfile.
+          node-version: 22.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      # Os três motores: um defeito de rolagem só apareceu no Firefox.
+      - run: npx playwright install --with-deps --only-shell
+      - run: npx playwright test
+
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # Vale para todo comando do Compose abaixo: constrói e sobe também a interface.
+      COMPOSE_PROFILES: ui
     steps:
       - uses: actions/checkout@v7
       # Sem isto, a pré-carga baixaria 2,3 GB de pesos do bge-m3. O Compose lê este arquivo sozinho.
@@ -70,6 +94,8 @@ jobs:
       - run: docker compose up -d --wait --wait-timeout 180
       - name: /saude responde 200
         run: curl -fsS http://localhost:8000/saude
+      - name: A interface responde 200
+        run: curl -fsS -o /dev/null http://localhost:3000
       - name: /buscar responde 503 antes da ingestão
         run: |
           codigo=$(curl -sS -o resposta.json -w '%{http_code}' 'http://localhost:8000/buscar?q=dispensa')
