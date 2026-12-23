@@ -40,6 +40,13 @@ def test_dados_so_do_g1_ordenados_e_com_as_referencias():
     assert referencias == {"BM25 do artigo": 27.5, "OpenAI.large do artigo": 47.3}
 
 
+def test_hibrida_com_rerank_tem_nome_legivel(tabela):
+    tabela.loc[tabela.modo == "hibrida", ["modo", "modelo"]] = ["hibrida+rerank", "e5-base"]
+    tabela.to_csv(METRICAS, index=False)
+
+    assert ("Híbrida com rerank, e5-base", 19.3) in grafico.dados_g1(METRICAS)[0]
+
+
 def test_figura_mostra_as_referencias_e_os_valores():
     eixo = grafico._desenhar(*grafico.dados_g1(METRICAS)).axes[0]
 

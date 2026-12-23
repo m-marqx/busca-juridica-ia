@@ -9,6 +9,7 @@ import numpy as np
 from sqlalchemy import Connection, Row, text
 
 from projeto_b import db, embeddings, modelos
+from projeto_b.rerank import N_DOCUMENTOS, reordenar
 
 SQL_LEXICAL = Path(__file__).resolve().parents[2] / "sql" / "busca_lexical.sql"
 SQL_DENSA = Path(__file__).resolve().parents[2] / "sql" / "busca_densa.sql"
@@ -165,8 +166,13 @@ def hibrida(
     k_rrf: int = 60,
     dispositivo: str = "cpu",
     filtros: Filtros | None = None,
+    rerank: bool = False,
 ) -> list[Resultado]:
-    """Funde os `n_lex` primeiros da lexical e os `n_densa` primeiros da densa por RRF (AD-005)."""
+    """Funde os `n_lex` primeiros da lexical e os `n_densa` primeiros da densa por RRF (AD-005).
+
+    Com `rerank`, um cross-encoder, sempre na CPU, reordena os 50 primeiros da fusão antes do corte
+    em `k`: o score passa a ser o dele, e os documentos seguintes não são devolvidos.
+    """
     if not 0 <= k <= min(n_lex, n_densa):  # k negativo cortaria o fim da lista em silêncio
         raise ValueError(f"k={k} deve estar entre 0 e min(n_lex={n_lex}, n_densa={n_densa})")
     listas = [
@@ -174,4 +180,9 @@ def hibrida(
         densa(conn, consulta, modelo, n_densa, dispositivo=dispositivo, filtros=filtros),
     ]
     fundida = rrf([[r.documento_id for r in lista] for lista in listas], k_rrf)
+    if rerank and fundida:
+        ids = [id_ for id_, _ in fundida[:N_DOCUMENTOS]]
+        sql = "SELECT id, enunciado, excerto FROM documento WHERE id = ANY(:ids)"
+        docs = {doc.id: doc for doc in conn.execute(text(sql), {"ids": ids})}
+        fundida = reordenar(consulta, [docs[id_] for id_ in ids], k)
     return [Resultado(id_, score, i) for i, (id_, score) in enumerate(fundida[:k], start=1)]

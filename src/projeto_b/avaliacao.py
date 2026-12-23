@@ -22,7 +22,7 @@ import pandas as pd
 from ir_measures import RR, Judged, P, R, nDCG
 from sqlalchemy import Connection, text
 
-from projeto_b import bm25, busca, config, db, embeddings, jina
+from projeto_b import bm25, busca, config, db, embeddings, jina, rerank
 from projeto_b.modelos import EF_SEARCH, MODELOS, modelo_id
 from projeto_b.modelos import tabela as tabela_emb
 
@@ -32,6 +32,9 @@ RECALL_ALVO = 0.95
 SEM_ARTIGO = "results/artigo.csv não encontrado; comparacao.md só com as linhas do projeto"
 SEMENTE = 42  # sorteio das consultas da revisão manual
 AMOSTRA = {"G1": 7, "G2": 7, "G3": 6}  # consultas sorteadas por grupo
+GRUPOS = ("G1", "G2", "G3")
+# Os dois lados da comparação de `avaliar --rerank` (RF15), como (modo, modelo).
+SEM_RERANK, COM_RERANK = ("hibrida", "e5-base"), ("hibrida+rerank", "e5-base")
 COLUNAS_REVISAO = [
     "revisao_id",
     "consulta_id",
@@ -59,6 +62,10 @@ class RecallInvalido(Exception):
 
 class RevisaoInvalida(Exception):
     """A revisão manual não pode ser criada, ou o CSV anotado não pode ser lido com segurança."""
+
+
+class RerankInvalido(Exception):
+    """A híbrida com e sem rerank não pode ser comparada grupo a grupo nas mesmas consultas."""
 
 
 class Revisao(NamedTuple):
@@ -186,6 +193,8 @@ def _buscador(conn: Connection, modo: str, modelo: str) -> Callable[[str], list[
         return lambda consulta: busca.densa(conn, consulta, modelo, k=10)
     if modo == "hibrida":
         return lambda consulta: busca.hibrida(conn, consulta, modelo, k=10)
+    if modo == "hibrida+rerank":
+        return lambda consulta: busca.hibrida(conn, consulta, modelo, k=10, rerank=True)
     raise ValueError(f"modo desconhecido: {modo!r}")
 
 
@@ -310,6 +319,58 @@ def _comparacao(tabela: pd.DataFrame, artigo: pd.DataFrame | None) -> str:
     return "\n\n".join(["# nDCG@10 por grupo: projeto e artigo", *notas, corpo]) + "\n"
 
 
+def _preparar_rerank(configs: Sequence[tuple[str, str]], consultas: Sequence) -> None:
+    """Falha antes de medir se a comparação não puder ser feita; deixa o cross-encoder carregado."""
+    if SEM_RERANK not in configs:
+        raise RerankInvalido(
+            "--rerank exige o modelo e5-base na rodada: inclua-o em --modelos e confira se está "
+            "ingerido no banco"
+        )
+    if faltam := [g for g in GRUPOS if g not in {c.grupo for c in consultas}]:
+        raise RerankInvalido(f"--rerank: nenhuma consulta no banco para {', '.join(faltam)}")
+    rerank._modelo()
+
+
+def _latencia_por_grupo(medidas: Mapping[tuple, tuple], consultas: Sequence) -> pd.DataFrame:
+    """latencia_por_grupo.csv: os mesmos tempos de latencia.csv, separados por grupo."""
+    linhas = []
+    for modo, modelo in (SEM_RERANK, COM_RERANK):
+        rankings, tempos_ms = medidas[modo, modelo]
+        if list(rankings) != [c.id for c in consultas]:
+            raise RerankInvalido(
+                f"--rerank: {modo} {modelo} não foi medido nas mesmas consultas da rodada; "
+                "nada foi gravado"
+            )
+        for grupo in GRUPOS:
+            do_grupo = [t for c, t in zip(consultas, tempos_ms, strict=True) if c.grupo == grupo]
+            linhas.append({"modo": modo, "modelo": modelo, "grupo": grupo} | latencia(do_grupo))
+    return pd.DataFrame(linhas).round(2)
+
+
+def _secao_rerank(tabela: pd.DataFrame, por_grupo: pd.DataFrame) -> str:
+    """Seção de comparacao.md com as diferenças por grupo, com o sinal."""
+    chave = ["modo", "modelo", "grupo"]
+    ndcg = tabela.set_index(chave)["nDCG@10"]
+    p95 = por_grupo.set_index(chave)["p95_ms"]
+
+    # Entre os valores já arredondados: é a conta que o leitor refaz com os arquivos publicados.
+    def diferenca(valores: pd.Series, grupo: str) -> float:
+        return valores[*COM_RERANK, grupo] - valores[*SEM_RERANK, grupo]
+
+    linhas = [f"| {g} | {diferenca(ndcg, g):+.1f} | {diferenca(p95, g):+.2f} |\n" for g in GRUPOS]
+    return (
+        "\n## Efeito do rerank por grupo\n\n"
+        "Híbrida com rerank menos híbrida sem rerank, com o mesmo modelo e as mesmas consultas. "
+        "No nDCG@10 × 100, positivo é ganho e negativo é perda; no p95, positivo é busca mais "
+        "lenta e negativo é mais rápida.\n\n"
+        "Diferenças entre os valores arredondados de `metricas.csv` e entre os p95 de cada modo em "
+        "`latencia_por_grupo.csv`.\n\n"
+        "Os números são do `e5-base`. O padrão da API é outro: a busca densa com `bge-m3`, sem "
+        "rerank.\n\n"
+        "| grupo | diferença de nDCG@10 | diferença de p95 (ms) |\n| --- | ---: | ---: |\n"
+    ) + "".join(linhas)
+
+
 def _pior_par(rankings: dict[tuple, dict[str, list]], julgados: set[tuple]) -> tuple[str, str]:
     """Par (modo, modelo) de menor Judged@10 médio; empate pela ordem alfabética do par."""
 
@@ -341,7 +402,7 @@ def _parametros(conn: Connection, modo: str, modelo: str) -> dict:
         return {
             p.name: p.default
             for p in parametros
-            if p.default is not p.empty and p.name not in ("dispositivo", "filtros")
+            if p.default is not p.empty and p.name not in ("dispositivo", "filtros", "rerank")
         }
 
     if modo == "lexical":
@@ -503,6 +564,7 @@ def avaliar(
     hnsw: bool = False,
     relogio: Callable[[], float] = time.perf_counter,
     revisao: bool = False,
+    rerank: bool = False,
 ) -> pd.DataFrame:
     """Roda as consultas do gabarito com k=10 e grava os relatórios em data/resultados/.
 
@@ -520,6 +582,12 @@ def avaliar(
     Com `revisao`, cria ou retoma em data/revisoes/julgados/ a revisão manual do par com menor
     Judged@10 e põe as contagens em avisos.txt. RevisaoInvalida, sem gravar nada, se o CSV anotado
     tem duplicatas, notas inválidas ou linhas que não batem com a revisão.
+
+    Com `rerank`, mede também a híbrida com rerank do e5-base, depois da grade base, grava
+    latencia_por_grupo.csv e acrescenta a comparacao.md as diferenças por grupo. O par da revisão
+    manual continua saindo só da grade base. RerankInvalido ou RerankIndisponivel, antes de medir,
+    se faltar o e5-base, um grupo ou o cross-encoder; RerankInvalido, sem gravar nada, se os dois
+    modos não tiverem as mesmas consultas.
     """
     artigo = _ler_artigo()  # antes de medir: um arquivo inválido falha cedo
     eng = db.engine()
@@ -536,6 +604,9 @@ def avaliar(
                 text("SELECT id, grupo, texto FROM consulta ORDER BY grupo, id")
             ).all()
             qrels = pd.read_sql(text("SELECT consulta_id, documento_id, nota FROM qrel"), conn)
+            if rerank:
+                _preparar_rerank(configs, consultas)
+                configs = [*configs, COM_RERANK]
             recalls, escolhas = [], {}  # escolhas: modelo -> (ef_search, atingiu o alvo)
             if hnsw:  # antes da grade base: um plano errado falha cedo
                 slugs = list(dict.fromkeys(modelo for _, modelo in configs if modelo != "-"))
@@ -553,9 +624,13 @@ def avaliar(
                 print(f"avaliar: {modo} {modelo} ({len(consultas)} consultas)")
                 buscar = _buscador(conn, modo, modelo)
                 medidas[modo, modelo] = _medir(buscar, consultas, relogio)
+            if rerank:
+                por_grupo = _latencia_por_grupo(medidas, consultas)
             revisado = None
             if revisao:
-                rankings_por_par = {par: rankings for par, (rankings, _) in medidas.items()}
+                rankings_por_par = {
+                    par: rankings for par, (rankings, _) in medidas.items() if par != COM_RERANK
+                }
                 revisado = _preparar_revisao(conn, rankings_por_par, consultas, qrels)
     finally:
         eng.dispose()
@@ -590,6 +665,9 @@ def avaliar(
         "comparacao.md": _comparacao(tabela, artigo),
         "avisos.txt": "".join(f"{aviso}\n" for aviso in avisos),
     }
+    if rerank:
+        saidas["latencia_por_grupo.csv"] = por_grupo.to_csv(index=False, lineterminator="\n")
+        saidas["comparacao.md"] += _secao_rerank(tabela, por_grupo)
     if hnsw:
         # 6 casas: com 150 consultas e 300 trechos, o menor passo da média é 0,000022.
         casas = {"recall_medio": 6, "recall_min": 6, "p95_ms_indice": 2, "p95_ms_exata": 2}

@@ -152,14 +152,14 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] Testar o caminho completo com k=1, filtros e 51 elegíveis. O falso cross-encoder recebe exatamente os primeiros 50 do RRF filtrado, o 50º vence, o 51º fica fora. Confirmar também lista com menos de 50 e lista vazia
-- [ ] `modo=hibrida` explícito aceita rerank. Lexical, densa ou modo omitido com rerank=true → 422 com o texto da spec, sem carregar o modelo. Resposta traz o indicador efetivo e padrão false
-- [ ] `avaliar` sem opção reproduz a grade base sem carregar o modelo. Com `--rerank` há três linhas adicionais em métricas e uma em latência global. Conferir seis chaves no relatório por grupo com n de cada fixture
-- [ ] Tempos sintéticos distintos por grupo comprovam os três deltas de p95 e nDCG@10, inclusive negativos. Consultas desencontradas ou grupo ausente impedem publicação. `--rerank` sem o e5-base falha antes de medir
-- [ ] Cross-encoder indisponível → 503 `modelo de rerank indisponível` só com `rerank=true`
-- [ ] `revisao_id` e `execucao_id` não mudam
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 4 tests pass
+- [x] Testar o caminho completo com k=1, filtros e 51 elegíveis. O falso cross-encoder recebe exatamente os primeiros 50 do RRF filtrado, o 50º vence, o 51º fica fora. Confirmar também lista com menos de 50 e lista vazia
+- [x] `modo=hibrida` explícito aceita rerank. Lexical, densa ou modo omitido com rerank=true → 422 com o texto da spec, sem carregar o modelo. Resposta traz o indicador efetivo e padrão false
+- [x] `avaliar` sem opção reproduz a grade base sem carregar o modelo. Com `--rerank` há três linhas adicionais em métricas e uma em latência global. Conferir seis chaves no relatório por grupo com n de cada fixture
+- [x] Tempos sintéticos distintos por grupo comprovam os três deltas de p95 e nDCG@10, inclusive negativos. Consultas desencontradas ou grupo ausente impedem publicação. `--rerank` sem o e5-base falha antes de medir
+- [x] Cross-encoder indisponível → 503 `modelo de rerank indisponível` só com `rerank=true`
+- [x] `revisao_id` e `execucao_id` não mudam
+- [x] Gate check passes: full
+- [x] Test count: ≥ 4 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(busca): optional rerank mode in API and evaluation`
