@@ -435,6 +435,10 @@ def test_openapi_descreve_parametros_limites_e_erros(cliente_api):
         "modo": False,
         "modelo": False,
         "k": False,
+        "area": False,
+        "tema": False,
+        "ano_de": False,
+        "ano_ate": False,
     }
     q, k = parametros["q"]["schema"], parametros["k"]["schema"]
     assert (q["minLength"], q["maxLength"]) == (1, 500)

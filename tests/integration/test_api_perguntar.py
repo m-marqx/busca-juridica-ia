@@ -121,9 +121,9 @@ def test_conexao_volta_ao_pool_antes_do_llm(corpus_bge, cliente_api, cliente_fal
     pool, em_uso = api.app.state.engine.pool, []
     recuperar, chamar = rag.recuperar_documentos, llm._chamar
 
-    def recuperar_espiado(conn, *args):
+    def recuperar_espiado(conn, *args, **kwargs):
         em_uso.append((pool.checkedout(), conn.get_isolation_level()))
-        return recuperar(conn, *args)
+        return recuperar(conn, *args, **kwargs)
 
     def chamar_espiado(*args):
         em_uso.append(pool.checkedout())
@@ -319,7 +319,7 @@ def test_llm_sem_configuracao_da_503_sem_status(
 def test_openapi_descreve_perguntar_e_saude(cliente_api):
     esquema = cliente_api.get("/openapi.json").json()
     componentes, caminhos = esquema["components"]["schemas"], esquema["paths"]
-    assert set(caminhos) == {"/saude", "/buscar", "/perguntar"}
+    assert set(caminhos) == {"/saude", "/buscar", "/perguntar", "/filtros", "/modelos"}
 
     def conteudo(operacao, status):
         return operacao["responses"][status]["content"]["application/json"]

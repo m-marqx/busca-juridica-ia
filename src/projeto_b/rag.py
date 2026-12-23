@@ -134,7 +134,11 @@ def analisar_resposta(texto: str, docs: list[Documento]) -> Analise:
 
 
 def recuperar_documentos(
-    conn: Connection, pergunta: str, modelo_emb: str = "bge-m3", modo: str = "densa"
+    conn: Connection,
+    pergunta: str,
+    modelo_emb: str = "bge-m3",
+    modo: str = "densa",
+    filtros: busca.Filtros | None = None,
 ) -> list[Documento]:
     """Até K_DOCUMENTOS documentos, na ordem da busca, com a consulta na GPU quando possível.
 
@@ -145,7 +149,9 @@ def recuperar_documentos(
         raise ValueError(f"modo {modo!r} desconhecido; use um de {list(buscas)}")
     # A do autobegin ficaria aberta durante a chamada ao LLM, que pode passar de um minuto.
     with nullcontext() if conn.in_transaction() else conn.begin():
-        achados = buscas[modo](conn, pergunta, modelo_emb, k=K_DOCUMENTOS, dispositivo="cuda")
+        achados = buscas[modo](
+            conn, pergunta, modelo_emb, k=K_DOCUMENTOS, dispositivo="cuda", filtros=filtros
+        )
         linhas = conn.execute(text(SQL_DOCUMENTOS), {"ids": [r.documento_id for r in achados]})
         return [Documento(*linha) for linha in linhas]
 
@@ -159,15 +165,17 @@ def responder(
     permitir_fallback: bool = True,
     parametros: dict | None = None,
     documentos_preparados: list[Documento] | None = None,
+    filtros: busca.Filtros | None = None,
 ) -> RespostaRAG:
     """Resposta com citações [n] dos documentos recuperados, ou a recusa padrão.
 
     `documentos_preparados` substitui a busca, inclusive a lista vazia: a avaliação recupera antes,
-    para calcular a identidade da execução. Sem documentos, recusa sem chamar o LLM.
+    para calcular a identidade da execução. Nesse caso, `filtros` não tem efeito. Sem documentos,
+    recusa sem chamar o LLM.
     """
     docs = documentos_preparados
     if docs is None:
-        docs = recuperar_documentos(conn, pergunta, modelo_emb, modo)
+        docs = recuperar_documentos(conn, pergunta, modelo_emb, modo, filtros)
     if not docs:
         return RespostaRAG(
             pergunta=pergunta,
