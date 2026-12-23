@@ -8,7 +8,7 @@ import numpy as np
 import openai
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, create_engine, make_url, text
+from sqlalchemy import Connection, create_engine, event, make_url, text
 
 from projeto_b import api, config, dados, dispositivos, embeddings, ingestao, jina, llm, rerank
 from projeto_b import db as db_mod
@@ -49,12 +49,28 @@ def url_teste() -> str:
     return url_str
 
 
+@pytest.fixture(scope="session")
+def engine_teste(url_teste):
+    """Uma só para a sessão. Com uma conexão nova por teste e várias suítes de uma vez, o Windows
+    reusa uma porta local cedo demais, e a fixture falha com "Address already in use" (10048)."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("DATABASE_URL", url_teste)
+        eng = db_mod.engine()
+
+    @event.listens_for(eng, "checkout")
+    def _sem_ajustes(conexao, _registro, _proxy):
+        conexao.execute("RESET ALL")  # um SET confirmado num teste não passa para o seguinte
+        conexao.commit()
+
+    yield eng
+    eng.dispose()
+
+
 @pytest.fixture
-def db(url_teste, monkeypatch):
+def db(engine_teste, url_teste, monkeypatch):
     """Engine do banco de teste, vazio; DATABASE_URL aponta para ele durante o teste."""
     monkeypatch.setenv("DATABASE_URL", url_teste)
-    eng = db_mod.engine()
-    with eng.begin() as conn:
+    with engine_teste.begin() as conn:
         # Tabelas emb_* são apagadas (não truncadas): cada teste cria as suas com a dimensão certa.
         emb = conn.scalars(
             text(
@@ -68,8 +84,7 @@ def db(url_teste, monkeypatch):
         # Recriada, e não truncada: um teste a deixa com o layout anterior.
         conn.exec_driver_sql("DROP TABLE IF EXISTS modelo_emb")
         db_mod.criar_esquema(conn)
-    yield eng
-    eng.dispose()
+    return engine_teste
 
 
 @pytest.fixture
@@ -81,6 +96,7 @@ def sem_esquema(db):
     with db.begin() as conn:
         _apagar_esquema(conn)
         db_mod.criar_esquema(conn)
+    db.dispose()  # as conexões guardadas conhecem o tipo vector da extensão apagada
 
 
 def vetor_falso(texto: str, dim: int = 768) -> np.ndarray:
