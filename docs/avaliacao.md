@@ -83,7 +83,7 @@ O resultado e a origem das notas estão no [README](../README.md#rag).
 
 ## Observações sobre a latência e a Jina
 
-- **A latência da Jina depende da rede.** Ela inclui a chamada à API e as esperas das novas tentativas. O p95 da densa foi de 1,8 s em uma rodada e 9,2 s na publicada. As métricas da Jina também mudam um pouco entre execuções, porque a API não devolve vetores idênticos para o mesmo texto: até 0,2 ponto no nDCG@10 e 1,1 no MRR@10.
+- **A latência da Jina depende da rede.** Ela inclui a chamada à API e as esperas das novas tentativas. Por isso, o p95 publicado da densa, de 9,2 s, vale só para aquela rodada. As métricas da Jina também mudam um pouco entre execuções, porque a API não devolve vetores idênticos para o mesmo texto: até 0,2 ponto no nDCG@10 e 1,1 no MRR@10.
 - **A latência do índice HNSW quase não muda** entre `ef_search` 40 e 400.
 
 ## BM25 de referência
