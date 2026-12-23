@@ -58,7 +58,9 @@ export default function PaginaBusca() {
     const busca = new AbortController();
     emCurso.current = busca;
     setSituacao({ buscando: dados.has("rerank") ? "rerank" : "simples" });
-    estado.current?.scrollIntoView({ block: "nearest" }); // no celular ele fica abaixo da tela
+    // No celular ele fica abaixo da tela. No próximo quadro: logo depois de uma edição, o Firefox rola
+    // de volta ao campo e desfaria uma rolagem feita agora.
+    requestAnimationFrame(() => estado.current?.scrollIntoView({ block: "nearest" }));
     const { dados: resposta, erro } = await buscar(parametros, busca.signal);
     if (!busca.signal.aborted) setSituacao({ resposta, erro });
   }
