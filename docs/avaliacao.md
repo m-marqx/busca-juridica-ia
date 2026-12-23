@@ -38,7 +38,7 @@ uv run python scripts/medir_filtros.py
 - **Os números do rerank são do e5-base.** O padrão da API é outro: a busca densa com bge-m3, sem rerank.
 - **Uma rodada, uma máquina.** A medição é de 2026-12-22, na CPU do Intel Core i9-14900K da [seção de latência do README](../README.md#latência), sem outra carga pesada. As métricas da grade base saíram iguais às publicadas; a Jina não foi medida de novo.
 - **Compare os tempos em `latencia_por_grupo.csv`.** Ele traz a híbrida com e sem rerank na mesma rodada. Em `latencia.csv`, a linha `hibrida` vem de uma rodada anterior à da linha `hibrida+rerank`.
-- **O cache frio aumenta o p95 da densa.** Na rodada do rerank, o da densa sem filtros foi de 192 ms com e5-base e 341 ms com bge-m3, contra 41 e 85 ms na publicada. Duas passadas seguidas repetiram o efeito: 223 e 381 ms na primeira, 44 e 82 ms na segunda. A híbrida de cada modelo é medida depois da densa, já com o índice em cache.
+- **`avaliar` não controla o cache de arquivos do sistema.** Antes de medir cada modo, ele só faz 10 buscas de aquecimento, então o p95 pode mudar de uma rodada para outra. A híbrida de cada modelo é medida depois da densa, quando parte do índice já pode estar em cache.
 
 `scripts/medir_filtros.py` mede a busca densa com bge-m3, na CPU, com as mesmas 150 consultas e um filtro por vez. Ele grava `latencia_filtros.csv` em `data/resultados/` e roda só fora do contêiner, porque a imagem da API não traz `scripts/`. Com filtro, a busca é exata em todos os trechos elegíveis e não usa o HNSW, então o custo cresce com o número de documentos que o filtro aceita. Estes tempos não substituem os da busca sem filtros, em `latencia.csv`:
 
