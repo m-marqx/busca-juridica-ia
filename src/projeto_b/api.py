@@ -4,7 +4,8 @@ import logging
 import os
 import threading
 import time
-from contextlib import asynccontextmanager
+from collections.abc import Iterator
+from contextlib import asynccontextmanager, contextmanager
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -79,6 +80,24 @@ TextoConsulta = Annotated[
     ),
 ]
 
+# Sem strip nem tamanho mínimo: o valor é comparado como veio, e um desconhecido não acha nada.
+TextoFiltro = Annotated[str, Field(max_length=500, pattern=r"^[^\x00]*$")]
+Ano = Annotated[int, Field(ge=1, le=9999)]  # inteiro grande demais seria erro 500 no banco
+FiltroArea = Annotated[
+    TextoFiltro | None, Field(description="Só esta área, igual a um dos valores de `GET /filtros`.")
+]
+FiltroTema = Annotated[
+    TextoFiltro | None, Field(description="Só este tema, igual a um dos valores de `GET /filtros`.")
+]
+FiltroAnoDe = Annotated[
+    Ano | None,
+    Field(description="Primeiro ano do acórdão, inclusivo. Deixa fora os documentos sem ano."),
+]
+FiltroAnoAte = Annotated[
+    Ano | None,
+    Field(description="Último ano do acórdão, inclusivo. Deixa fora os documentos sem ano."),
+]
+
 
 class ResultadoBusca(BaseModel):
     posicao: int
@@ -105,12 +124,60 @@ class RespostaBusca(BaseModel):
 
 class Pergunta(BaseModel):
     model_config = ConfigDict(
-        extra="forbid", json_schema_extra={"examples": [{"pergunta": EXEMPLO_RESPOSTA["pergunta"]}]}
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {"pergunta": EXEMPLO_RESPOSTA["pergunta"]},
+                {
+                    "pergunta": EXEMPLO_RESPOSTA["pergunta"],
+                    "area": "Licitação",
+                    "tema": "Dispensa",
+                    "ano_de": 2019,
+                    "ano_ate": 2024,
+                },
+            ]
+        },
     )
 
     pergunta: TextoConsulta = Field(
         description="Texto da pergunta. O tamanho é contado sem os espaços das bordas."
     )
+    area: FiltroArea = None
+    tema: FiltroTema = None
+    ano_de: FiltroAnoDe = None
+    ano_ate: FiltroAnoAte = None
+
+
+class ValoresFiltros(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "areas": ["Contrato Administrativo", "Licitação"],
+                    "temas": ["Dispensa", "Execução"],
+                    "ano_min": 2019,
+                    "ano_max": 2024,
+                }
+            ]
+        }
+    )
+
+    areas: list[str]
+    temas: list[str]
+    ano_min: int | None  # None só se nenhum documento tem ano
+    ano_max: int | None
+
+
+class ModeloRegistrado(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"slug": "bge-m3", "exige_chave": False, "disponivel": True}]
+        }
+    )
+
+    slug: str
+    exige_chave: bool
+    disponivel: bool
 
 
 class ErroCampo(BaseModel):
@@ -224,16 +291,78 @@ def _falta_chave(slug: str) -> str | None:
     return None
 
 
+def _disponivel(conn: Connection, slug: str) -> bool:
+    return not _falta_chave(slug) and not db.motivo_indisponivel(conn, slug)
+
+
 def _exigir_modelo(conn: Connection, modelo: str) -> None:
     """422 sem carga ativa, 503 sem a chave do provedor. A identidade quem confere é `busca`."""
     if modelo not in MODELOS or not db.tem_carga_ativa(conn, modelo):
-        utilizaveis = [
-            s for s in MODELOS if not _falta_chave(s) and not db.motivo_indisponivel(conn, s)
-        ]
-        lista = ", ".join(utilizaveis) or "nenhum"
+        lista = ", ".join(s for s in MODELOS if _disponivel(conn, s)) or "nenhum"
         raise HTTPException(422, f"modelo desconhecido ou sem carga ativa; disponíveis: {lista}")
     if falta := _falta_chave(modelo):
         raise HTTPException(503, f"modelo {modelo} indisponível: {falta}")
+
+
+def _filtros(
+    origem: Literal["query", "body"],
+    area: str | None,
+    tema: str | None,
+    ano_de: int | None,
+    ano_ate: int | None,
+) -> busca.Filtros:
+    if ano_de is not None and ano_ate is not None and ano_de > ano_ate:
+        msg = "ano_de deve ser menor ou igual a ano_ate"
+        raise RequestValidationError([{"loc": [origem, "ano_de"], "msg": msg}])
+    return busca.Filtros(area, tema, ano_de, ano_ate)
+
+
+@contextmanager
+def _corpus(request: Request) -> Iterator[Connection]:
+    """Conexão para uma requisição que lê o corpus; 503 antes da primeira ingestão."""
+    with request.app.state.engine.connect() as conn:
+        # Um só retrato do banco para checagens, busca e campos, mesmo com uma ingestão no meio.
+        conn.execution_options(isolation_level="REPEATABLE READ")
+        if not db.tem_corpus(conn):
+            raise HTTPException(503, "dados ainda não ingeridos")
+        yield conn
+
+
+SEM_CORPUS = {
+    "model": ErroIndisponivel,
+    "description": "Banco fora do ar ou corpus ainda não ingerido",
+    "content": {"application/json": {"example": {"detail": "dados ainda não ingeridos"}}},
+}
+
+
+@app.get("/filtros", summary="Lista os valores dos filtros", responses={503: SEM_CORPUS})
+def filtros(request: Request) -> ValoresFiltros:
+    """Áreas e temas distintos, em ordem alfabética, e o primeiro e o último ano dos documentos."""
+    with _corpus(request) as conn:
+        linha = conn.execute(
+            text(
+                "SELECT ARRAY(SELECT DISTINCT area FROM documento WHERE area IS NOT NULL "
+                "ORDER BY area) AS areas, "
+                "ARRAY(SELECT DISTINCT tema FROM documento WHERE tema IS NOT NULL "
+                "ORDER BY tema) AS temas, "
+                "min(anoacordao) AS ano_min, max(anoacordao) AS ano_max FROM documento"
+            )
+        ).one()
+    return ValoresFiltros(**linha._mapping)
+
+
+@app.get("/modelos", summary="Lista os modelos de embedding", responses={503: SEM_CORPUS})
+def modelos(request: Request) -> list[ModeloRegistrado]:
+    """Todos os modelos registrados. `/buscar` só aceita os que têm `disponivel` verdadeiro."""
+    with _corpus(request) as conn:
+        return [
+            ModeloRegistrado(
+                slug=slug,
+                exige_chave=modelo.provedor == "jina",
+                disponivel=_disponivel(conn, slug),
+            )
+            for slug, modelo in MODELOS.items()
+        ]
 
 
 @app.get(
@@ -242,7 +371,8 @@ def _exigir_modelo(conn: Connection, modelo: str) -> None:
     responses={
         422: {
             "model": ErroEntrada,
-            "description": "Parâmetro inválido (lista) ou modelo sem carga ativa (texto)",
+            "description": "Parâmetro inválido ou intervalo de anos invertido (lista), "
+            "ou modelo sem carga ativa (texto)",
             "content": {
                 "application/json": {
                     "examples": {
@@ -287,22 +417,26 @@ def buscar(
         str, Query(description=f"Modelo de embedding já ingerido: {', '.join(MODELOS)}.")
     ] = "bge-m3",
     k: Annotated[int, Query(ge=1, le=50, description="Número máximo de resultados.")] = 10,
+    area: FiltroArea = None,
+    tema: FiltroTema = None,
+    ano_de: FiltroAnoDe = None,
+    ano_ate: FiltroAnoAte = None,
 ) -> RespostaBusca:
-    """Busca nos enunciados e excertos, do mais relevante para o menos relevante."""
-    with request.app.state.engine.connect() as conn:
-        # Um só retrato do banco para checagens, busca e campos, mesmo com uma ingestão no meio.
-        conn.execution_options(isolation_level="REPEATABLE READ")
-        if not db.tem_corpus(conn):
-            raise HTTPException(503, "dados ainda não ingeridos")
+    """Busca nos enunciados e excertos, do mais relevante para o menos relevante.
+
+    Com filtros, só entram os documentos que satisfazem todos eles.
+    """
+    escolhidos = _filtros("query", area, tema, ano_de, ano_ate)
+    with _corpus(request) as conn:
         if modo != "lexical":
             _exigir_modelo(conn, modelo)
         inicio = time.perf_counter()
         if modo == "lexical":
-            achados = busca.lexical(conn, q, k)
+            achados = busca.lexical(conn, q, k, filtros=escolhidos)
         elif modo == "densa":
-            achados = busca.densa(conn, q, modelo, k, dispositivo="cuda")
+            achados = busca.densa(conn, q, modelo, k, dispositivo="cuda", filtros=escolhidos)
         else:
-            achados = busca.hibrida(conn, q, modelo, k, dispositivo="cuda")
+            achados = busca.hibrida(conn, q, modelo, k, dispositivo="cuda", filtros=escolhidos)
         latencia_ms = (time.perf_counter() - inicio) * 1000
         campos = conn.execute(
             text(
@@ -332,7 +466,8 @@ def buscar(
         200: {"content": {"application/json": {"example": EXEMPLO_RESPOSTA}}},
         422: {
             "model": ErroEntrada,
-            "description": "Pergunta inválida ou campo desconhecido no corpo",
+            "description": "Pergunta ou filtro inválido, intervalo de anos invertido ou campo "
+            "desconhecido no corpo",
             "content": {
                 "application/json": {
                     "example": {
@@ -365,14 +500,15 @@ def buscar(
 def perguntar(request: Request, corpo: Pergunta) -> rag.RespostaRAG:
     """Resposta baseada só nos acórdãos recuperados, com citações `[n]`, ou uma recusa.
 
+    Com filtros, só são recuperados os documentos que satisfazem todos eles; se não houver nenhum,
+    a resposta é uma recusa, sem chamar o LLM.
+
     A pergunta e os trechos recuperados são enviados a um provedor externo de LLM (OpenRouter).
     """
-    with request.app.state.engine.connect() as conn:
-        conn.execution_options(isolation_level="REPEATABLE READ")
-        if not db.tem_corpus(conn):
-            raise HTTPException(503, "dados ainda não ingeridos")
+    escolhidos = _filtros("body", corpo.area, corpo.tema, corpo.ano_de, corpo.ano_ate)
+    with _corpus(request) as conn:
         try:
-            docs = rag.recuperar_documentos(conn, corpo.pergunta)
+            docs = rag.recuperar_documentos(conn, corpo.pergunta, filtros=escolhidos)
         except (db.ModeloIndisponivel, OSError) as erro:  # OSError: pesos que não baixaram
             log.warning("%s", erro)
             raise HTTPException(503, "modelo de recuperação indisponível") from erro

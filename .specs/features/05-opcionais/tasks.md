@@ -105,13 +105,13 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] `ano_de > ano_ate` → 422 com o texto da spec, em `/buscar` e em `/perguntar`; ano fora de 1 a 9999 e NUL em área ou tema → 422; área desconhecida → 200 vazio
-- [ ] `/filtros` com distintos ordenados e anos min/max; `/modelos` com `exige_chave` e `disponivel`
-- [ ] Registro inativo com identidade preservada, tabela ausente ou credencial da Jina ausente → `disponivel=false`. Lexical continua disponível
-- [ ] `/perguntar` com filtro que elimina tudo → recusa sem LLM. Com dois resultados, confirmar a ordem do prompt e da lista de documentos. `[1, 3][2]` só produz fontes 1 e 2, com uma inválida
-- [ ] Mesma instância da API: /filtros e /modelos recebem novos dados/modelos após ingestão e removem a disponibilidade invalidada, sem restart; antes da carga retornam 503 dados ainda não ingeridos
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 6 tests pass
+- [x] `ano_de > ano_ate` → 422 com o texto da spec, em `/buscar` e em `/perguntar`; ano fora de 1 a 9999 e NUL em área ou tema → 422; área desconhecida → 200 vazio
+- [x] `/filtros` com distintos ordenados e anos min/max; `/modelos` com `exige_chave` e `disponivel`
+- [x] Registro inativo com identidade preservada, tabela ausente ou credencial da Jina ausente → `disponivel=false`. Lexical continua disponível
+- [x] `/perguntar` com filtro que elimina tudo → recusa sem LLM. Com dois resultados, confirmar a ordem do prompt e da lista de documentos. `[1, 3][2]` só produz fontes 1 e 2, com uma inválida
+- [x] Mesma instância da API: /filtros e /modelos recebem novos dados/modelos após ingestão e removem a disponibilidade invalidada, sem restart; antes da carga retornam 503 dados ainda não ingeridos
+- [x] Gate check passes: full
+- [x] Test count: ≥ 6 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(api): filters, /filtros and /modelos`
