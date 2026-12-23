@@ -31,21 +31,22 @@ Quem avalia o portfólio tem poucos minutos. Precisa subir o projeto com um coma
 
 | Assumption / decision | Chosen default | Rationale | Confirmed? |
 | --------------------- | -------------- | --------- | ---------- |
-| Limite da consulta | 1 a 500 caracteres após `strip()`, em `q` e em `pergunta` | RNF05 pede limite; consultas do JurisTCU são curtas | n |
-| `k` em `/buscar` | Padrão 10, de 1 a 50 | Evita respostas enormes | n |
+| Limite da consulta | 1 a 500 caracteres após `strip()`, em `q` e em `pergunta` | RNF05 pede limite; consultas do JurisTCU são curtas | n (aplicado) |
+| `k` em `/buscar` | Padrão 10, de 1 a 50 | Evita respostas enormes | n (aplicado) |
 | Modo e modelo padrão | `modo=densa` e `modelo=bge-m3` | AD-011. Não exige chave. Híbrida, lexical e e5-base continuam como escolha explícita | y (AD-011) |
 | Dispositivo da consulta | A API pede `dispositivo="cuda"` na densa, na híbrida e no RAG; sem CUDA utilizável, a consulta sai da CPU | `busca.densa` usa a CPU por padrão | y (AD-013) |
 | Imagem padrão e GPU | O Compose padrão usa PyTorch de CPU e funciona sem GPU. `docker-compose.gpu.yml` é um override opcional para GPU NVIDIA | A máquina de quem avalia pode não ter GPU | y |
 | Embeddings numa instalação nova | A primeira carga do bge-m3 gera os vetores: cerca de 35 min numa RTX 3070 e cerca de 8 h na CPU. Um parquet já gerado em `data/cache/emb/` é reaproveitado | Custo aceito no AD-011 | y (AD-011) |
-| Comando da primeira carga | `ingerir --modelos bge-m3`, explícito. O padrão da CLI continua e5-base | Mudar o padrão da CLI alteraria os contratos das features 01 e 02 | n |
+| Comando da primeira carga | `ingerir --modelos bge-m3`, explícito. O padrão da CLI continua e5-base | Mudar o padrão da CLI alteraria os contratos das features 01 e 02 | n (aplicado) |
 | Modelos do RAG | Principal `nvidia/nemotron-3.5-super-vl:free`, reserva `nvidia/nemotron-3-ultra-550b-a55b:free` | AD-014 | y (AD-014) |
 | Meta de latência (RNF02) | Relatar separadamente bge-m3 e e5-base na CPU. Na instalação mínima, medir só bge-m3 e indicar e5-base pendente até a carga dele. Jina fica fora da meta. Latência com GPU, se medida, é relatada à parte | AD-001, AD-011 | y |
-| Medição da latência da API | Para cada modelo local, 10 requisições de aquecimento e as 150 consultas sequenciais, `modo=densa`, `k=10`, sem filtros ou rerank. Tempo de ida e volta HTTP, separado da medição interna da 02 | Comparar séries válidas | n |
-| Imagem do banco | `pgvector/pgvector:<versão exata>-pg16`, fixada na T2 da feature 01 (pgvector ≥ 0.8, para o iterative scan) | Imagem oficial; tag flutuante quebraria o RNF01 | n |
-| Pesos dos modelos | Baixados na 1ª execução para o volume `hf_cache`, não embutidos na imagem | Imagem menor; build rápido | n |
+| Medição da latência da API | Para cada modelo local, 10 requisições de aquecimento e as 150 consultas sequenciais, `modo=densa`, `k=10`, sem filtros ou rerank. Tempo de ida e volta HTTP, separado da medição interna da 02. Na T9, o cliente rodou dentro do contêiner da API, três vezes por modelo, e foi publicada a rodada mediana pelo p95 | Comparar séries válidas | n (aplicado) |
+| Tolerância de `conferir` | 0,5 ponto na lexical e no BM25; 4 pontos na densa e na híbrida | O índice HNSW muda a cada construção | y (AD-015) |
+| Imagem do banco | `pgvector/pgvector:<versão exata>-pg16`, fixada na T2 da feature 01 (pgvector ≥ 0.8, para o iterative scan) | Imagem oficial; tag flutuante quebraria o RNF01 | n (aplicado) |
+| Pesos dos modelos | Baixados na 1ª execução para o volume `hf_cache`, não embutidos na imagem | Imagem menor; build rápido | n (aplicado) |
 | Primeira inicialização | A API inicia sem tabelas da aplicação e sem esperar os pesos do modelo, carregados em segundo plano; /saude testa só a conexão. ingerir cria/publica a carga; disponibilidade é consultada por requisição, sem reiniciar a API | Elimina a dependência circular entre startup e docker compose exec api ingerir | y (AD-008) |
-| CORS | Origens de `CORS_ORIGINS` (padrão `http://localhost:3000`) | Necessário para a interface da feature 05 | n |
-| Demonstração | GIF de `/docs` (Swagger) ou da interface, gravado manualmente | PRD | n |
+| CORS | Origens de `CORS_ORIGINS` (padrão `http://localhost:3000`) | Necessário para a interface da feature 05 | n (aplicado) |
+| Demonstração | GIF de `/docs` (Swagger), capturado por script com dados sintéticos | PRD | n (aplicado) |
 
 **Open questions:** none — all resolved or logged above.
 
