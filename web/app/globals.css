@@ -1,0 +1,314 @@
+/* Azul de papel-carbono e cartolina rosa: as pastas de processo de uma repartição. */
+:root {
+  --fundo: #e7ebf6;
+  --papel: #ffffff;
+  --tinta: #17205c;
+  --tinta-suave: #4a5285;
+  --linha: #7f88b5;
+  --acao: #2a3db5;
+  --cartolina: #f7c3d0;
+  --erro: #a3122f;
+  --rotulo: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--tinta);
+  font: 1rem/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+dl,
+dd,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+h1,
+h2,
+h3,
+legend,
+button {
+  font-family: var(--rotulo);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+:focus-visible {
+  outline: 3px solid var(--acao);
+  outline-offset: 2px;
+}
+
+.topo {
+  padding: 2rem 0 5rem;
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+.topo > *,
+main {
+  max-width: 62rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+h1 {
+  font-size: clamp(2rem, 6vw, 3rem);
+}
+
+main {
+  padding-bottom: 4rem;
+}
+
+form {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: -3.5rem;
+  padding: 1.5rem;
+  border-radius: 0.5rem;
+  background: var(--papel);
+}
+
+fieldset {
+  min-width: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font-size: 1.125rem;
+}
+
+.grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.campo {
+  min-width: 0;
+}
+
+.campo input:not([type="checkbox"]),
+select {
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--linha);
+  border-radius: 0.25rem;
+  background: var(--papel);
+  color: inherit;
+  font: inherit;
+}
+
+.campo-q input[type="search"] {
+  height: 3.25rem;
+  font-size: 1.125rem;
+}
+
+.campo :disabled {
+  background: var(--fundo);
+  color: var(--tinta-suave);
+  opacity: 1;
+}
+
+.campo-rerank {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  column-gap: 0.5rem;
+}
+
+.campo-rerank input {
+  grid-area: 1 / 1;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--acao);
+}
+
+.campo-rerank p {
+  grid-column: 2;
+}
+
+.dica {
+  margin-top: 0.25rem;
+  color: var(--tinta-suave);
+  font-size: 0.875rem;
+}
+
+.erro {
+  margin-top: 0.25rem;
+  color: var(--erro);
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.campo [aria-invalid="true"][name] {
+  border: 2px solid var(--erro);
+}
+
+button {
+  justify-self: start;
+  min-height: 3rem;
+  padding: 0 2rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: var(--acao);
+  color: var(--papel);
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--tinta);
+}
+
+.avisos p {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--erro);
+  border-radius: 0.25rem;
+  background: var(--papel);
+  color: var(--erro);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+section {
+  min-height: 60vh;
+  margin-top: 2.5rem;
+}
+
+h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.5rem;
+}
+
+/* Ao rolar até o estado, deixa espaço na tela para os primeiros resultados. */
+.estado {
+  scroll-margin-bottom: 45vh;
+  overflow-wrap: anywhere;
+}
+
+.buscando {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+
+.buscando::before {
+  content: "";
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 3px solid var(--linha);
+  border-top-color: var(--acao);
+  border-radius: 50%;
+  animation: girar 0.9s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.resultados {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+  list-style: none;
+}
+
+.resultados li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A aba da pasta. */
+.resultados h3 {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.5rem 1.25rem 0.375rem 1rem;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: var(--cartolina);
+  font-size: 1.125rem;
+}
+
+.posicao {
+  margin-right: 0.5rem;
+  padding-right: 0.625rem;
+  border-right: 1px solid var(--tinta);
+}
+
+.pasta {
+  padding: 1rem;
+  border-top: 0.375rem solid var(--cartolina);
+  border-radius: 0 0.5rem 0.5rem;
+  background: var(--papel);
+}
+
+.enunciado {
+  max-width: 70ch;
+}
+
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin-top: 1rem;
+}
+
+dt {
+  color: var(--tinta-suave);
+  font-size: 0.875rem;
+}
+
+dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 48rem) {
+  form {
+    padding: 2rem;
+  }
+
+  .campo-rerank {
+    padding-top: 1.75rem;
+  }
+
+  .pasta {
+    padding: 1.25rem 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .buscando::before {
+    animation: none;
+  }
+}

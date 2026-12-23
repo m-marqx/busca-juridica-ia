@@ -198,11 +198,11 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 **Tools**: MCP: Context7 (Next.js, Playwright) · Skill: `frontend-design`
 
 **Done when**:
-- [ ] e2e: busca mostra resultados em ordem. Cobrir 422 usando a lista real de validação do FastAPI, mensagem junto ao campo, 503 textual e formato desconhecido sem quebra
-- [ ] e2e: a página começa em densa com bge-m3 e rerank desabilitado. Modelo indisponível fica desabilitado. Escolher híbrida habilita o rerank; voltar para lexical ou densa desmarca e desabilita, sem enviar combinação inválida
-- [ ] e2e: navegação só por teclado envia a busca; campos com `<label>`
-- [ ] Gate check passes: UI
-- [ ] Test count: ≥ 3 e2e tests pass
+- [x] e2e: busca mostra resultados em ordem. Cobrir 422 usando a lista real de validação do FastAPI, mensagem junto ao campo, 503 textual e formato desconhecido sem quebra
+- [x] e2e: a página começa em densa com bge-m3 e rerank desabilitado. Modelo indisponível fica desabilitado. Escolher híbrida habilita o rerank; voltar para lexical ou densa desmarca e desabilita, sem enviar combinação inválida
+- [x] e2e: navegação só por teclado envia a busca; campos com `<label>`
+- [x] Gate check passes: UI
+- [x] Test count: ≥ 3 e2e tests pass
 
 **Tests**: e2e · **Gate**: UI
 **Commit**: `feat(web): search page`
