@@ -89,6 +89,7 @@ def test_sem_parametros_usa_a_densa_com_bge_m3_e_nenhuma_chave(
         "consulta": "licitação",
         "modo": "densa",
         "modelo": "bge-m3",
+        "rerank": False,
         "k": 10,
         "resultados": _resultados(db, achados),
     }
@@ -439,6 +440,7 @@ def test_openapi_descreve_parametros_limites_e_erros(cliente_api):
         "tema": False,
         "ano_de": False,
         "ano_ate": False,
+        "rerank": False,
     }
     q, k = parametros["q"]["schema"], parametros["k"]["schema"]
     assert (q["minLength"], q["maxLength"]) == (1, 500)

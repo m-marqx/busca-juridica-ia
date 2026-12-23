@@ -16,7 +16,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError
 
-from projeto_b import busca, config, db, embeddings, jina, llm, rag
+from projeto_b import busca, config, db, embeddings, jina, llm, rag, rerank
 from projeto_b.modelos import MODELOS
 
 log = logging.getLogger(__name__)
@@ -25,6 +25,7 @@ EXEMPLO_BUSCA = {
     "consulta": "dispensa de licitação por valor",
     "modo": "densa",
     "modelo": "bge-m3",
+    "rerank": False,
     "k": 1,
     "latencia_ms": 87.4,
     "resultados": [
@@ -117,6 +118,7 @@ class RespostaBusca(BaseModel):
     consulta: str
     modo: Literal["lexical", "densa", "hibrida"]
     modelo: str | None  # None na lexical
+    rerank: bool  # True: ordem e score são os do cross-encoder
     k: int
     latencia_ms: float
     resultados: list[ResultadoBusca]
@@ -255,6 +257,12 @@ def _modelo_indisponivel(_request: Request, erro: db.ModeloIndisponivel) -> JSON
     return JSONResponse({"detail": detalhe}, status_code=503)
 
 
+@app.exception_handler(rerank.RerankIndisponivel)
+def _rerank_indisponivel(_request: Request, erro: rerank.RerankIndisponivel) -> JSONResponse:
+    log.warning("%s", erro)
+    return JSONResponse({"detail": "modelo de rerank indisponível"}, status_code=503)
+
+
 @app.exception_handler(llm.LLMIndisponivel)
 def _llm_indisponivel(_request: Request, erro: llm.LLMIndisponivel) -> JSONResponse:
     log.warning("%s", erro)
@@ -371,8 +379,8 @@ def modelos(request: Request) -> list[ModeloRegistrado]:
     responses={
         422: {
             "model": ErroEntrada,
-            "description": "Parâmetro inválido ou intervalo de anos invertido (lista), "
-            "ou modelo sem carga ativa (texto)",
+            "description": "Parâmetro inválido, intervalo de anos invertido ou `rerank=true` sem "
+            "`modo=hibrida` (lista), ou modelo sem carga ativa (texto)",
             "content": {
                 "application/json": {
                     "examples": {
@@ -398,7 +406,8 @@ def modelos(request: Request) -> list[ModeloRegistrado]:
         },
         503: {
             "model": ErroIndisponivel,
-            "description": "Banco fora do ar, corpus ainda não ingerido ou modelo indisponível",
+            "description": "Banco fora do ar, corpus ainda não ingerido, modelo indisponível ou, "
+            "só com `rerank=true`, modelo de rerank indisponível",
             "content": {"application/json": {"example": {"detail": "dados ainda não ingeridos"}}},
         },
     },
@@ -421,12 +430,23 @@ def buscar(
     tema: FiltroTema = None,
     ano_de: FiltroAnoDe = None,
     ano_ate: FiltroAnoAte = None,
+    rerank: Annotated[
+        bool,
+        Query(
+            description="Reordena os 50 primeiros da fusão com um cross-encoder, na CPU, e aumenta "
+            "a latência. Exige `modo=hibrida` explícito."
+        ),
+    ] = False,
 ) -> RespostaBusca:
     """Busca nos enunciados e excertos, do mais relevante para o menos relevante.
 
-    Com filtros, só entram os documentos que satisfazem todos eles.
+    Com filtros, só entram os documentos que satisfazem todos eles. Com `rerank=true`, o score é o
+    do cross-encoder, que pode ser negativo.
     """
     escolhidos = _filtros("query", area, tema, ano_de, ano_ate)
+    if rerank and modo != "hibrida":
+        msg = "rerank=true exige modo=hibrida"
+        raise RequestValidationError([{"loc": ["query", "rerank"], "msg": msg}])
     with _corpus(request) as conn:
         if modo != "lexical":
             _exigir_modelo(conn, modelo)
@@ -436,7 +456,9 @@ def buscar(
         elif modo == "densa":
             achados = busca.densa(conn, q, modelo, k, dispositivo="cuda", filtros=escolhidos)
         else:
-            achados = busca.hibrida(conn, q, modelo, k, dispositivo="cuda", filtros=escolhidos)
+            achados = busca.hibrida(
+                conn, q, modelo, k, dispositivo="cuda", filtros=escolhidos, rerank=rerank
+            )
         latencia_ms = (time.perf_counter() - inicio) * 1000
         campos = conn.execute(
             text(
@@ -450,6 +472,7 @@ def buscar(
         consulta=q,
         modo=modo,
         modelo=None if modo == "lexical" else modelo,
+        rerank=rerank,
         k=k,
         latencia_ms=latencia_ms,
         resultados=[

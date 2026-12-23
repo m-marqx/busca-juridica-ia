@@ -16,6 +16,7 @@ MODOS = {
     "bm25": "BM25 de referência",
     "densa": "Densa",
     "hibrida": "Híbrida",
+    "hibrida+rerank": "Híbrida com rerank",
 }
 MODELOS = {"jina": "Jina v4 (1.024 dimensões)"}
 FUNDO, TINTA, TINTA_SECUNDARIA, AZUL = "#ffffff", "#191919", "#666666", "#257de0"

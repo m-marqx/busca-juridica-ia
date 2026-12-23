@@ -150,8 +150,12 @@ def test_modelo_carregado_na_cpu_com_a_revisao_so_no_padrao(
 
 
 # O CrossEncoder real levanta OSError sem rede e com nome inválido, e subclasses dela
-# (RepositoryNotFoundError, FileNotFoundError) quando o repositório ou o caminho não existe.
-@pytest.mark.parametrize("erro", [OSError("sem rede"), FileNotFoundError("sem repositório")])
+# (RepositoryNotFoundError, FileNotFoundError) quando o repositório ou o caminho não existe. Com
+# uma revisão inexistente ou uma pasta sem a configuração do modelo, levanta ValueError.
+@pytest.mark.parametrize(
+    "erro",
+    [OSError("sem rede"), FileNotFoundError("sem repositório"), ValueError("sem model_type")],
+)
 def test_falha_ao_carregar_vira_rerank_indisponivel_e_a_proxima_tenta_de_novo(construtor, erro):
     respostas = [erro, CrossEncoderFalso()]
 

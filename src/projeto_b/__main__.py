@@ -2,7 +2,8 @@
 medir-api.
 
 Código de saída: 0 ok; 1 erro conhecido (dados inválidos, cache ou modelo publicado incompatível,
-falha da API da Jina, medição do HNSW sem validade, revisão manual inválida, LLM indisponível,
+falha da API da Jina, medição do HNSW sem validade, revisão manual inválida, comparação do rerank
+impossível, cross-encoder indisponível, LLM indisponível,
 respostas do RAG ilegíveis, variável de ambiente ausente, modelo desconhecido, reprodução que não
 confere com as referências, medição da API sem validade), com a mensagem no stderr; 2 uso
 inválido (argparse) ou, em avaliar-rag, limite de uso do LLM atingido.
@@ -27,6 +28,7 @@ from projeto_b import (
     llm,
     medir_api,
     modelos,
+    rerank,
 )
 from projeto_b.fatiamento import fatiar
 
@@ -141,8 +143,16 @@ def main(argv: list[str] | None = None) -> int:
         help="cria ou retoma em data/revisoes/julgados/ a revisão manual dos documentos sem "
         "julgamento e resume as notas em avisos.txt",
     )
+    p.add_argument(
+        "--rerank",
+        action="store_true",
+        help="mede também a híbrida do e5-base com rerank por cross-encoder, grava "
+        "latencia_por_grupo.csv e põe em comparacao.md as diferenças por grupo",
+    )
     p.set_defaults(
-        fn=lambda a: avaliacao.avaliar(modelos=a.modelos, hnsw=a.hnsw, revisao=a.revisao),
+        fn=lambda a: avaliacao.avaliar(
+            modelos=a.modelos, hnsw=a.hnsw, revisao=a.revisao, rerank=a.rerank
+        ),
         banco=True,
     )
     p = sub.add_parser(
@@ -202,6 +212,7 @@ def main(argv: list[str] | None = None) -> int:
         codigo = args.fn(args)
     except (
         avaliacao.RecallInvalido,
+        avaliacao.RerankInvalido,
         avaliacao.RevisaoInvalida,
         avaliacao_rag.AvaliacaoInvalida,
         dados.DadosInvalidos,
@@ -209,6 +220,7 @@ def main(argv: list[str] | None = None) -> int:
         embeddings.CacheIncompativel,
         jina.ErroJina,
         medir_api.MedicaoInvalida,
+        rerank.RerankIndisponivel,
     ) as e:
         print(e, file=sys.stderr)
         return 1

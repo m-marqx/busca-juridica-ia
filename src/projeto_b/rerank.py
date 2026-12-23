@@ -28,7 +28,9 @@ def _modelo():
     revisao = REVISAO_PADRAO if nome == MODELO_PADRAO else None
     try:
         return CrossEncoder(nome, revision=revisao, device="cpu")
-    except OSError as e:  # repositório inexistente, nome inválido, sem rede ou download incompleto
+    # OSError: repositório inexistente, nome inválido, sem rede ou download incompleto. ValueError:
+    # revisão inexistente ou pasta sem a configuração de um modelo.
+    except (OSError, ValueError) as e:
         raise RerankIndisponivel(f"não foi possível carregar {nome!r}: {e}") from e
 
 

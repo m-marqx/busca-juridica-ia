@@ -5,7 +5,7 @@ import json
 import pytest
 from sqlalchemy import text
 
-from projeto_b import avaliacao, busca, config, embeddings, ingestao, modelos
+from projeto_b import avaliacao, busca, config, embeddings, ingestao, modelos, rerank
 from projeto_b.__main__ import main
 
 pytestmark = pytest.mark.integration
@@ -444,3 +444,17 @@ def test_dispositivo_da_consulta_nao_entra_na_identidade_da_revisao(
         **proprios,
     }
     assert pasta.name == revisao_id
+
+
+def test_rerank_na_rodada_nao_muda_o_par_revisado(revisao, monkeypatch):
+    # Com rerank, nenhum documento é julgado: seria o pior par, se participasse da escolha.
+    monkeypatch.setattr(rerank, "_modelo", lambda: None)
+    revisao["hibrida+rerank", "e5-base"] = {t: DOCS[20:] for t in revisao["densa", "e5-base"]}
+    pasta = _rodar()
+    antes = _anotar(pasta, "2")
+
+    assert _rodar("--modelos", "e5-base", "--rerank") == pasta
+
+    assert (_manifesto(pasta)["modo"], _manifesto(pasta)["modelo"]) == ("densa", "e5-base")
+    assert (pasta / "revisao_julgados.csv").read_bytes() == antes
+    assert list(_pastas()) == [pasta.name]

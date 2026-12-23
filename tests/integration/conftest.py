@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, create_engine, make_url, text
 
-from projeto_b import api, config, dados, dispositivos, embeddings, ingestao, jina, llm
+from projeto_b import api, config, dados, dispositivos, embeddings, ingestao, jina, llm, rerank
 from projeto_b import db as db_mod
 from projeto_b.modelos import MODELOS
 
@@ -142,6 +142,7 @@ def mini(db, tmp_path, monkeypatch):
     codificadores = {s: CodificadorFalso(m.dim) for s, m in MODELOS.items()}
     monkeypatch.setattr(embeddings, "_modelo", codificadores.__getitem__)
     monkeypatch.setattr(embeddings, "_carregar", sem_rede)
+    monkeypatch.setattr(rerank, "_modelo", sem_rede)
     escolha = dispositivos.Escolha("cpu", "cpu", None)
     monkeypatch.setattr(dispositivos, "escolher", lambda *args: escolha)
     monkeypatch.setattr(dispositivos, "verificar_cuda", lambda: "sem GPU nos testes")
