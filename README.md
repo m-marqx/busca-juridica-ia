@@ -249,4 +249,4 @@ As notas são do autor deste projeto. Depois, a pedido do autor, um LLM (Claude)
 
 Os dados vêm do [JurisTCU](https://huggingface.co/datasets/LeandroRibeiro/JurisTCU) (Fernandes et al., [arXiv:2503.08379](https://arxiv.org/abs/2503.08379)), publicado sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). O projeto remove o HTML dos textos e os divide em trechos. Os arquivos não são versionados neste repositório; `ingerir` os baixa. Decisões e atos oficiais não têm proteção de direito autoral (Lei 9.610/1998, art. 8º, IV).
 
-O repositório ainda não define uma licença para o código.
+O código deste repositório está sob a [licença MIT](LICENSE). Ela não cobre os dados do JurisTCU, que seguem a licença acima.
