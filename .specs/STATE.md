@@ -141,7 +141,7 @@
 - **Resultados**:
   - **Latência HTTP na CPU** (`results/latencia_api.csv`, medida dentro do contêiner): p95 de 100,90 ms com bge-m3 e 53,20 ms com e5-base; meta de 500 ms cumprida. Com o cache frio, o bge-m3 chegou a 439 ms.
   - **Instalação limpa**: clone, volumes novos, imagem de CPU e nenhuma chave. `conferir` passa com diferença máxima de 2,0 pontos. Os vetores do corpus inteiro foram importados de parquets; a geração do zero só foi provada em 30 documentos sintéticos. A geração completa na CPU (cerca de 8 h, estimativa) nunca foi executada.
-- **Validation**: build gate verde com 1.082 testes (693 unitários, 389 de integração); Verifier PASS na rodada 2. O CI roda a cada push do branch.
+- **Validation**: build gate verde com 1.082 testes (693 unitários, 389 de integração); Verifier PASS na rodada 2. CI verde em `main` (`9a6a1fe`).
 - **O que a próxima feature precisa saber**:
   - **API.** `api.py` só chama `busca` e `rag` (AD-004). Cada busca usa uma transação REPEATABLE READ, e `/perguntar` devolve a conexão ao pool antes de chamar o LLM.
   - **Pool.** `/buscar` segura uma conexão (limite de 15) enquanto codifica a consulta. Muitos pedidos durante a primeira carga do modelo podem atrasar o `/saude`.
@@ -155,8 +155,8 @@
   - **Banco.** Os três modelos estão carregados no Compose do projeto `01-fundacao-impl-7e5f77`, porta 5433. Não reingerir: mudar o corpus ou a ordem da busca separa as notas das revisões. `data/revisoes/` não acompanha um worktree novo.
 - **Não verificado**: API real da Jina pela rota HTTP e instalação em um host Linux fora do CI.
 - **In-progress** (file:line): none
-- **Next step**: revisar e mesclar o PR de `feat/04-api-entrega` para `main`. Depois, a feature 05-opcionais, se ele quiser.
-- **Pendente do usuário**: escolher uma licença para o código; o repositório não tem `LICENSE`.
+- **Next step**: a feature 05-opcionais, se o usuário quiser. As features 01 a 04 já estão em `main`.
+- **Pendente do usuário**: nada. O código está sob a licença MIT (`LICENSE`), escolhida pelo usuário.
 - **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env` fora do Compose). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo nesse banco.
 - **Uncommitted files**: none
-- **Branch**: `feat/04-api-entrega`, no remoto, a partir de `main`. O [PR #2](https://github.com/m-marqx/projeto-b-juristcu/pull/2) levou as features 01, 02 e 03 para `main` por rebase: 69 ids curtos de commit citados nos documentos não estão no histórico de `main` e são encontrados por esse PR.
+- **Branch**: `main`. O [PR #4](https://github.com/m-marqx/projeto-b-juristcu/pull/4) levou a feature 04 para `main` por rebase: os ids curtos de commit dela citados nos documentos são os do branch `feat/04-api-entrega` e são encontrados por esse PR. O [PR #2](https://github.com/m-marqx/projeto-b-juristcu/pull/2) levou as features 01, 02 e 03 para `main` por rebase: 69 ids curtos de commit citados nos documentos não estão no histórico de `main` e são encontrados por esse PR.
