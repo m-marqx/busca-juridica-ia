@@ -177,10 +177,10 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] `latencia_por_grupo.csv` publicado com seis linhas e n=50 em cada uma. `comparacao.md` traz os três pares de deltas de nDCG@10 e p95 adicional em ms, com o sinal real, e diz que são do e5-base
-- [ ] As linhas da grade base na mesma rodada batem com as publicadas, ou a diferença está documentada
-- [ ] Latência com filtros publicada separadamente, com filtros usados, modo, modelo, n, p50_ms e p95_ms; a medição padrão sem filtros não é substituída por ela
-- [ ] Gate check passes: build
+- [x] `latencia_por_grupo.csv` publicado com seis linhas e n=50 em cada uma. `comparacao.md` traz os três pares de deltas de nDCG@10 e p95 adicional em ms, com o sinal real, e diz que são do e5-base
+- [x] As linhas da grade base na mesma rodada batem com as publicadas, ou a diferença está documentada
+- [x] Latência com filtros publicada separadamente, com filtros usados, modo, modelo, n, p50_ms e p95_ms; a medição padrão sem filtros não é substituída por ela
+- [x] Gate check passes: build
 
 **Tests**: none · **Gate**: build
 **Commit**: `chore(results): rerank gain and latency`

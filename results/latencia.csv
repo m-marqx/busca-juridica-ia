@@ -7,3 +7,4 @@ densa,bge-m3,150,77.48,84.6
 hibrida,bge-m3,150,170.1,339.02
 densa,jina,150,659.77,9165.87
 hibrida,jina,150,605.68,1092.48
+hibrida+rerank,e5-base,150,3080.22,3445.02

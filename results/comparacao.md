@@ -16,6 +16,7 @@ Modelo `jina`: vetores do `jina-embeddings-v4` reduzidos a 1024 dimensões.
 | projeto | hibrida | bge-m3 | 25.7 | 39.8 | 40.8 |
 | projeto | densa | jina | 28.7 | 46.8 | 54.3 |
 | projeto | hibrida | jina | 19.3 | 37.3 | 36.4 |
+| projeto | hibrida+rerank | e5-base | 39.0 | 57.9 | 60.8 |
 | artigo | BM25 (baseline) | - | 27.5 | 51.1 | 53.3 |
 | artigo | BM25.dT5q | - | 38.5 | 54.6 | 55.6 |
 | artigo | BM25.Syn(GPT3.5) | - | 30.1 | 54.4 | 54.6 |
@@ -30,3 +31,17 @@ Modelo `jina`: vetores do `jina-embeddings-v4` reduzidos a 1024 dimensões.
 | artigo | BERT.ml | - | 16.1 | 31.5 | 45.2 |
 | artigo | OpenAI.small | - | 44.5 | 58.8 | 60.9 |
 | artigo | OpenAI.large | - | 47.3 | 61.8 | 60.8 |
+
+## Efeito do rerank por grupo
+
+Híbrida com rerank menos híbrida sem rerank, com o mesmo modelo e as mesmas consultas. No nDCG@10 × 100, positivo é ganho e negativo é perda; no p95, positivo é busca mais lenta e negativo é mais rápida.
+
+Diferenças entre os valores arredondados de `metricas.csv` e entre os p95 de cada modo em `latencia_por_grupo.csv`.
+
+Os números são do `e5-base`. O padrão da API é outro: a busca densa com `bge-m3`, sem rerank.
+
+| grupo | diferença de nDCG@10 | diferença de p95 (ms) |
+| --- | ---: | ---: |
+| G1 | +18.6 | +3517.93 |
+| G2 | +21.3 | +3198.94 |
+| G3 | +24.0 | +2899.45 |

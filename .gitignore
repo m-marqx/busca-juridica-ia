@@ -19,6 +19,8 @@ results/*
 !results/jina_uso.json
 !results/latencia.csv
 !results/latencia_api.csv
+!results/latencia_filtros.csv
+!results/latencia_por_grupo.csv
 !results/metricas.csv
 !results/ndcg10.png
 !results/rag_metricas.csv
