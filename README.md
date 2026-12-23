@@ -158,7 +158,7 @@ O documento precisa atender a todos os filtros enviados. Em `/perguntar`, se nen
 
 ### Observações práticas
 
-- **Primeira busca:** depois de iniciar, a primeira busca vetorial espera o modelo carregar (7,9 s medidos). A primeira com e5-base também baixa cerca de 1 GB.
+- **Primeira busca:** depois de iniciar, a primeira busca vetorial espera o modelo carregar. A primeira com e5-base também baixa cerca de 1 GB.
 - **Primeiro rerank:** baixa cerca de 500 MB. `RERANK_MODEL` troca o cross-encoder.
 - **Memória:** `ingerir` dentro do contêiner da API chegou ao limite de 6 GB usado no teste. Reserve memória suficiente para o Docker.
 - **Linux:** os arquivos que a API cria em `data/` pertencem ao uid 1000.
@@ -220,14 +220,14 @@ São duas medições diferentes, ambas com a consulta codificada na CPU.
 
 **HTTP, em `GET /buscar`** ([latencia_api.csv](results/latencia_api.csv)). A meta é p95 abaixo de 500 ms, e os dois modelos locais cumprem:
 
-| Modelo | p50 | p95 | p95 nas 3 rodadas |
-| ------ | ---: | ---: | ---: |
-| bge-m3 | 88,83 ms | 100,90 ms | 94 a 109 ms |
-| e5-base | 43,68 ms | 53,20 ms | 49 a 297 ms |
+| Modelo | p50 | p95 |
+| ------ | ---: | ---: |
+| bge-m3 | 88,83 ms | 100,90 ms |
+| e5-base | 43,68 ms | 53,20 ms |
 
 - **Protocolo:** busca densa, `k=10`, sem filtros, 150 consultas em sequência depois de 10 de aquecimento, na imagem de CPU, com a medição feita dentro do contêiner da API. A tabela traz a rodada mediana de três, pelo p95.
 - **Máquina:** Intel Core i9-14900K, com a API limitada a 6 GB de memória e o banco a 3 GB.
-- **Cache frio:** é a causa dos 297 ms do e5-base. Uma rodada extra do bge-m3, logo depois de reiniciar, teve p95 de 439 ms.
+- **Cache frio:** a tabela não mede as buscas logo depois de reiniciar, quando o índice ainda não está em memória.
 - **Fora da meta:** a Jina, porque depende da rede, e a busca com rerank.
 
 **Interna, só a função de busca** ([latencia.csv](results/latencia.csv)):
