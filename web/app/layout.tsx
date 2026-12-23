@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Navegacao } from "@/components/Navegacao";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,7 +10,10 @@ export const metadata: Metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
-      <body>{children}</body>
+      <body>
+        <Navegacao />
+        {children}
+      </body>
     </html>
   );
 }
