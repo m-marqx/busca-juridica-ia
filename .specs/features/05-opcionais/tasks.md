@@ -73,17 +73,19 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 
 **Effort**: xhigh
 **What**: Filtros nos três modos; densa filtrada exata em todos os trechos elegíveis, agregada por documento antes de LIMIT k; caminho sem filtros mantém HNSW.
-**Where**: `src/projeto_b/busca.py`, `tests/integration/test_busca_filtros.py`
+**Where**: `src/projeto_b/busca.py`, `sql/`, `src/projeto_b/avaliacao.py` (só para manter os ids das revisões), `tests/integration/test_busca_filtros.py`
 **Depends on**: None (feature 04)
 **Requirement**: RF17 (AC 1, 2)
 
-**Tools**: MCP: Context7 (pgvector distância exata; PostgreSQL CTE MATERIALIZED e EXPLAIN) · Skill: NONE
+**Tools**: MCP: Context7 (pgvector distância exata; PostgreSQL EXPLAIN) · Skill: NONE
 
 **Done when**:
 - [ ] Cada filtro sozinho e combinados: todos os resultados satisfazem, nos três modos
 - [ ] Densa filtrada retorna documento que estava fora dos `n_trechos` sem filtro
 - [ ] Fixture seletiva com todos os elegíveis fora do top-N global retorna ranking exato esperado; muitos trechos de um documento não impedem retornar k documentos distintos quando há elegíveis suficientes
 - [ ] EXPLAIN confirma pontuação exata dos elegíveis e agrupamento antes do corte; caminho sem filtros mantém o teste HNSW da feature 01
+- [ ] Documento sem ano fica fora quando há filtro de ano
+- [ ] `revisao_id` e `execucao_id` não mudam: os ids fixados em `tests/integration/test_revisao.py` passam sem edição
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 6 tests pass
 
@@ -103,7 +105,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] `ano_de > ano_ate` → 422; área desconhecida → 200 vazio
+- [ ] `ano_de > ano_ate` → 422 com o texto da spec, em `/buscar` e em `/perguntar`; ano fora de 1 a 9999 e NUL em área ou tema → 422; área desconhecida → 200 vazio
 - [ ] `/filtros` com distintos ordenados e anos min/max; `/modelos` com `exige_chave` e `disponivel`
 - [ ] Registro inativo com identidade preservada, tabela ausente ou credencial da Jina ausente → `disponivel=false`. Lexical continua disponível
 - [ ] `/perguntar` com filtro que elimina tudo → recusa sem LLM. Com dois resultados, confirmar a ordem do prompt e da lista de documentos. `[1, 3][2]` só produz fontes 1 e 2, com uma inválida
@@ -120,7 +122,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 
 **Effort**: medium
 **What**: `rerank.reordenar` com corte em 50; confirmar no Hugging Face o modelo padrão e a licença.
-**Where**: `src/projeto_b/rerank.py`, `tests/unit/test_rerank.py`
+**Where**: `src/projeto_b/rerank.py`, `src/projeto_b/fatiamento.py` e `src/projeto_b/rag.py` (corte compartilhado), `tests/unit/test_rerank.py`
 **Depends on**: None
 **Requirement**: RF15 (AC 1, 5)
 
@@ -128,7 +130,9 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 
 **Done when**:
 - [ ] Cross-encoder falso com scores conhecidos recebe no máximo 50 documentos. Empate usa documento_id crescente e o corte final ocorre após pontuação
-- [ ] Lista com 7 documentos → reordena os 7
+- [ ] Lista com 7 documentos → reordena os 7; lista vazia não carrega o modelo
+- [ ] O par enviado tem a consulta e o texto com enunciado e até 300 palavras do excerto; o prompt do RAG não muda
+- [ ] Falha ao carregar o modelo → `RerankIndisponivel`
 - [ ] Gate check passes: quick
 - [ ] Test count: ≥ 3 tests pass
 
@@ -149,10 +153,11 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 
 **Done when**:
 - [ ] Testar o caminho completo com k=1, filtros e 51 elegíveis. O falso cross-encoder recebe exatamente os primeiros 50 do RRF filtrado, o 50º vence, o 51º fica fora. Confirmar também lista com menos de 50 e lista vazia
-- [ ] Modo omitido aceita rerank. Lexical ou densa com rerank=true → 422 sem carregar o modelo. Resposta traz o indicador efetivo e padrão false
+- [ ] `modo=hibrida` explícito aceita rerank. Lexical, densa ou modo omitido com rerank=true → 422 com o texto da spec, sem carregar o modelo. Resposta traz o indicador efetivo e padrão false
 - [ ] `avaliar` sem opção reproduz a grade base sem carregar o modelo. Com `--rerank` há três linhas adicionais em métricas e uma em latência global. Conferir seis chaves no relatório por grupo com n de cada fixture
-- [ ] Tempos sintéticos distintos por grupo comprovam os três deltas de p95 e nDCG@10, inclusive negativos. Consultas desencontradas ou grupo ausente impedem publicação
-- [ ] Cross-encoder indisponível → 503 só com `rerank=true`
+- [ ] Tempos sintéticos distintos por grupo comprovam os três deltas de p95 e nDCG@10, inclusive negativos. Consultas desencontradas ou grupo ausente impedem publicação. `--rerank` sem o e5-base falha antes de medir
+- [ ] Cross-encoder indisponível → 503 `modelo de rerank indisponível` só com `rerank=true`
+- [ ] `revisao_id` e `execucao_id` não mudam
 - [ ] Gate check passes: full
 - [ ] Test count: ≥ 4 tests pass
 
@@ -164,15 +169,16 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 ### T5: Medição real do rerank
 
 **Effort**: medium
-**What**: Rodar `avaliar --rerank` no JurisTCU. Medir também filtros seletivo e amplo em `data/resultados/latencia_filtros.csv`. Publicar só os agregados revisados.
-**Where**: `data/resultados/` e `results/`
+**What**: Rodar `avaliar --rerank --modelos e5-base,bge-m3` no JurisTCU, na CPU e sem outra carga na máquina. Medir também filtros seletivo e amplo com `scripts/medir_filtros.py`, em `data/resultados/latencia_filtros.csv`. Publicar só os agregados revisados, acrescentando as linhas novas às referências sem trocar a grade base nem `avisos.txt`.
+**Where**: `scripts/medir_filtros.py`, `data/resultados/`, `results/` e a lista do `.gitignore`
 **Depends on**: T4
 **Requirement**: RF15, Success Criteria
 
 **Tools**: MCP: NONE · Skill: NONE
 
 **Done when**:
-- [ ] `latencia_por_grupo.csv` publicado com seis linhas e n=50 em cada uma. `comparacao.md` traz os três pares de deltas de nDCG@10 e p95 adicional em ms
+- [ ] `latencia_por_grupo.csv` publicado com seis linhas e n=50 em cada uma. `comparacao.md` traz os três pares de deltas de nDCG@10 e p95 adicional em ms, com o sinal real, e diz que são do e5-base
+- [ ] As linhas da grade base na mesma rodada batem com as publicadas, ou a diferença está documentada
 - [ ] Latência com filtros publicada separadamente, com filtros usados, modo, modelo, n, p50_ms e p95_ms; a medição padrão sem filtros não é substituída por ela
 - [ ] Gate check passes: build
 
@@ -193,7 +199,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 
 **Done when**:
 - [ ] e2e: busca mostra resultados em ordem. Cobrir 422 usando a lista real de validação do FastAPI, mensagem junto ao campo, 503 textual e formato desconhecido sem quebra
-- [ ] e2e: modelo indisponível desabilitado. Trocar de híbrida para lexical ou densa desmarca e desabilita rerank, sem enviar combinação inválida
+- [ ] e2e: a página começa em densa com bge-m3 e rerank desabilitado. Modelo indisponível fica desabilitado. Escolher híbrida habilita o rerank; voltar para lexical ou densa desmarca e desabilita, sem enviar combinação inválida
 - [ ] e2e: navegação só por teclado envia a busca; campos com `<label>`
 - [ ] Gate check passes: UI
 - [ ] Test count: ≥ 3 e2e tests pass
