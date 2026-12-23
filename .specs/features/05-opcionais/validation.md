@@ -438,53 +438,62 @@ Esta lista é a do Verifier, no fechamento da rodada 3. O que mudou desde então
 
 ### 1. CI de `web/`
 
-O job `web` roda `npm ci`, lint, build e os testes nos três navegadores. O job `docker` passou a construir e subir também a imagem `web` e confere que a página responde 200.
+O job `web` roda `npm ci`, lint, build e os testes nos três navegadores. O job `docker` passou a construir e subir também a imagem `web` e confere que ela entrega a página e o JavaScript dela.
 
-Os comandos do job `web`, repetidos num contêiner `ubuntu:24.04` com Node 22.24.0, passam: 258 testes. Com `web/` quebrado de propósito, cada etapa falha no que lhe cabe:
+Os comandos do job `web`, repetidos num contêiner `ubuntu:24.04` com Node 22.24.0, passam. Os do job `docker` também, num projeto novo do Compose, com volumes vazios e build com cache. Com `web/` quebrado de propósito, cada etapa falha no que lhe cabe:
 
 | Quebra | Etapa que falha |
 | ------ | --------------- |
 | `package.json` diferente do lockfile | `npm ci` |
 | Hook dentro de um `if` | lint |
 | Tipo errado em `useState` | build, e também `docker compose build` |
-| Sair da híbrida não desmarca o rerank | testes: 6 falhas em 258 |
+| Sair da híbrida não desmarca o rerank | testes: 6 falhas |
+| Imagem sem `.next/static` | a conferência do JavaScript; a página sozinha responde 200 |
 
-Desfeitas as quebras, os arquivos voltam a ser iguais aos que passaram, e o build passa. Os comandos do job `docker` também passam, num projeto novo do Compose, com volumes vazios e build com cache: API e interface respondem 200, e a busca, 503 antes da ingestão. **Falta a execução no GitHub Actions**, que só acontece depois do push.
+Os testes sobem o `server.js` do build, o mesmo da imagem, e não mais o `next start`, que o Next não suporta com `output: standalone`. **Falta a execução no GitHub Actions**, que só acontece depois do push.
 
 ### 2. Erro em `test_busca_filtros.py`
 
-**A causa não foi encontrada, e o erro não voltou.** O que se sabe dele:
+**Causa provável: o Windows deu a uma conexão nova uma porta local usada havia pouco para o mesmo servidor.** A conexão falha com `Address already in use (0x00002740/10048)`. O mecanismo foi reproduzido, mas só num teste de carga à parte: **a suíte nunca deu esse erro**, e a mensagem original se perdeu.
 
-- Foram 53 aprovados e 1 erro num arquivo de 54 testes. Um erro ao desmontar uma fixture daria 54 aprovados, então o erro foi ao montar uma.
-- A mensagem se perdeu porque o script do Verifier guardava só a última linha da saída.
-- O log do servidor não tinha erro além de `canceling autovacuum task`, que também aparece em execuções limpas.
+A favor:
 
-O que foi tentado:
+- O log do Windows tem um só evento Tcpip 4227, que descreve essa falha, naquela madrugada: às 06:23:37 UTC. A execução com o erro foi de 06:23:24 a 06:23:39 UTC.
+- O erro foi ao montar uma fixture (53 aprovados e 1 erro em 54 testes), e é nas fixtures que esses testes abrem conexões. O log do servidor não tinha erro, porque a conexão não chega a ele.
+- Conexões abertas e fechadas em sequência contra um servidor descartável deram essa mensagem uma vez perto da de número 10.000 e mais duas perto da 14.000, com o evento 4227 no mesmo segundo da primeira e nenhum erro no log do servidor.
 
-| Tentativa | Resultado |
-| --------- | --------- |
-| Duas execuções ao mesmo tempo no mesmo servidor | Dezenas de erros e várias falhas, com deadlocks no log do servidor. É outro quadro: não explica um erro só |
-| Troca atômica dos arquivos de cache, com quatro processos em paralelo no Windows | 30.861 trocas, nenhum erro |
-| Criar e remover 44 contêineres durante três execuções | 54 aprovados em cada uma |
+O que não fecha:
 
-Para a próxima vez, `tests/conftest.py` grava em `erros-pytest.log` a mensagem completa de todo erro ao montar ou desmontar uma fixture, e `tests/unit/test_registro_de_erros.py` prova isso lendo só a última linha da saída. No CI, o log do job já mostra a mensagem inteira. Nenhum teste ganhou repetição, `skip` ou `xfail`.
+- O teste de carga precisou de cerca de 10.000 conexões em segundos. Uma execução de `test_busca_filtros.py` abre 111, e a suíte de integração inteira abria 1.856. O Verifier rodava quatro execuções ao mesmo tempo, mas não se sabe quantas conexões a máquina abriu naqueles minutos.
+- `test_busca_filtros.py` rodou 120 vezes em seis servidores ao mesmo tempo, sem erro. Durante essas repetições houve outro evento 4227, e nenhum teste Python falhou. No mesmo intervalo, um teste do Firefox falhou uma vez ao abrir a página. Pode ter sido a mesma causa, mas a mensagem não foi guardada, e a falha não voltou em 15 repetições desse teste nem nas suítes completas seguintes.
 
-### 3. Tempos sem arquivo em `docs/avaliacao.md`
+**Correção:** os testes de integração usam uma só engine por sessão, e a suíte abre 1.264 conexões no lugar de 1.856. Cada empréstimo da conexão desfaz os ajustes de sessão do teste anterior. `tests/integration/test_conexoes.py` falha sem a correção; ele prova que a conexão é a mesma e que os ajustes não passam, não que o erro sumiu. **A correção diminui a exposição, não a elimina:** as conexões que o próprio código abre, como a da ingestão, continuam uma por chamada. Nenhum teste ganhou repetição, `skip` ou `xfail`.
 
-Os números das passadas extras da densa saíram de `docs/avaliacao.md` e de `STATE.md`, porque nenhum arquivo versionado os comprova. Ficou o que o código mostra: `avaliar` faz 10 buscas de aquecimento e não controla o cache de arquivos do sistema.
+Se um erro de fixture voltar, `tests/conftest.py` grava a mensagem completa em `erros-pytest.log`, e `tests/unit/test_registro_de_erros.py` prova isso lendo só a última linha da saída. No CI, o log do job já mostra a mensagem inteira.
+
+### 3. Tempos sem arquivo
+
+Saíram os números que nenhum arquivo versionado comprova: em `docs/avaliacao.md` e `STATE.md`, os das passadas extras da densa; em `docs/avaliacao.md`, o p95 da Jina numa rodada não publicada; no README, as faixas das três rodadas da API, os dois p95 com cache frio e o tempo da primeira busca. As tabelas de resultados do README foram conferidas com os CSVs de `results/`, sem diferença.
+
+Continuam sem arquivo versionado, e o texto diz que são medidas únicas ou de um teste: o tempo e o tamanho da instalação (README) e a memória de GPU por lote (`docs/embeddings.md`). O tempo de codificar a consulta (9,3 ms na GPU e 61,6 ms na CPU) foi medido de novo pelo Verifier da feature 03, com valores próximos (`validation.md` dela). As medianas de CPU e GPU de `docs/embeddings.md` são iguais às do relatório que `embeddar` grava em `data/cache/dispositivos/`, fora do git.
 
 ### 4. Outros navegadores, Linux e modo GPU
 
-- **Defeito corrigido.** No Firefox, apertar Enter logo depois de editar um campo desfazia a rolagem até o resultado, e em tela de celular ele ficava fora da vista. As duas páginas agora rolam no quadro seguinte. Antes, 4 de 12 repetições falhavam; depois, 60 de 60 passam.
+- **Defeito corrigido.** No Firefox, apertar Enter logo depois de editar um campo desfazia a rolagem até o resultado, e em tela de celular ele ficava fora da vista. As duas páginas agora rolam no quadro seguinte. A primeira versão dessa correção tinha outro defeito: com um 422 antes do quadro, a rolagem tirava da tela o campo com erro. Um teste novo em cada página cobre isso.
 - **Testes que dependiam do navegador.** O contorno do foco é conferido por largura, estilo e cor, porque cada navegador escreve o atalho `outline` de um jeito. Fora do Linux, o Tab do WebKit pula os links, como no Safari, e o teste põe o foco neles direto. As regras conferidas são as mesmas.
-- **Linux.** Os 86 testes passam nos três navegadores (258 de 258) no contêiner oficial do Playwright, com `next start` e com o `server.js` da imagem `web`. O contêiner rodou no Docker Desktop, que não é um host Linux nativo.
-- **Windows.** Chromium e Firefox passam. No WebKit, o processo do navegador às vezes cai no meio de um teste; nenhuma asserção falhou.
-- **No CI ficam os três.** O defeito acima só aparece no Firefox. No contêiner, a suíte inteira levou 40 s, e a instalação dos navegadores, pouco mais de 3 min.
-- **Modo GPU.** Com `docker-compose.gpu.yml` e o perfil `ui`, sobre o corpus real aberto só para leitura, a API registrou `consultas usando cuda` para o `bge-m3` e o `e5-base`, e a memória da placa em uso subiu de 1.967 para 4.350 MiB na carga. A busca (densa, com filtro, e híbrida com rerank) funcionou no Chromium e no Firefox. A página de perguntas funcionou no Chromium, com uma pergunta: 200, quatro acórdãos citados e links que levam ao cartão.
+- **Linux.** Os 88 testes passam nos três navegadores (264 de 264) em contêiner, no Docker Desktop, que não é um host Linux nativo: três execuções seguidas, com 4 CPUs.
+- **Windows.** 264 de 264 em três execuções seguidas com o comando padrão. Antes, o processo do WebKit caía no meio dos testes. Nas oito execuções do WebKit com horário registrado, o aviso do Windows de memória virtual insuficiente (evento 2004) aparece durante as duas com queda e em nenhuma das seis sem queda. O WebKit agora roda no máximo quatro de cada vez. Com a máquina sem memória por outro motivo, ele ainda falha: com a pilha de GPU no ar, 3 de 264 testes falharam, todos no WebKit, dois deles em asserções.
+- **Imagem `web`.** Contra o `server.js` do contêiner, sem outra carga, 264 de 264 em duas execuções.
+- **No CI ficam os três.** O defeito da rolagem só aparece no Firefox.
+- **Modo GPU.** Com `docker-compose.gpu.yml` e o perfil `ui`, sobre o corpus real aberto só para leitura, a API registrou `consultas usando cuda` para o `bge-m3` e o `e5-base`. No Chromium, no Firefox e no WebKit, a busca funcionou (densa com os dois modelos, filtro de ano, híbrida com rerank). Na página de perguntas, funcionaram a resposta com citações clicáveis, a recusa sem documentos elegíveis e o 422 no campo. Foram duas perguntas reais ao LLM, uma no Chromium e uma no Firefox; o WebKit recebeu a resposta do Firefox repetida. A recusa e o 422 foram conferidos no Firefox e no WebKit.
+
+### 5. Avaliação no corpus real
+
+`avaliar --modelos e5-base,bge-m3 --rerank` rodou sobre o banco carregado, em transações somente leitura. `conferir` achou diferença máxima de 0 ponto para `results/metricas.csv`, e as linhas `hibrida+rerank` saíram iguais às publicadas. A Jina não foi medida. Os tempos dessa execução não valem, porque a máquina tinha outras cargas. Uma tentativa anterior, junto com a pilha de GPU, parou por falta de memória do Windows.
 
 ### Continua sem verificação
 
 - Os jobs novos no GitHub Actions, até o push.
 - Um host Linux nativo, o Safari de um Mac ou iPhone e um leitor de tela real.
-- A página de perguntas em modo GPU no Firefox e no WebKit.
-- Os demais itens da lista do Verifier: medição e EXPLAIN no corpus real, download do cross-encoder e UAT.
+- Uma resposta do LLM pedida a partir do WebKit.
+- Os demais itens da lista do Verifier: EXPLAIN no corpus real, download do cross-encoder e UAT.
