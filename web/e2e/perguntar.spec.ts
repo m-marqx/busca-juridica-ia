@@ -415,27 +415,31 @@ test.describe("erros", () => {
     await expect(page.locator("[aria-invalid]")).toHaveCount(0);
   });
 
-  test("422 em lista: dois campos, cada mensagem no seu, e o que não é campo no alerta", async ({
+  test("422 em lista: três campos, cada mensagem no seu, e o que não é campo no alerta", async ({
     page,
   }) => {
     const pergunta = "Value should have at most 500 items after validation, not 501";
-    const ano = "Input should be a valid integer, unable to parse string as an integer";
+    const deAno = "Input should be a valid integer, unable to parse string as an integer";
+    const ateAno = "Input should be less than or equal to 9999";
     const extra = "Extra inputs are not permitted";
     await interceptar(
       page,
       comErro(422, [
         { loc: ["body", "pergunta"], msg: pergunta },
-        { loc: ["body", "ano_de"], msg: ano },
+        { loc: ["body", "ano_de"], msg: deAno },
+        { loc: ["body", "ano_ate"], msg: ateAno },
         { loc: ["body", "k"], msg: extra },
       ]),
     );
     await abrir(page, "/perguntar");
     await page.getByLabel("Ano inicial").fill("abc");
+    await page.getByLabel("Ano final").fill("10000");
     await enviar(page, "a".repeat(501));
     await esperarErroNoCampo(page.getByLabel("Pergunta"), pergunta);
-    await esperarErroNoCampo(page.getByLabel("Ano inicial"), ano);
+    await esperarErroNoCampo(page.getByLabel("Ano inicial"), deAno);
+    await esperarErroNoCampo(page.getByLabel("Ano final"), ateAno);
     await expect(page.getByLabel("Pergunta")).toBeFocused();
-    await expect(page.locator("[aria-invalid]")).toHaveCount(2);
+    await expect(page.locator("[aria-invalid]")).toHaveCount(3);
     await expect(alertas(page)).toHaveText([extra]);
   });
 
