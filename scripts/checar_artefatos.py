@@ -23,6 +23,9 @@ from typing import NamedTuple
 
 RAIZ = Path(__file__).resolve().parents[1]
 REVISOES = ("revisao_julgados.csv", "rag_revisao*.csv", "rag_revisao*.md", "rag_respostas.jsonl")
+REVISOES += ("manifesto.json",)  # traz o texto das consultas
+TABELAS = {".csv", ".jsonl", ".tsv"}
+BINARIOS = {".parquet", ".npy", ".npz", ".pkl", ".sqlite", ".sqlite3", ".db", ".gz", ".zip"}
 CHAVE = re.compile(rb"(?:sk-or-v1-|jina_|hf_)[A-Za-z0-9]{20,}")
 TAG = re.compile(r"</?[a-z][^<>]*>", re.IGNORECASE)
 JANELA = 12
@@ -44,11 +47,13 @@ def motivos(caminho: str, conteudo: bytes, autorizados: set[str]) -> list[str]:
     fixture = p.is_relative_to("tests/fixtures")
     em_results = p.parts[0] == "results"
     achados = []
-    if (p.name == ".env" or p.name.startswith(".env.")) and p.name != ".env.example":
+    if (
+        p.suffix == ".env" or p.name == ".env" or p.name.startswith(".env.")
+    ) and p.name != ".env.example":
         achados.append("arquivo de ambiente")
     if "data" in p.parts[:-1]:
         achados.append("arquivo em data/")
-    if p.suffix == ".parquet" or (p.suffix in {".csv", ".jsonl"} and not (fixture or em_results)):
+    if p.suffix in BINARIOS or (p.suffix in TABELAS and not (fixture or em_results)):
         achados.append("arquivo de dados")
     if any(fnmatchcase(p.name, padrao) for padrao in REVISOES):
         achados.append("revisão ou resposta individual")
