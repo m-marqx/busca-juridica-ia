@@ -4,6 +4,7 @@ import {
   abrir,
   API,
   conferirAcessibilidade,
+  conferirErroAntesDoQuadro,
   expect,
   FILTROS,
   json,
@@ -171,6 +172,15 @@ test.describe("resultados", () => {
     await expect.poll(() => presas.length).toBe(1);
     await comResultados(presas[0]);
     await expect(page.getByText(RESULTADOS[0].enunciado)).toBeInViewport({ ratio: 1 });
+  });
+
+  test("em 375 px, um 422 imediato deixa o campo com erro na tela", async ({ page }) => {
+    await interceptarBusca(page, comErro(422, [{ loc: ["query", "q"], msg: "inválido" }]));
+    await abrir(page, "/");
+    await conferirErroAntesDoQuadro(page, page.getByLabel("Consulta"), async () => {
+      await page.getByLabel("Consulta").fill("geradores");
+      await page.keyboard.press("Enter");
+    });
   });
 });
 

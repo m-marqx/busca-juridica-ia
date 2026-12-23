@@ -1,6 +1,16 @@
 import type { Locator, Page, Route } from "@playwright/test";
 import type { Documento, RespostaPergunta } from "@/lib/api";
-import { abrir, API, conferirAcessibilidade, expect, FILTROS, json, tab, test } from "./api";
+import {
+  abrir,
+  API,
+  conferirAcessibilidade,
+  conferirErroAntesDoQuadro,
+  expect,
+  FILTROS,
+  json,
+  tab,
+  test,
+} from "./api";
 
 const DOCUMENTOS: Documento[] = [
   {
@@ -396,6 +406,12 @@ test.describe("estados", () => {
     await expect.poll(() => presas.length).toBe(1);
     await json(presas[0], RESPOSTA);
     await expect(texto(page)).toBeInViewport({ ratio: 1 });
+  });
+
+  test("em 375 px, um 422 imediato deixa o campo com erro na tela", async ({ page }) => {
+    await interceptar(page, comErro(422, [{ loc: ["body", "pergunta"], msg: "inválido" }]));
+    await abrir(page, "/perguntar");
+    await conferirErroAntesDoQuadro(page, page.getByLabel("Pergunta"), () => enviar(page));
   });
 });
 

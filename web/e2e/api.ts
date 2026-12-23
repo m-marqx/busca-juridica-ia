@@ -59,6 +59,27 @@ export async function tab(page: Page, alvo: Locator) {
   await expect(alvo).toHaveCSS("outline-style", "solid");
 }
 
+/** Envia com `enviar`, recebe o 422 antes do próximo quadro e confere que o erro fica na tela. */
+export async function conferirErroAntesDoQuadro(
+  page: Page,
+  campo: Locator,
+  enviar: () => Promise<void>,
+) {
+  await page.setViewportSize({ width: 375, height: 500 });
+  await page.evaluate(() => {
+    const original = window.requestAnimationFrame;
+    window.requestAnimationFrame = (f) => window.setTimeout(() => original(f), 300);
+  });
+  await enviar();
+  await expect(campo).toBeFocused();
+  await expect(campo).toHaveAttribute("aria-invalid", "true");
+  // Este quadro é pedido depois do da página, então só chega depois dele.
+  await page.evaluate(() => new Promise((ok) => requestAnimationFrame(ok)));
+  // Do campo, basta uma parte: ao focar um textarea, o WebKit só garante a linha do cursor.
+  await expect(campo).toBeInViewport();
+  await expect(page.locator(".erro")).toBeInViewport({ ratio: 1 });
+}
+
 export async function conferirAcessibilidade(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations).toEqual([]);
