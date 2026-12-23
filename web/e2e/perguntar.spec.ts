@@ -1,6 +1,6 @@
 import type { Locator, Page, Route } from "@playwright/test";
 import type { Documento, RespostaPergunta } from "@/lib/api";
-import { abrir, API, conferirAcessibilidade, expect, FILTROS, json, test } from "./api";
+import { abrir, API, conferirAcessibilidade, expect, FILTROS, json, tab, test } from "./api";
 
 const DOCUMENTOS: Documento[] = [
   {
@@ -302,7 +302,10 @@ test.describe("citações", () => {
       const chegou = async (n: number) => {
         const cartao = page.locator(`#doc-${n}`);
         await expect(cartao).toBeFocused();
-        await expect(cartao).toHaveCSS("outline", "3px solid rgb(42, 61, 181)");
+        // Uma propriedade por vez: cada navegador escreve o atalho `outline` numa ordem.
+        await expect(cartao).toHaveCSS("outline-width", "3px");
+        await expect(cartao).toHaveCSS("outline-style", "solid");
+        await expect(cartao).toHaveCSS("outline-color", "rgb(42, 61, 181)");
         await expect(cartao.getByRole("heading")).toBeInViewport({ ratio: 1 });
         // O título está no topo da pilha: nada o cobre.
         expect(
@@ -544,32 +547,27 @@ test.describe("acessibilidade", () => {
   test("pergunta, citação e excerto só com o teclado", async ({ page }) => {
     const recebidos = await interceptar(page, com(comTexto("Orçamentos [1].", [1])));
     await abrir(page, "/perguntar");
-    const tab = async (alvo: Locator) => {
-      await page.keyboard.press("Tab");
-      await expect(alvo).toBeFocused();
-      await expect(alvo).toHaveCSS("outline-style", "solid");
-    };
-    await tab(page.getByRole("link", { name: "Busca" }));
-    await tab(page.getByRole("link", { name: "Pergunta" }));
-    await tab(page.getByLabel("Pergunta"));
+    await tab(page, page.getByRole("link", { name: "Busca" }));
+    await tab(page, page.getByRole("link", { name: "Pergunta" }));
+    await tab(page, page.getByLabel("Pergunta"));
     await page.keyboard.type("Quantos orçamentos?");
-    await tab(page.getByLabel("Área"));
+    await tab(page, page.getByLabel("Área"));
     await page.keyboard.type("L");
-    await tab(page.getByLabel("Tema"));
-    await tab(page.getByLabel("Ano inicial"));
+    await tab(page, page.getByLabel("Tema"));
+    await tab(page, page.getByLabel("Ano inicial"));
     await page.keyboard.type("2018");
-    await tab(page.getByLabel("Ano final"));
-    await tab(page.getByRole("button", { name: "Perguntar" }));
+    await tab(page, page.getByLabel("Ano final"));
+    await tab(page, page.getByRole("button", { name: "Perguntar" }));
     await page.keyboard.press("Enter");
     await expect(texto(page)).toBeVisible();
     expect(recebidos).toEqual([
       { pergunta: "Quantos orçamentos?", area: "Licitação", ano_de: 2018 },
     ]);
 
-    await tab(page.getByRole("link", { name: "Documento 1" }));
+    await tab(page, page.getByRole("link", { name: "Documento 1" }));
     await page.keyboard.press("Enter");
     await expect(page.locator("#doc-1")).toBeFocused();
-    await tab(page.locator("#doc-1 summary"));
+    await tab(page, page.locator("#doc-1 summary"));
     await page.keyboard.press("Enter");
     await expect(page.locator("#doc-1 .excerto")).toBeVisible();
   });

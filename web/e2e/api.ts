@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { test as base, expect, type Page, type Route } from "@playwright/test";
+import { test as base, expect, type Locator, type Page, type Route } from "@playwright/test";
 import type { Filtros, Modelo } from "@/lib/api";
 
 export const API = "http://localhost:8000";
@@ -45,6 +45,18 @@ export async function abrir(
   await page.route(`${API}/modelos`, (rota) => json(rota, modelos));
   await page.goto(caminho);
   await expect(page.getByLabel("Área").locator("option")).toHaveCount(filtros.areas.length + 1);
+}
+
+/** Tab até `alvo`, com o foco visível. */
+export async function tab(page: Page, alvo: Locator) {
+  // Fora do Linux, o WebKit faz como o Safari sem "Pressionar Tab para destacar cada item": pula os
+  // links. Lá o foco vai direto ao link, e a ordem dos outros campos continua conferida com Tab.
+  const pulaLinks =
+    process.platform !== "linux" && page.context().browser()?.browserType().name() === "webkit";
+  if (pulaLinks && (await alvo.getAttribute("href"))) await alvo.focus();
+  else await page.keyboard.press("Tab");
+  await expect(alvo).toBeFocused();
+  await expect(alvo).toHaveCSS("outline-style", "solid");
 }
 
 export async function conferirAcessibilidade(page: Page) {
