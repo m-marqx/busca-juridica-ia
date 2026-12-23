@@ -59,8 +59,11 @@ export default function PaginaBusca() {
     emCurso.current = busca;
     setSituacao({ buscando: dados.has("rerank") ? "rerank" : "simples" });
     // No celular ele fica abaixo da tela. No próximo quadro: logo depois de uma edição, o Firefox rola
-    // de volta ao campo e desfaria uma rolagem feita agora.
-    requestAnimationFrame(() => estado.current?.scrollIntoView({ block: "nearest" }));
+    // de volta ao campo e desfaria uma rolagem feita agora. Se um 422 chegar antes, fica o campo com erro.
+    requestAnimationFrame(() => {
+      if (!formulario.current?.querySelector("[aria-invalid]"))
+        estado.current?.scrollIntoView({ block: "nearest" });
+    });
     const { dados: resposta, erro } = await buscar(parametros, busca.signal);
     if (!busca.signal.aborted) setSituacao({ resposta, erro });
   }
