@@ -1,6 +1,6 @@
 # 04 — API, Docker e entrega reproduzível — Specification
 
-**Status**: In progress
+**Status**: Implementada e verificada (2026-12-22)
 **PRD**: RF13, RF14, RNF01, RNF02, RNF03, RNF05, RNF06; critérios de aceite "p95 de GET /buscar medido e publicado" e "sobe do zero com docker compose numa máquina limpa"; entregáveis README, gráfico e demonstração
 **Depends on**: 02-comparacao-modelos (busca), 03-rag (`rag.responder`)
 **Scope**: Large
@@ -11,10 +11,10 @@ Quem avalia o portfólio tem poucos minutos. Precisa subir o projeto com um coma
 
 ## Goals
 
-- [ ] `GET /buscar` e `POST /perguntar` documentados em OpenAPI, servidos pelo Docker Compose.
-- [ ] Medir e publicar p95 de `GET /buscar` em CPU na densa sem filtros nem reranqueamento. Meta de menos de 500 ms para cada modelo local, com bge-m3 como padrão (AD-011).
-- [ ] README com tabela por modo/modelo/grupo ao lado do artigo, gráfico de nDCG@10, limitações e demonstração em GIF.
-- [ ] Subir do zero com Docker Compose e reproduzir os resultados locais sem alterar as referências publicadas.
+- [x] `GET /buscar` e `POST /perguntar` documentados em OpenAPI, servidos pelo Docker Compose.
+- [x] Medir e publicar p95 de `GET /buscar` em CPU na densa sem filtros nem reranqueamento. Meta de menos de 500 ms para cada modelo local, com bge-m3 como padrão (AD-011).
+- [x] README com tabela por modo/modelo/grupo ao lado do artigo, gráfico de nDCG@10, limitações e demonstração em GIF.
+- [x] Subir do zero com Docker Compose e reproduzir os resultados locais sem alterar as referências publicadas.
 
 ## Out of Scope
 
@@ -176,14 +176,14 @@ Quem avalia o portfólio tem poucos minutos. Precisa subir o projeto com um coma
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| RF13 (/buscar) | P1: Busca por HTTP | Tasks | Pending |
-| RF13 (/perguntar) | P1: Pergunta por HTTP | Tasks | Pending |
-| RF13 (/saude, OpenAPI) | P1: Saúde e documentação | Tasks | Pending |
-| RF14, RNF01 | P1: Docker Compose | Tasks | Pending |
-| RNF02 | P1: Latência | Tasks | Pending |
-| RNF03 | P1: Busca por HTTP (AC 7) | Tasks | Pending |
-| RNF06 + entregáveis | P1: README | Tasks | Pending |
-| RNF04, RNF05 | P1: Segurança e CI | Tasks | Pending |
+| RF13 (/buscar) | P1: Busca por HTTP | Execute | Verified |
+| RF13 (/perguntar) | P1: Pergunta por HTTP | Execute | Verified |
+| RF13 (/saude, OpenAPI) | P1: Saúde e documentação | Execute | Verified |
+| RF14, RNF01 | P1: Docker Compose | Execute | Verified |
+| RNF02 | P1: Latência | Execute | Verified |
+| RNF03 | P1: Busca por HTTP (AC 7) | Execute | Verified |
+| RNF06 + entregáveis | P1: README | Execute | Verified |
+| RNF04, RNF05 | P1: Segurança e CI | Execute | Verified |
 
 **Coverage:** 8 total, 8 mapped to tasks, 0 unmapped.
 
@@ -191,6 +191,6 @@ Quem avalia o portfólio tem poucos minutos. Precisa subir o projeto com um coma
 
 ## Success Criteria
 
-- [ ] Máquina limpa: clone → `cp .env.example .env` → `docker compose up -d` → `docker compose exec api python -m projeto_b ingerir --modelos bge-m3` → `docker compose exec api python -m projeto_b avaliar` funciona sem chave de API; /buscar passa de 503 dados ainda não ingeridos para 200 sem reiniciar a API.
-- [ ] Publicar p95 de séries válidas por modelo local e registrar separadamente qualquer pendência. Roteiro mínimo preserva referências com 18 ou 24 linhas de base.
-- [ ] README com tabela, gráfico, GIF e limitações.
+- [x] Máquina limpa: clone → `cp .env.example .env` → `docker compose up -d` → `docker compose exec api python -m projeto_b ingerir --modelos bge-m3` → `docker compose exec api python -m projeto_b avaliar` funciona sem chave de API; /buscar passa de 503 dados ainda não ingeridos para 200 sem reiniciar a API.
+- [x] Publicar p95 de séries válidas por modelo local e registrar separadamente qualquer pendência. Roteiro mínimo preserva referências com 18 ou 24 linhas de base.
+- [x] README com tabela, gráfico, GIF e limitações.

@@ -135,30 +135,27 @@
 
 ## Handoff
 
-- **Feature**: `.specs/features/03-rag`: T1–T11 concluídas. A revisão da T14 da feature 02 também está concluída.
-- **Phase / Task**: Execute concluído; Verifier PASS (`.specs/features/03-rag/validation.md`).
-- **Completed**: de `0f2803d` (spec alinhada ao AD-011) ao commit que fecha estes documentos, com um commit por task, um complementar na T7 e na T8 e as correções pedidas pelo Verifier (`e82ffa7`, `eb342c4`, `923358b`). Decisões novas: AD-012, AD-013 e AD-014.
-- **Resultados** (`results/rag_metricas.csv`): `nvidia/nemotron-3.5-super-vl:free`, 77,8% de precisão das citações, 21,0% não julgadas, 0,0% sem citação, 0,0% de recusa no G3 e 10/10 recusas fora do domínio. Reserva `nvidia/nemotron-3-ultra-550b-a55b:free`: 81,1%, 18,9%, 0,0%, 0,0% e 10/10.
-- **Revisões manuais**:
-  - **T10 da feature 03.** 30 respostas do principal: 76,7% fiéis (23) e 66,7% com citações corretas (20). Notas do autor; depois um LLM (Claude), a pedido do autor, corrigiu o texto de 9 observações e não mudou nenhuma nota. O reserva não foi revisado.
-  - **T14 da feature 02.** 184 notas de `r4e3a9dde117b29bd`, 40,2% positivas (74), atribuídas por um LLM (Claude Opus 5.6) em 2026-12-22, a pedido do autor, e depois revisadas pelo autor, que mudou algumas. Não são as notas do JurisTCU.
-- **Validation**: build gate verde com 820 testes (537 unitários, 283 de integração). CI verde em `main` (`924c316`).
-- **O que a feature 04 precisa saber**:
-  - **Interface.** `rag.responder(conn, pergunta, ...)` devolve `RespostaRAG`. Passe uma conexão sem transação aberta: `recuperar_documentos` abre e fecha a dela, para não prender uma transação durante a chamada ao LLM. O atendimento usa `permitir_fallback=True`.
-  - **Specs desatualizadas.** As specs de 04 e 05 ainda citam a híbrida com e5-base como padrão. O AD-011 manda densa com bge-m3; cada feature alinha a sua.
-  - **GPU.** `busca.densa` só usa a GPU com `dispositivo="cuda"` (AD-013). Consultas simultâneas na GPU passam uma de cada vez por uma trava. A carga do modelo na CPU (`_modelo`) não tem trava: com threads, carregue-o na partida.
-  - **Tempo de resposta.** O timeout de 60 s vale por leitura, não para a chamada inteira. O intervalo mínimo de 4 s entre chamadas ao LLM vale para o processo inteiro, então pedidos simultâneos esperam.
-  - **Erros do LLM.** `LLMIndisponivel.status` traz o código da última tentativa, ou `None` em timeout e perda de conexão. A API traduz para 503.
-  - **Reserva.** É o `nvidia/nemotron-3-ultra-550b-a55b:free` (AD-014), da mesma empresa do principal. Ele completou a avaliação sem 429, mas a troca automática do principal para ele só foi testada com cliente falso.
-  - **Arquivos lidos em execução.** `avaliar-rag` lê `tests/fixtures/fora_dominio.json`; uma imagem Docker sem `tests/` não roda esse comando.
+- **Feature**: `.specs/features/04-api-entrega`: T1–T12 concluídas. Com ela, as features 01 a 04 estão prontas; a 05 é opcional.
+- **Phase / Task**: Execute concluído; Verifier PASS (`.specs/features/04-api-entrega/validation.md`).
+- **Completed**: de `9a3eedd` (specs alinhadas ao AD-011 e ao AD-013) ao commit que fecha estes documentos. Tasks novas em relação ao plano original: T11 (modo GPU no Compose) e T12 (`conferir`). Decisão nova: AD-015.
+- **Resultados**:
+  - **Latência HTTP na CPU** (`results/latencia_api.csv`, medida dentro do contêiner): p95 de 100,90 ms com bge-m3 e 53,20 ms com e5-base; meta de 500 ms cumprida. Com o cache frio, o bge-m3 chegou a 439 ms.
+  - **Instalação limpa**: clone, volumes novos, imagem de CPU e nenhuma chave. `conferir` passa com diferença máxima de 2,0 pontos. Os vetores do corpus inteiro foram importados de parquets; a geração do zero só foi provada em 30 documentos sintéticos. A geração completa na CPU (cerca de 8 h, estimativa) nunca foi executada.
+- **O que a próxima feature precisa saber**:
+  - **API.** `api.py` só chama `busca` e `rag` (AD-004). Cada busca usa uma transação REPEATABLE READ, e `/perguntar` devolve a conexão ao pool antes de chamar o LLM.
+  - **Pool.** `/buscar` segura uma conexão (limite de 15) enquanto codifica a consulta. Muitos pedidos durante a primeira carga do modelo podem atrasar o `/saude`.
+  - **Troca de modelo com a API no ar.** Se `ingerir --substituir-modelo` confirmar enquanto uma consulta é codificada, essa busca pode voltar vazia. Conclusão da leitura do código, não testada.
+  - **Contrato HTTP.** O caractere NUL dá 422, mas a regra não aparece no OpenAPI de `Pergunta`. Um corpo que não é UTF-8 dá 400.
+  - **Compose.** `POSTGRES_PASSWORD` não pode ter caracteres reservados de URL. No Linux, arquivos que a API cria em `data/` pertencem ao uid 1000; isso não foi testado em um host Linux com outro uid.
+  - **Regra de artefatos.** O CI roda `scripts/checar_artefatos.py` sem o corpus. Antes de um push, rode-o com `--commits origin/main..HEAD --corpus data/raw`. Na árvore, quatro frases de `tests/fixtures/mini/doc.csv` são iguais a consultas reais (4, 11, 46 e 100). Elas já estavam em `main` e ficaram: o texto entra nos ids de revisão fixados em `tests/integration/test_revisao.py`.
   - **avisos.txt.** `avaliar` reescreve o arquivo inteiro; rode `avaliar-rag` depois dele.
-  - **Ambiente CUDA e caches.** `data/`, `.env` e `.venv-cuda` não acompanham um worktree novo. Copie `data/raw/` e `data/cache/` deste worktree. O README, seção "GPU NVIDIA (opcional)", recria o ambiente. O `data/revisoes/julgados/` da feature 02 fica só no worktree dela.
-  - **Banco.** Os três modelos estão carregados no Compose do projeto `01-fundacao-impl-7e5f77`, porta 5433. Não reingerir: mudar o corpus ou a ordem da busca separa as notas das revisões.
   - **Chamadas à Jina.** `avaliar` sem `--modelos` chama a API paga quando `JINA_API_KEY` e `JINA_MODEL` estão no ambiente. Use `--modelos e5-base,bge-m3`.
   - **Publicação.** Todo arquivo novo em `results/` precisa entrar na lista do `.gitignore`.
+  - **Banco.** Os três modelos estão carregados no Compose do projeto `01-fundacao-impl-7e5f77`, porta 5433. Não reingerir: mudar o corpus ou a ordem da busca separa as notas das revisões. `data/revisoes/` não acompanha um worktree novo.
+- **Não verificado**: API real da Jina pela rota HTTP e instalação em um host Linux fora do CI.
 - **In-progress** (file:line): none
-- **Next step**: feature 04-api-entrega.
-- **Pendente do usuário**: nada.
-- **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env`). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo nesse banco.
+- **Next step**: PR de `claude/04-api-entrega-ae4a0b` para `main`, quando o usuário pedir. Depois, a feature 05-opcionais, se ele quiser.
+- **Pendente do usuário**: escolher uma licença para o código; o repositório não tem `LICENSE`.
+- **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env` fora do Compose). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo nesse banco.
 - **Uncommitted files**: none
-- **Branch**: `claude/03-revisao-autor`, no remoto, a partir de `main`, com PR para `main`. O [PR #2](https://github.com/m-marqx/projeto-b-juristcu/pull/2) levou as features 01, 02 e 03 para `main` por rebase: 69 ids curtos de commit citados nos documentos não estão no histórico de `main` e são encontrados por esse PR.
+- **Branch**: `claude/04-api-entrega-ae4a0b`, no remoto, a partir de `main`. O [PR #2](https://github.com/m-marqx/projeto-b-juristcu/pull/2) levou as features 01, 02 e 03 para `main` por rebase: 69 ids curtos de commit citados nos documentos não estão no histórico de `main` e são encontrados por esse PR.

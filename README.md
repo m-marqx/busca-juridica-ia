@@ -95,7 +95,7 @@ Em 2026-12-22, o roteiro rodou em um clone limpo, com volumes novos, imagem de C
 
 **Os vetores do corpus inteiro não foram gerados nessa instalação.** Eles foram importados de parquets gerados antes. A geração do zero no contêiner foi comprovada só em um corpus sintético de 30 documentos (33 trechos). A geração completa na CPU nunca foi executada: as 8 h são uma estimativa.
 
-| Item | Medido |
+| Item | Medido uma vez, valor aproximado |
 | ---- | ------ |
 | `ingerir`, com o parquet pronto | 107 s |
 | `avaliar` | 88 s |
