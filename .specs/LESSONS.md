@@ -128,6 +128,48 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: validation.md round 2, mutant P408; tests/unit/test_llm.py:521 (testes)
 - last seen: 2026-12-22T19:24:40Z
 
+### L-020 — Assert the elements a chart must show on the figure object, not only the input data and the PNG header.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `grafico` · harmful: 0
+- features: 04-api-entrega
+- evidence: validation.md sensor U10,U19; src/projeto_b/grafico.py:57,73; P1 README AC2 (grafico)
+- last seen: 2026-12-23T01:53:25Z
+
+### L-021 — Test a git-history scan with a merge commit whose content is in neither parent.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `ci` · harmful: 0
+- features: 04-api-entrega
+- evidence: validation.md sensor U16; scripts/checar_artefatos.py:140 (ci)
+- last seen: 2026-12-23T01:53:25Z
+
+### L-022 — List in the spec the file formats and names that an artifact rule must block.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `ci` · harmful: 0
+- features: 04-api-entrega
+- evidence: validation.md precision gap 4; P1 Seguranca AC4; scripts/checar_artefatos.py:51 (ci)
+- last seen: 2026-12-23T01:53:25Z
+
+### L-023 — Set a reproduction tolerance from repeated runs of every configuration it covers, with margin above the largest observed difference.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `avaliacao` · harmful: 0
+- features: 04-api-entrega
+- evidence: validation.md precision gap 2; P1 Docker AC2; AD-015; src/projeto_b/conferencia.py:25 (avaliacao)
+- last seen: 2026-12-23T01:53:25Z
+
+### L-024 — State in the spec where a latency client runs, how many rounds it takes and which round is published.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `medicao` · harmful: 0
+- features: 04-api-entrega
+- evidence: validation.md precision gap 3; P1 Latencia AC1,AC2; results/latencia_api.csv (medicao)
+- last seen: 2026-12-23T01:53:25Z
+
+### L-025 — Give the exact error text in the spec for every error response that tests compare literally.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: 04-api-entrega
+- evidence: validation.md precision gaps 1,5; P1 Busca AC5,AC6; src/projeto_b/api.py:167,173,187 (api)
+- last seen: 2026-12-23T01:53:25Z
+
+### L-026 — Give every entry of an allow or block list its own test case, because one entry does not cover the others.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `ci` · harmful: 0
+- features: 04-api-entrega
+- evidence: validation.md round 2, mutant R7; scripts/checar_artefatos.py:28 (ci)
+- last seen: 2026-12-23T02:02:41Z
+
 ## Quarantined (failed when applied — ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

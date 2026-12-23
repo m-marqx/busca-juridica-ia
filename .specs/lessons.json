@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 20,
+  "next_id": 27,
   "lessons": [
     {
       "id": "L-001",
@@ -347,6 +347,132 @@
       ],
       "created": "2026-12-22T19:24:40Z",
       "last_seen": "2026-12-22T19:24:40Z"
+    },
+    {
+      "id": "L-020",
+      "key": "surviving_mutant::assert the elements a chart must show on the figure object not only the input data and the png header",
+      "text": "Assert the elements a chart must show on the figure object, not only the input data and the PNG header.",
+      "signal": "surviving_mutant",
+      "scope": "grafico",
+      "status": "candidate",
+      "features": [
+        "04-api-entrega"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md sensor U10,U19; src/projeto_b/grafico.py:57,73; P1 README AC2 (grafico)"
+      ],
+      "created": "2026-12-23T01:53:25Z",
+      "last_seen": "2026-12-23T01:53:25Z"
+    },
+    {
+      "id": "L-021",
+      "key": "surviving_mutant::test a git history scan with a merge commit whose content is in neither parent",
+      "text": "Test a git-history scan with a merge commit whose content is in neither parent.",
+      "signal": "surviving_mutant",
+      "scope": "ci",
+      "status": "candidate",
+      "features": [
+        "04-api-entrega"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md sensor U16; scripts/checar_artefatos.py:140 (ci)"
+      ],
+      "created": "2026-12-23T01:53:25Z",
+      "last_seen": "2026-12-23T01:53:25Z"
+    },
+    {
+      "id": "L-022",
+      "key": "spec_precision_gap::list in the spec the file formats and names that an artifact rule must block",
+      "text": "List in the spec the file formats and names that an artifact rule must block.",
+      "signal": "spec_precision_gap",
+      "scope": "ci",
+      "status": "candidate",
+      "features": [
+        "04-api-entrega"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md precision gap 4; P1 Seguranca AC4; scripts/checar_artefatos.py:51 (ci)"
+      ],
+      "created": "2026-12-23T01:53:25Z",
+      "last_seen": "2026-12-23T01:53:25Z"
+    },
+    {
+      "id": "L-023",
+      "key": "spec_precision_gap::set a reproduction tolerance from repeated runs of every configuration it covers with margin above the largest observed difference",
+      "text": "Set a reproduction tolerance from repeated runs of every configuration it covers, with margin above the largest observed difference.",
+      "signal": "spec_precision_gap",
+      "scope": "avaliacao",
+      "status": "candidate",
+      "features": [
+        "04-api-entrega"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md precision gap 2; P1 Docker AC2; AD-015; src/projeto_b/conferencia.py:25 (avaliacao)"
+      ],
+      "created": "2026-12-23T01:53:25Z",
+      "last_seen": "2026-12-23T01:53:25Z"
+    },
+    {
+      "id": "L-024",
+      "key": "spec_precision_gap::state in the spec where a latency client runs how many rounds it takes and which round is published",
+      "text": "State in the spec where a latency client runs, how many rounds it takes and which round is published.",
+      "signal": "spec_precision_gap",
+      "scope": "medicao",
+      "status": "candidate",
+      "features": [
+        "04-api-entrega"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md precision gap 3; P1 Latencia AC1,AC2; results/latencia_api.csv (medicao)"
+      ],
+      "created": "2026-12-23T01:53:25Z",
+      "last_seen": "2026-12-23T01:53:25Z"
+    },
+    {
+      "id": "L-025",
+      "key": "spec_precision_gap::give the exact error text in the spec for every error response that tests compare literally",
+      "text": "Give the exact error text in the spec for every error response that tests compare literally.",
+      "signal": "spec_precision_gap",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "04-api-entrega"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md precision gaps 1,5; P1 Busca AC5,AC6; src/projeto_b/api.py:167,173,187 (api)"
+      ],
+      "created": "2026-12-23T01:53:25Z",
+      "last_seen": "2026-12-23T01:53:25Z"
+    },
+    {
+      "id": "L-026",
+      "key": "surviving_mutant::give every entry of an allow or block list its own test case because one entry does not cover the others",
+      "text": "Give every entry of an allow or block list its own test case, because one entry does not cover the others.",
+      "signal": "surviving_mutant",
+      "scope": "ci",
+      "status": "candidate",
+      "features": [
+        "04-api-entrega"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md round 2, mutant R7; scripts/checar_artefatos.py:28 (ci)"
+      ],
+      "created": "2026-12-23T02:02:41Z",
+      "last_seen": "2026-12-23T02:02:41Z"
     }
   ]
 }

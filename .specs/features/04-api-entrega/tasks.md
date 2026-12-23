@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/04-api-entrega/design.md`
-**Status**: In progress
+**Status**: Done
 **Pré-requisito**: comparação local da 02 e RAG da 03 verificados. RF04 pode continuar pendente sem impedir a entrega local.
 
 ---
@@ -162,7 +162,7 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 - [x] `docker build .` conclui; `docker run ... id -u` ≠ 0
 - [x] Usuário da imagem executa `python -m projeto_b --help` e `uvicorn --version` no ambiente instalado, com PyTorch de CPU; `sql/` é encontrado dentro da imagem
 - [x] `.dockerignore` exclui `data/`, `.env`, `.venv`, `web/`
-- [ ] Gate check passes: build
+- [x] Gate check passes: build
 
 **Tests**: none · **Gate**: build
 **Commit**: `build: dockerfile for the API`
@@ -183,8 +183,8 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 - [x] Sem GPU e sem `.env`, `docker compose up -d` → `api` healthy; `/saude` 200 na porta publicada
 - [x] `docker compose restart` mantém dados e cache
 - [x] Em Linux com volumes novos, o usuário da aplicação escreve em `data/` e no cache, e lê `results/` montado somente para leitura
-- [ ] Com volumes novos, API inicia antes da ingestão; exec api ingerir funciona e a busca fica disponível sem restart
-- [ ] Gate check passes: build
+- [x] Com volumes novos, API inicia antes da ingestão; exec api ingerir funciona e a busca fica disponível sem restart
+- [x] Gate check passes: build
 
 **Tests**: none (smoke registrado no commit) · **Gate**: build
 **Commit**: `build: add api service to docker compose`
@@ -246,7 +246,7 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 **Done when**:
 - [x] Sem o override, a imagem continua com PyTorch de CPU
 - [x] Com o override, `torch.cuda.is_available()` é verdadeiro na `api` e uma consulta vetorial usa a GPU
-- [ ] Gate check passes: build
+- [x] Gate check passes: build
 
 **Tests**: none (smoke registrado no commit) · **Gate**: build
 **Commit**: `build: optional GPU mode for docker compose`
@@ -289,7 +289,7 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 - [x] Testar a regra com listas simuladas contendo .env, dados, caches, os três arquivos de revisão/respostas e notebook com output. Confirmar que as referências autorizadas e fixtures sintéticas passam
 - [x] Smoke no CI (Linux): `docker compose up -d --wait`, `/saude` 200, `/buscar` 503 `dados ainda não ingeridos` e escrita em `data/` pelo usuário da aplicação
 - [x] Simular uma publicação com conteúdo sentinela no corpus e falhar se ele aparecer em um artefato versionável
-- [ ] Gate check passes: build
+- [x] Gate check passes: build
 
 **Tests**: unit (regra de artefatos) · **Gate**: build
 **Commit**: `ci: build images and block committed env files`
@@ -313,7 +313,7 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 - [x] Nenhuma chave de API no ambiente do contêiner
 - [x] Geração de embeddings do zero comprovada no contêiner, e o README diz o que não foi gerado do zero
 - [x] Cada modelo local tem sua série válida em CPU, p95 e veredito independente. Publicar a causa medida se ≥ 500 ms e identificar série ausente como pendente
-- [ ] Gate check passes: build
+- [x] Gate check passes: build
 
 **Tests**: none · **Gate**: build
 **Commit**: `chore(results): clean-machine reproduction and API latency`
@@ -334,7 +334,7 @@ T11 e T12 entraram no alinhamento com o AD-011; a numeração das outras tasks f
 - [x] Todas as seções da spec, na ordem
 - [x] Todos os números do README batem com `results/`
 - [x] Limitações cobrem todos os itens da spec. Distinguir medição CPU/GPU da geração de trechos, latência interna da busca e latência HTTP em CPU
-- [ ] Gate check passes: build
+- [x] Gate check passes: build
 
 **Tests**: none · **Gate**: build
 **Commit**: `docs: README with results, limitations and demo`
