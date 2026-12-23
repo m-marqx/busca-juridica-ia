@@ -52,6 +52,7 @@ services:
       OPENROUTER_MODEL_FALLBACK:
       JINA_API_KEY:
       JINA_MODEL:
+      RERANK_MODEL:
       CORS_ORIGINS:
     ports:
       # Só na própria máquina: a API não tem autenticação.
@@ -60,6 +61,22 @@ services:
       - ./data:/app/data
       - ./results:/app/results:ro
       - hf_cache:/home/app/.cache/huggingface
+
+  web:
+    profiles: [ui]
+    build:
+      context: ./web
+      args:
+        # Quem chama a API é o navegador, na máquina do usuário: o nome de serviço api não serve.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:${API_PORT:-8000}}
+    image: ${COMPOSE_PROJECT_NAME}-web
+    depends_on:
+      # A página carrega modelos e filtros uma vez só, ao abrir.
+      api:
+        condition: service_healthy
+    ports:
+      # Só na própria máquina. Abra por localhost, a origem que CORS_ORIGINS libera por padrão.
+      - "127.0.0.1:3000:3000"
 
 volumes:
   pgdata:
