@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-// E2E_URL testa um servidor que já está no ar, como o contêiner `web`, no lugar do `next start`.
+// E2E_URL testa um servidor que já está no ar, como o contêiner `web`, no lugar do `npm start`.
 const { E2E_URL } = process.env;
 const ORIGEM = E2E_URL ?? "http://127.0.0.1:3100";
 
@@ -17,9 +17,9 @@ export default defineConfig({
   webServer: E2E_URL
     ? undefined
     : {
-        command: "npm run start -- -H 127.0.0.1 -p 3100",
+        command: "npm start",
         url: ORIGEM,
         reuseExistingServer: false,
-        env: { NEXT_TELEMETRY_DISABLED: "1" },
+        env: { NEXT_TELEMETRY_DISABLED: "1", HOSTNAME: "127.0.0.1", PORT: "3100" },
       },
 });
