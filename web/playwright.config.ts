@@ -13,6 +13,8 @@ export default defineConfig({
   projects: (["chromium", "firefox", "webkit"] as const).map((browserName) => ({
     name: browserName,
     use: { browserName },
+    // Com 16 de uma vez, o Windows ficou sem memória virtual e o WebKit caiu no meio dos testes.
+    workers: browserName === "webkit" ? 4 : undefined,
   })),
   webServer: E2E_URL
     ? undefined
