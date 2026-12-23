@@ -5,17 +5,15 @@
 Buscador da jurisprudência selecionada do Tribunal de Contas da União (TCU). Ele aceita perguntas em linguagem natural, devolve os acórdãos mais próximos e pode responder citando os acórdãos usados.
 
 - **Dados:** 16.045 documentos do [JurisTCU](https://huggingface.co/datasets/LeandroRibeiro/JurisTCU), divididos em 64.855 trechos.
-- **Busca:** lexical (PostgreSQL), densa (embeddings e pgvector) e híbrida (fusão das duas). O padrão é a densa com o modelo aberto bge-m3, que roda na própria máquina e não exige chave de API.
+- **Busca:** lexical (PostgreSQL), densa (embeddings e pgvector) e híbrida (fusão das duas). O padrão é a densa com o modelo aberto bge-m3, que roda na própria máquina e não exige chave de API. Há filtros por área, tema e ano, e a híbrida pode ser reordenada por um cross-encoder (rerank).
 - **Avaliação:** as 150 consultas do gabarito público, com os resultados ao lado dos publicados no [artigo do dataset](https://arxiv.org/abs/2503.08379).
-- **Entrega:** API HTTP com FastAPI e Docker Compose.
-
-Filtros, reranqueamento e interface web em Next.js são [opcionais](.specs/features/05-opcionais/) e não estão implementados.
+- **Entrega:** API HTTP com FastAPI, interface web opcional em Next.js e Docker Compose.
 
 ## Demonstração
 
-![Swagger da API: GET /buscar devolve três acórdãos para "pagamento adiantado ao fornecedor", e POST /perguntar responde "Posso pagar o fornecedor antes da entrega?" citando um acórdão](docs/demo.gif)
+![Interface web: a busca por "obra com imprevisto no solo" devolve 10 acórdãos e, com o filtro de área Obras públicas, 3; na página de perguntas, "Posso nomear o fiscal do contrato depois do início do serviço?" recebe uma resposta que cita um acórdão, e o clique na citação destaca o cartão dele](docs/demo.gif)
 
-*Dados sintéticos: o GIF usa os 30 documentos fictícios dos testes, não acórdãos reais. A resposta foi gerada pelo LLM principal, pelo OpenRouter.*
+*Dados sintéticos: os 18 acórdãos são fictícios e foram escritos para a gravação. A resposta foi gerada pelo LLM principal, pelo OpenRouter. A espera por ela foi encurtada.*
 
 ## Resultados
 
@@ -27,6 +25,7 @@ nDCG@10 × 100 por grupo de consultas. Vai de 0 a 100, e maior é melhor. Cada g
 | Projeto | BM25 de referência | - | 28,2 | 56,1 | 53,0 |
 | Projeto | Densa | e5-base | 28,6 | 46,5 | 51,3 |
 | Projeto | Híbrida | e5-base | 20,4 | 36,6 | 36,8 |
+| Projeto | Híbrida com rerank | e5-base | 39,0 | 57,9 | 60,8 |
 | **Projeto** | **Densa (padrão)** | **bge-m3** | **43,3** | **60,1** | **63,7** |
 | Projeto | Híbrida | bge-m3 | 25,7 | 39,8 | 40,8 |
 | Projeto | Densa | Jina v4, 1.024 dimensões | 28,7 | 46,8 | 54,3 |
@@ -35,10 +34,12 @@ nDCG@10 × 100 por grupo de consultas. Vai de 0 a 100, e maior é melhor. Cada g
 | Artigo | OpenAI.small | - | 44,5 | 58,8 | 60,9 |
 | Artigo | OpenAI.large | - | 47,3 | 61,8 | 60,8 |
 
-![Barras de nDCG@10 no G1: densa com bge-m3 43,3; densa com Jina v4 28,7; densa com e5-base 28,6; BM25 de referência 28,2; híbrida com bge-m3 25,7; híbrida com e5-base 20,4; híbrida com Jina v4 19,3; lexical 8,4. Referências do artigo: BM25 27,5 e OpenAI.large 47,3](results/ndcg10.png)
+![Barras de nDCG@10 no G1: densa com bge-m3 43,3; híbrida com rerank e e5-base 39,0; densa com Jina v4 28,7; densa com e5-base 28,6; BM25 de referência 28,2; híbrida com bge-m3 25,7; híbrida com e5-base 20,4; híbrida com Jina v4 19,3; lexical 8,4. Referências do artigo: BM25 27,5 e OpenAI.large 47,3](results/ndcg10.png)
 
 - **A densa com bge-m3 passa o BM25 do artigo nos três grupos.** Fica abaixo do OpenAI.large no G1 e no G2 e acima no G3.
-- **A híbrida perde para a densa.** A fusão dá o mesmo peso à busca lexical do PostgreSQL, que é fraca nesse corpus. O notebook [`analise_erros.ipynb`](notebooks/analise_erros.ipynb) detalha.
+- **Sem rerank, a híbrida perde para a densa.** A fusão dá o mesmo peso à busca lexical do PostgreSQL, que é fraca nesse corpus. O notebook [`analise_erros.ipynb`](notebooks/analise_erros.ipynb) detalha.
+- **Com rerank, a híbrida do e5-base passa a densa do e5-base nos três grupos.** Ainda perde para o padrão, a densa com bge-m3. O rerank só foi medido com o e5-base, e a API não o usa por padrão.
+- **O rerank custa cerca de 3 s por consulta na CPU.** O p95 da híbrida subiu 3,5 s no G1, 3,2 s no G2 e 2,9 s no G3, em uma só rodada ([por grupo](results/comparacao.md#efeito-do-rerank-por-grupo)).
 - **O modelo comercial fica atrás do bge-m3.** O `jina-embeddings-v4` foi medido só com vetores reduzidos a 1.024 dimensões.
 - **Diferenças pequenas para o artigo podem vir da fórmula.** O artigo não informa o ganho do nDCG; aqui ele é linear, igual à nota.
 
@@ -77,6 +78,18 @@ docker compose exec api python -m projeto_b medir-api   # mede p50 e p95 de GET 
 ```
 
 `conferir` compara as 12 linhas de lexical, BM25, densa e híbrida com bge-m3. Aceita até 0,5 ponto de diferença na lexical e no BM25 e até 4 na densa e na híbrida. O índice HNSW do pgvector sai diferente a cada construção e pode perder consultas inteiras; uma em 50 vale até 2 pontos. Em 10 reconstruções com os mesmos vetores, só 2 ficaram em 0,5, e a maior diferença foi 4,0 ([AD-015](.specs/STATE.md#ad-015)).
+
+### Interface web (opcional)
+
+Depois da carga, com a API no ar:
+
+```bash
+docker compose --profile ui up -d
+```
+
+Abra <http://localhost:3000>. Use `localhost`, não `127.0.0.1`: por padrão, a API só aceita chamadas do navegador vindas dessa origem. Você não precisa do Node instalado. O primeiro uso constrói a imagem, de cerca de 330 MB.
+
+O endereço da API fica gravado na imagem. Se mudar `API_PORT` ou `NEXT_PUBLIC_API_URL`, rode `docker compose --profile ui build web` e suba de novo.
 
 ### Modo GPU (opcional)
 
@@ -121,28 +134,43 @@ Os exemplos são para bash. No Windows, a página `/docs` faz as mesmas chamadas
 | | `modo` | `densa` (padrão), `hibrida` ou `lexical` |
 | | `modelo` | `bge-m3` (padrão), `e5-base` ou `jina`, se já ingerido; a lexical ignora |
 | | `k` | De 1 a 50 (padrão: 10) |
-| `POST /perguntar` | `pergunta` | Obrigatório, de 1 a 500 caracteres, em JSON; outro campo no corpo é erro |
+| | `rerank` | `true` ou `false` (padrão); `true` exige `modo=hibrida` |
+| | `area`, `tema`, `ano_de`, `ano_ate` | Filtros opcionais, descritos abaixo |
+| `POST /perguntar` | `pergunta` | Obrigatório, de 1 a 500 caracteres, em JSON |
+| | `area`, `tema`, `ano_de`, `ano_ate` | Os mesmos filtros, no corpo JSON; qualquer outro campo é erro |
+| `GET /filtros` | - | Lista as áreas e os temas, e o primeiro e o último ano |
+| `GET /modelos` | - | Lista os modelos e diz se cada um está disponível e se exige chave |
 | `GET /saude` | - | Verifica só a conexão com o banco |
+
+| Filtro | Tipo | Regra |
+| ------ | ---- | ----- |
+| `area`, `tema` | Texto, até 500 caracteres | Igual a um valor de `GET /filtros`; um valor desconhecido não acha nada, sem erro |
+| `ano_de`, `ano_ate` | Inteiro, de 1 a 9999 | Limites inclusivos; `ano_de` não pode ser maior que `ano_ate`; deixam fora os documentos sem ano |
+
+O documento precisa atender a todos os filtros enviados. Em `/perguntar`, se nenhum atender, a resposta é uma recusa, sem chamar o LLM.
 
 | Erro | Quando |
 | ---- | ------ |
-| 422 | Parâmetro inválido, ou modelo desconhecido ou sem carga no banco |
-| 503 | Banco fora do ar, dados ainda não ingeridos, modelo indisponível, falha da Jina ou LLM indisponível |
+| 422 | Parâmetro inválido, `ano_de` maior que `ano_ate`, `rerank=true` sem `modo=hibrida`, ou modelo desconhecido ou sem carga no banco |
+| 503 | Banco fora do ar, dados ainda não ingeridos, modelo de embedding ou de rerank indisponível, falha da Jina ou LLM indisponível |
 
 `/perguntar` exige `OPENROUTER_API_KEY` e `OPENROUTER_MODEL` no `.env`; `OPENROUTER_MODEL_FALLBACK`, o reserva, é opcional. Depois de defini-las, rode `docker compose up -d` de novo.
 
 ### Observações práticas
 
 - **Primeira busca:** depois de iniciar, a primeira busca vetorial espera o modelo carregar (7,9 s medidos). A primeira com e5-base também baixa cerca de 1 GB.
+- **Primeiro rerank:** baixa cerca de 500 MB. `RERANK_MODEL` troca o cross-encoder.
 - **Memória:** `ingerir` dentro do contêiner da API chegou ao limite de 6 GB usado no teste. Reserve memória suficiente para o Docker.
 - **Linux:** os arquivos que a API cria em `data/` pertencem ao uid 1000.
-- **Rede:** a porta da API é publicada só em `127.0.0.1`, porque não há autenticação.
+- **Rede:** as portas da API e da interface são publicadas só em `127.0.0.1`, porque não há autenticação.
 
 ## Arquitetura
 
 ```mermaid
 flowchart LR
-    cliente[Cliente HTTP] --> api[API FastAPI<br/>busca, RAG e bge-m3]
+    navegador[Navegador] -->|abre a página| web[Interface Next.js<br/>página estática]
+    navegador -->|chama| api[API FastAPI<br/>busca, RAG, bge-m3<br/>e cross-encoder]
+    cliente[Cliente HTTP] --> api
     cli[CLI<br/>ingerir e avaliar] --> db
     api --> db[(PostgreSQL 16<br/>texto e pgvector)]
     api -. "só em /perguntar" .-> llm[OpenRouter<br/>LLM]
@@ -152,6 +180,7 @@ flowchart LR
 - **Um banco só.** Documentos, texto indexado, vetores e gabarito ficam no PostgreSQL, com uma tabela e um índice HNSW por modelo ([AD-003](.specs/STATE.md#ad-003)).
 - **A avaliação mede o que a API usa.** `avaliar` e a API chamam as mesmas funções de busca ([AD-004](.specs/STATE.md#ad-004)).
 - **Densa com bge-m3 por padrão.** Teve o melhor nDCG@10 e latência menor que a da híbrida ([AD-011](.specs/STATE.md#ad-011)).
+- **Filtro antes da busca, não depois.** Com filtro, a densa é exata em todos os documentos que o atendem. O HNSW só é usado sem filtros ([AD-008](.specs/STATE.md#ad-008)).
 - **GPU se houver.** A API pede a GPU para codificar a consulta e volta para a CPU sem ela ([AD-013](.specs/STATE.md#ad-013)).
 - **LLM gratuito com reserva.** Os dois modelos vêm do OpenRouter ([AD-002](.specs/STATE.md#ad-002), [AD-014](.specs/STATE.md#ad-014)).
 
@@ -199,7 +228,7 @@ São duas medições diferentes, ambas com a consulta codificada na CPU.
 - **Protocolo:** busca densa, `k=10`, sem filtros, 150 consultas em sequência depois de 10 de aquecimento, na imagem de CPU, com a medição feita dentro do contêiner da API. A tabela traz a rodada mediana de três, pelo p95.
 - **Máquina:** Intel Core i9-14900K, com a API limitada a 6 GB de memória e o banco a 3 GB.
 - **Cache frio:** é a causa dos 297 ms do e5-base. Uma rodada extra do bge-m3, logo depois de reiniciar, teve p95 de 439 ms.
-- **Fora da meta:** a Jina, porque depende da rede.
+- **Fora da meta:** a Jina, porque depende da rede, e a busca com rerank.
 
 **Interna, só a função de busca** ([latencia.csv](results/latencia.csv)):
 
@@ -209,10 +238,15 @@ São duas medições diferentes, ambas com a consulta codificada na CPU.
 | BM25 de referência | - | 0,4 ms | 0,8 ms |
 | Densa | e5-base | 37 ms | 41 ms |
 | Híbrida | e5-base | 126 ms | 306 ms |
+| Híbrida com rerank | e5-base | 3.080 ms | 3.445 ms |
 | Densa | bge-m3 | 77 ms | 85 ms |
 | Híbrida | bge-m3 | 170 ms | 339 ms |
 | Densa | Jina v4, 1.024 dimensões | 660 ms | 9.166 ms |
 | Híbrida | Jina v4, 1.024 dimensões | 606 ms | 1.092 ms |
+
+A linha com rerank vem de outra rodada. Para comparar a híbrida com e sem ele, use [latencia_por_grupo.csv](results/latencia_por_grupo.csv), medido na mesma rodada.
+
+Com filtro, o tempo da densa com bge-m3 depende de quantos documentos ele aceita: p50 de 70,36 ms e p95 de 76,6 ms com 153 documentos, e 301,42 ms e 324,26 ms com 15.838 ([latencia_filtros.csv](results/latencia_filtros.csv)). As condições estão em [docs/avaliacao.md](docs/avaliacao.md#rerank-e-filtros).
 
 O tempo de gerar os embeddings dos trechos, na CPU e na GPU, é uma terceira medição e está em [docs/embeddings.md](docs/embeddings.md#escolha-do-dispositivo).
 
@@ -243,7 +277,8 @@ As notas são do autor deste projeto. Depois, a pedido do autor, um LLM (Claude)
 - **A Jina recebe a consulta só quando é escolhida**, com `modelo=jina` na densa ou na híbrida.
 - **O HNSW varia entre reconstruções.** Duas instalações com os mesmos vetores podem diferir em alguns pontos na densa e na híbrida.
 - **O recall do HNSW está abaixo da meta de 95%** nos três modelos.
-- **A híbrida é pior que a densa** com os três modelos.
+- **Sem rerank, a híbrida é pior que a densa** com os três modelos.
+- **O rerank é lento na CPU.** Leva cerca de 3 s por consulta, e a API reordena uma consulta por vez: pedidos simultâneos esperam na fila.
 
 ## Licença e atribuição
 

@@ -262,8 +262,8 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 **Tools**: MCP: navegador · Skill: NONE
 
 **Done when**:
-- [ ] GIF mostra busca e pergunta com citação
-- [ ] Gate check passes: build
+- [x] GIF mostra busca e pergunta com citação
+- [x] Gate check passes: build
 
 **Tests**: none · **Gate**: build
 **Commit**: `docs: demo recorded on web interface`
