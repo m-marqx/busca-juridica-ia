@@ -141,6 +141,7 @@
 - **Resultados**:
   - **Latência HTTP na CPU** (`results/latencia_api.csv`, medida dentro do contêiner): p95 de 100,90 ms com bge-m3 e 53,20 ms com e5-base; meta de 500 ms cumprida. Com o cache frio, o bge-m3 chegou a 439 ms.
   - **Instalação limpa**: clone, volumes novos, imagem de CPU e nenhuma chave. `conferir` passa com diferença máxima de 2,0 pontos. Os vetores do corpus inteiro foram importados de parquets; a geração do zero só foi provada em 30 documentos sintéticos. A geração completa na CPU (cerca de 8 h, estimativa) nunca foi executada.
+- **Validation**: build gate verde com 1.082 testes (693 unitários, 389 de integração); Verifier PASS na rodada 2. O CI roda a cada push do branch.
 - **O que a próxima feature precisa saber**:
   - **API.** `api.py` só chama `busca` e `rag` (AD-004). Cada busca usa uma transação REPEATABLE READ, e `/perguntar` devolve a conexão ao pool antes de chamar o LLM.
   - **Pool.** `/buscar` segura uma conexão (limite de 15) enquanto codifica a consulta. Muitos pedidos durante a primeira carga do modelo podem atrasar o `/saude`.

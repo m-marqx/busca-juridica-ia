@@ -85,7 +85,7 @@ docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml exec api python -m projeto_b ingerir --modelos bge-m3
 ```
 
-Use os mesmos `-f` em todo comando. Exige driver NVIDIA 580 ou mais novo e, no Linux, o NVIDIA Container Toolkit. A imagem tem 10,1 GB, e construí-la pede cerca de 25 GB de disco temporário. Nesse modo, codificar uma consulta levou 9,3 ms (p50).
+Use os mesmos `-f` em todo comando. Exige driver NVIDIA 580 ou mais novo e, no Linux, o NVIDIA Container Toolkit. A imagem tem 10,1 GB; deixe cerca de 25 GB livres no disco para construí-la com folga. Nesse modo, codificar uma consulta levou 9,3 ms (p50).
 
 Para gerar embeddings sem Docker ou usar a Jina, veja [docs/embeddings.md](docs/embeddings.md).
 
