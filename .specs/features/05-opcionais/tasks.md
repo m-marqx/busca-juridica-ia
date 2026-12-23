@@ -241,10 +241,10 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 **Tools**: MCP: Context7 (Next.js standalone output) · Skill: NONE
 
 **Done when**:
-- [ ] `docker compose --profile ui up -d` → `http://localhost:3000` busca na API real
-- [ ] Recompilar com outra porta da API e conferir o destino efetivo da requisição no navegador
-- [ ] `docker compose up -d` sem perfil não sobe `web`
-- [ ] Gate check passes: build
+- [x] `docker compose --profile ui up -d` → `http://localhost:3000` busca na API real
+- [x] Recompilar com outra porta da API e conferir o destino efetivo da requisição no navegador
+- [x] `docker compose up -d` sem perfil não sobe `web`
+- [x] Gate check passes: build
 
 **Tests**: none · **Gate**: build
 **Commit**: `build: add web service under ui profile`
