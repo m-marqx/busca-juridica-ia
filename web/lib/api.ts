@@ -3,15 +3,17 @@ const URL_API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 const RESPOSTA_INESPERADA = "A API deu uma resposta que esta página não reconhece.";
 
-export type Resultado = {
-  posicao: number;
-  documento_id: string;
+export type Acordao = {
   numacordao: string | null;
   anoacordao: number | null;
   area: string | null;
   tema: string | null;
-  subtema: string | null;
   enunciado: string;
+};
+export type Resultado = Acordao & {
+  posicao: number;
+  documento_id: string;
+  subtema: string | null;
   score: number;
 };
 export type RespostaBusca = {
@@ -22,6 +24,22 @@ export type RespostaBusca = {
   k: number;
   latencia_ms: number;
   resultados: Resultado[];
+};
+export type Citacao = Pick<Acordao, "numacordao" | "anoacordao"> & {
+  n: number;
+  documento_id: string;
+};
+export type Documento = Acordao & { id: string; excerto: string | null };
+export type RespostaPergunta = {
+  pergunta: string;
+  resposta: string;
+  citacoes: Citacao[];
+  documentos: Documento[]; // na ordem do prompt: o [n] é documentos[n - 1]
+  recusou: boolean;
+  sem_citacao: boolean;
+  citacoes_invalidas: number;
+  modelo_llm: string | null;
+  uso: Record<string, unknown>;
 };
 export type Filtros = {
   areas: string[];
@@ -97,16 +115,14 @@ export const obterModelos = () =>
     }),
   );
 
+const acordao = (a: Record<string, unknown>) =>
+  texto(a.enunciado) &&
+  [a.numacordao, a.area, a.tema].every((campo) => campo === null || texto(campo)) &&
+  (a.anoacordao === null || numero(a.anoacordao));
+
 const resultado = (item: unknown): item is Resultado => {
   const r = objeto(item);
-  return (
-    numero(r.posicao) &&
-    numero(r.score) &&
-    texto(r.documento_id) &&
-    texto(r.enunciado) &&
-    [r.numacordao, r.area, r.tema].every((campo) => campo === null || texto(campo)) &&
-    (r.anoacordao === null || numero(r.anoacordao))
-  );
+  return numero(r.posicao) && numero(r.score) && texto(r.documento_id) && acordao(r);
 };
 
 export const buscar = (parametros: URLSearchParams, signal: AbortSignal) =>
@@ -118,4 +134,35 @@ export const buscar = (parametros: URLSearchParams, signal: AbortSignal) =>
     },
     ["q", "modo", "modelo", "rerank", "area", "tema", "ano_de", "ano_ate"],
     { signal },
+  );
+
+const citacao = (item: unknown): item is Citacao => {
+  const c = objeto(item);
+  return numero(c.n) && texto(c.documento_id);
+};
+
+const documento = (item: unknown): item is Documento => {
+  const d = objeto(item);
+  return texto(d.id) && (d.excerto === null || texto(d.excerto)) && acordao(d);
+};
+
+export const perguntar = (corpo: Record<string, string | number>, signal: AbortSignal) =>
+  pedir(
+    "perguntar",
+    (recebido): recebido is RespostaPergunta => {
+      const r = objeto(recebido);
+      return (
+        texto(r.resposta) &&
+        typeof r.recusou === "boolean" &&
+        lista(r.citacoes, citacao) &&
+        lista(r.documentos, documento)
+      );
+    },
+    ["pergunta", "area", "tema", "ano_de", "ano_ate"],
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(corpo),
+      signal,
+    },
   );

@@ -415,6 +415,11 @@ test.describe("acessibilidade", () => {
     await abrir(page, "/");
     const tecla = (nome: string) => page.keyboard.press(nome);
 
+    const navegacao = page.getByRole("navigation", { name: "Páginas" });
+    await tecla("Tab");
+    await expect(navegacao.getByRole("link", { name: "Busca" })).toBeFocused();
+    await tecla("Tab");
+    await expect(navegacao.getByRole("link", { name: "Pergunta" })).toBeFocused();
     await tecla("Tab");
     await expect(page.getByLabel("Consulta")).toBeFocused();
     await page.keyboard.type("geradores");

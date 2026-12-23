@@ -220,10 +220,10 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 **Tools**: MCP: NONE · Skill: `frontend-design`
 
 **Done when**:
-- [ ] e2e: confirmar filtros enviados e links para `[2]`, `[1, 2]` e `[1][2]`. Com duas fontes, `[1, 3][2]` oferece links 1 e 2, nenhum link 3 e nenhum cartão duplicado
-- [ ] e2e: recusa em aviso, 503 textual, 422 com lista de erros associada ao campo, formato desconhecido com aviso geral. Conferir rótulos, teclado e contraste AA nas duas páginas
-- [ ] Gate check passes: UI
-- [ ] Test count: ≥ 3 e2e tests pass
+- [x] e2e: confirmar filtros enviados e links para `[2]`, `[1, 2]` e `[1][2]`. Com duas fontes, `[1, 3][2]` oferece links 1 e 2, nenhum link 3 e nenhum cartão duplicado
+- [x] e2e: recusa em aviso, 503 textual, 422 com lista de erros associada ao campo, formato desconhecido com aviso geral. Conferir rótulos, teclado e contraste AA nas duas páginas
+- [x] Gate check passes: UI
+- [x] Test count: ≥ 3 e2e tests pass
 
 **Tests**: e2e · **Gate**: UI
 **Commit**: `feat(web): question page with clickable citations`
