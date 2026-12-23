@@ -80,14 +80,14 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 **Tools**: MCP: Context7 (pgvector distância exata; PostgreSQL EXPLAIN) · Skill: NONE
 
 **Done when**:
-- [ ] Cada filtro sozinho e combinados: todos os resultados satisfazem, nos três modos
-- [ ] Densa filtrada retorna documento que estava fora dos `n_trechos` sem filtro
-- [ ] Fixture seletiva com todos os elegíveis fora do top-N global retorna ranking exato esperado; muitos trechos de um documento não impedem retornar k documentos distintos quando há elegíveis suficientes
-- [ ] EXPLAIN confirma pontuação exata dos elegíveis e agrupamento antes do corte; caminho sem filtros mantém o teste HNSW da feature 01
-- [ ] Documento sem ano fica fora quando há filtro de ano
-- [ ] `revisao_id` e `execucao_id` não mudam: os ids fixados em `tests/integration/test_revisao.py` passam sem edição
-- [ ] Gate check passes: full
-- [ ] Test count: ≥ 6 tests pass
+- [x] Cada filtro sozinho e combinados: todos os resultados satisfazem, nos três modos
+- [x] Densa filtrada retorna documento que estava fora dos `n_trechos` sem filtro
+- [x] Fixture seletiva com todos os elegíveis fora do top-N global retorna ranking exato esperado; muitos trechos de um documento não impedem retornar k documentos distintos quando há elegíveis suficientes
+- [x] EXPLAIN confirma pontuação exata dos elegíveis e agrupamento antes do corte; caminho sem filtros mantém o teste HNSW da feature 01
+- [x] Documento sem ano fica fora quando há filtro de ano
+- [x] `revisao_id` e `execucao_id` não mudam: os ids fixados em `tests/integration/test_revisao.py` passam sem edição
+- [x] Gate check passes: full
+- [x] Test count: ≥ 6 tests pass
 
 **Tests**: integration · **Gate**: full
 **Commit**: `feat(busca): area, tema and year filters`

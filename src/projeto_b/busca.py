@@ -12,6 +12,7 @@ from projeto_b import db, embeddings, modelos
 
 SQL_LEXICAL = Path(__file__).resolve().parents[2] / "sql" / "busca_lexical.sql"
 SQL_DENSA = Path(__file__).resolve().parents[2] / "sql" / "busca_densa.sql"
+SQL_DENSA_FILTRADA = Path(__file__).resolve().parents[2] / "sql" / "busca_densa_filtrada.sql"
 N_TRECHOS = 300  # trechos que a densa agrega por documento; o recall do HNSW usa o mesmo corte
 # Referência exata: sem o índice só resta ler a tabela. O HNSW não tem bitmap scan nem index-only
 # scan, e seqscan=on impede que os dois caminhos empatem se a sessão tiver desligado o seq scan.
@@ -26,12 +27,22 @@ class Resultado(NamedTuple):
     posicao: int  # começa em 1
 
 
-def lexical(conn: Connection, consulta: str, k: int = 10) -> list[Resultado]:
+class Filtros(NamedTuple):
+    """Igualdade exata em área e tema; anos inclusivos. Valor nulo no documento não satisfaz."""
+
+    area: str | None = None
+    tema: str | None = None
+    ano_de: int | None = None
+    ano_ate: int | None = None
+
+
+def lexical(
+    conn: Connection, consulta: str, k: int = 10, filtros: Filtros | None = None
+) -> list[Resultado]:
     if not consulta.strip():
         return []
-    linhas = conn.execute(
-        text(SQL_LEXICAL.read_text(encoding="utf-8")), {"consulta": consulta, "k": k}
-    )
+    parametros = {"consulta": consulta, "k": k, **(filtros or Filtros())._asdict()}
+    linhas = conn.execute(text(SQL_LEXICAL.read_text(encoding="utf-8")), parametros)
     return [Resultado(id_, score, i) for i, (id_, score) in enumerate(linhas, start=1)]
 
 
@@ -58,16 +69,24 @@ def densa(
     n_trechos: int = N_TRECHOS,
     ef_search: int | None = None,
     dispositivo: str = "cpu",
+    filtros: Filtros | None = None,
 ) -> list[Resultado]:
-    """Documentos pelo melhor dos `n_trechos` mais próximos; sem `ef_search`, o do modelo."""
+    """Documentos pelo melhor dos `n_trechos` mais próximos; sem `ef_search`, o do modelo.
+
+    Com algum filtro, a busca é exata em todos os trechos elegíveis, sem esses dois limites.
+    """
     if not consulta.strip():
         return []
     ajustes, _, sql = _sql_densa(modelo)
+    parametros = {"n_trechos": n_trechos, "k": k}
+    if filtros not in (None, Filtros()):
+        sql = SQL_DENSA_FILTRADA.read_text(encoding="utf-8").format(tabela=modelos.tabela(modelo))
+        parametros = {"k": k, **filtros._asdict()}
     if motivo := db.motivo_indisponivel(conn, modelo):
         raise db.ModeloIndisponivel(motivo)
     qv = embeddings.codificar_consulta(modelo, consulta, dispositivo)
     _ajustar(conn, ajustes, modelo, ef_search)  # na transação do autobegin
-    linhas = conn.execute(text(sql), {"qv": qv, "n_trechos": n_trechos, "k": k})
+    linhas = conn.execute(text(sql), {"qv": qv, **parametros})
     return [Resultado(id_, score, i) for i, (id_, score) in enumerate(linhas, start=1)]
 
 
@@ -145,13 +164,14 @@ def hibrida(
     n_densa: int = 100,
     k_rrf: int = 60,
     dispositivo: str = "cpu",
+    filtros: Filtros | None = None,
 ) -> list[Resultado]:
     """Funde os `n_lex` primeiros da lexical e os `n_densa` primeiros da densa por RRF (AD-005)."""
     if not 0 <= k <= min(n_lex, n_densa):  # k negativo cortaria o fim da lista em silêncio
         raise ValueError(f"k={k} deve estar entre 0 e min(n_lex={n_lex}, n_densa={n_densa})")
     listas = [
-        lexical(conn, consulta, n_lex),
-        densa(conn, consulta, modelo, n_densa, dispositivo=dispositivo),
+        lexical(conn, consulta, n_lex, filtros=filtros),
+        densa(conn, consulta, modelo, n_densa, dispositivo=dispositivo, filtros=filtros),
     ]
     fundida = rrf([[r.documento_id for r in lista] for lista in listas], k_rrf)
     return [Resultado(id_, score, i) for i, (id_, score) in enumerate(fundida[:k], start=1)]
