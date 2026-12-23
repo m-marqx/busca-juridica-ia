@@ -1,6 +1,16 @@
 import type { Locator, Page, Route } from "@playwright/test";
 import type { RespostaBusca, Resultado } from "@/lib/api";
-import { abrir, API, conferirAcessibilidade, expect, FILTROS, json, MODELOS, test } from "./api";
+import {
+  abrir,
+  API,
+  conferirAcessibilidade,
+  expect,
+  FILTROS,
+  json,
+  MODELOS,
+  tab,
+  test,
+} from "./api";
 
 const RESULTADOS: Resultado[] = [
   {
@@ -468,39 +478,25 @@ test.describe("acessibilidade", () => {
   test("busca completa só com o teclado", async ({ page }) => {
     const recebidas = await interceptarBusca(page, comResultados);
     await abrir(page, "/");
-    const tecla = (nome: string) => page.keyboard.press(nome);
-
     const navegacao = page.getByRole("navigation", { name: "Páginas" });
-    await tecla("Tab");
-    await expect(navegacao.getByRole("link", { name: "Busca" })).toBeFocused();
-    await tecla("Tab");
-    await expect(navegacao.getByRole("link", { name: "Pergunta" })).toBeFocused();
-    await tecla("Tab");
-    await expect(page.getByLabel("Consulta")).toBeFocused();
+    await tab(page, navegacao.getByRole("link", { name: "Busca" }));
+    await tab(page, navegacao.getByRole("link", { name: "Pergunta" }));
+    await tab(page, page.getByLabel("Consulta"));
     await page.keyboard.type("geradores");
-    await tecla("Tab");
-    await expect(page.getByLabel("Modo")).toBeFocused();
-    await expect(page.getByLabel("Modo")).toHaveCSS("outline-style", "solid");
+    await tab(page, page.getByLabel("Modo"));
     await page.keyboard.type("H");
     await expect(page.getByLabel("Modo")).toHaveValue("hibrida");
-    await tecla("Tab");
-    await expect(page.getByLabel("Modelo")).toBeFocused();
-    await tecla("Tab");
-    await expect(page.getByLabel("Reordenar com rerank")).toBeFocused();
-    await tecla("Space");
-    await tecla("Tab");
-    await expect(page.getByLabel("Área")).toBeFocused();
+    await tab(page, page.getByLabel("Modelo"));
+    await tab(page, page.getByLabel("Reordenar com rerank"));
+    await page.keyboard.press("Space");
+    await tab(page, page.getByLabel("Área"));
     await page.keyboard.type("L");
-    await tecla("Tab");
-    await expect(page.getByLabel("Tema")).toBeFocused();
-    await tecla("Tab");
-    await expect(page.getByLabel("Ano inicial")).toBeFocused();
+    await tab(page, page.getByLabel("Tema"));
+    await tab(page, page.getByLabel("Ano inicial"));
     await page.keyboard.type("2019");
-    await tecla("Tab");
-    await expect(page.getByLabel("Ano final")).toBeFocused();
-    await tecla("Tab");
-    await expect(page.getByRole("button", { name: "Buscar" })).toBeFocused();
-    await tecla("Enter");
+    await tab(page, page.getByLabel("Ano final"));
+    await tab(page, page.getByRole("button", { name: "Buscar" }));
+    await page.keyboard.press("Enter");
 
     await expect(page.getByRole("listitem")).toHaveCount(3);
     expect(recebidas).toEqual([
