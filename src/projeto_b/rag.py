@@ -6,11 +6,11 @@ from dataclasses import dataclass
 
 from sqlalchemy import Connection, text
 
-from projeto_b import busca, llm
+from projeto_b import busca, fatiamento, llm
 
 RECUSA = "Não encontrei base na jurisprudência recuperada para responder a esta pergunta."
 K_DOCUMENTOS = 5
-PALAVRAS_EXCERTO = 300  # por documento; o enunciado vai completo
+PALAVRAS_EXCERTO = fatiamento.PALAVRAS_EXCERTO
 
 SISTEMA = (
     "Você é um assistente de pesquisa de jurisprudência do TCU. Responda em português, em no "
@@ -90,7 +90,7 @@ def campos_do_prompt(doc: Documento) -> list[str]:
         "Área": doc.area,
         "Tema": doc.tema,
         "Enunciado": _sem_marcadores(doc.enunciado),
-        "Excerto": " ".join(_sem_marcadores(doc.excerto or "").split()[:PALAVRAS_EXCERTO]),
+        "Excerto": fatiamento.cortar_excerto(_sem_marcadores(doc.excerto or "")),
     }
     return [f"{rotulo}: {valor}" for rotulo, valor in campos.items() if valor]
 

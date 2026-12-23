@@ -1,5 +1,7 @@
 from typing import NamedTuple
 
+PALAVRAS_EXCERTO = 300  # por documento, no prompt do RAG e no rerank; o enunciado vai completo
+
 
 class Trecho(NamedTuple):
     id: str
@@ -7,6 +9,10 @@ class Trecho(NamedTuple):
     ordem: int
     texto: str
     n_palavras: int
+
+
+def cortar_excerto(excerto: str | None) -> str:
+    return " ".join((excerto or "").split()[:PALAVRAS_EXCERTO])
 
 
 def janelas(palavras: list[str], tamanho=220, sobreposicao=40) -> list[list[str]]:
