@@ -419,6 +419,8 @@ As cinco lacunas das rodadas anteriores foram resolvidas em linhas novas da tabe
 
 ## Não verificado
 
+Esta lista é a do Verifier, no fechamento da rodada 3. O que mudou desde então está em [Depois da validação](#depois-da-validação).
+
 - **Medição no corpus real.** As latências e os nDCG@10 não foram medidos de novo; foram comparados com os arquivos da rodada em `data/resultados/`. As duas passadas extras da densa citadas em `docs/avaliacao.md` (223 e 381 ms; 44 e 82 ms) não têm arquivo que as comprove.
 - **EXPLAIN no corpus real.** O plano exato foi provado na fixture.
 - **Download do cross-encoder e licença no Hugging Face.** A pilha usa o cache local.
@@ -427,3 +429,62 @@ As cinco lacunas das rodadas anteriores foram resolvidas em linhas novas da tabe
 - **CI.** O GitHub Actions não roda `lint`, `build` nem os testes de `web/`. A spec não pede, mas uma regressão na interface não seria barrada lá.
 - **Outros navegadores e leitor de tela.** Só Chromium e axe.
 - **UAT com o usuário.** Não foi feita.
+
+---
+
+## Depois da validação
+
+**Data**: 2026-12-23, no branch `feat/05-pendencias-a0d250`, depois do merge da feature. Esta seção é do autor das correções, não do Verifier, e não muda o veredito acima.
+
+### 1. CI de `web/`
+
+O job `web` roda `npm ci`, lint, build e os testes nos três navegadores. O job `docker` passou a construir e subir também a imagem `web` e confere que a página responde 200.
+
+Os comandos do job `web`, repetidos num contêiner `ubuntu:24.04` com Node 22.24.0, passam: 258 testes. Com `web/` quebrado de propósito, cada etapa falha no que lhe cabe:
+
+| Quebra | Etapa que falha |
+| ------ | --------------- |
+| `package.json` diferente do lockfile | `npm ci` |
+| Hook dentro de um `if` | lint |
+| Tipo errado em `useState` | build, e também `docker compose build` |
+| Sair da híbrida não desmarca o rerank | testes: 6 falhas em 258 |
+
+Desfeitas as quebras, os arquivos voltam a ser iguais aos que passaram, e o build passa. Os comandos do job `docker` também passam, num projeto novo do Compose, com volumes vazios e build com cache: API e interface respondem 200, e a busca, 503 antes da ingestão. **Falta a execução no GitHub Actions**, que só acontece depois do push.
+
+### 2. Erro em `test_busca_filtros.py`
+
+**A causa não foi encontrada, e o erro não voltou.** O que se sabe dele:
+
+- Foram 53 aprovados e 1 erro num arquivo de 54 testes. Um erro ao desmontar uma fixture daria 54 aprovados, então o erro foi ao montar uma.
+- A mensagem se perdeu porque o script do Verifier guardava só a última linha da saída.
+- O log do servidor não tinha erro além de `canceling autovacuum task`, que também aparece em execuções limpas.
+
+O que foi tentado:
+
+| Tentativa | Resultado |
+| --------- | --------- |
+| Duas execuções ao mesmo tempo no mesmo servidor | Dezenas de erros e várias falhas, com deadlocks no log do servidor. É outro quadro: não explica um erro só |
+| Troca atômica dos arquivos de cache, com quatro processos em paralelo no Windows | 30.861 trocas, nenhum erro |
+| Criar e remover 44 contêineres durante três execuções | 54 aprovados em cada uma |
+
+Para a próxima vez, `tests/conftest.py` grava em `erros-pytest.log` a mensagem completa de todo erro ao montar ou desmontar uma fixture, e `tests/unit/test_registro_de_erros.py` prova isso lendo só a última linha da saída. No CI, o log do job já mostra a mensagem inteira. Nenhum teste ganhou repetição, `skip` ou `xfail`.
+
+### 3. Tempos sem arquivo em `docs/avaliacao.md`
+
+Os números das passadas extras da densa saíram de `docs/avaliacao.md` e de `STATE.md`, porque nenhum arquivo versionado os comprova. Ficou o que o código mostra: `avaliar` faz 10 buscas de aquecimento e não controla o cache de arquivos do sistema.
+
+### 4. Outros navegadores, Linux e modo GPU
+
+- **Defeito corrigido.** No Firefox, apertar Enter logo depois de editar um campo desfazia a rolagem até o resultado, e em tela de celular ele ficava fora da vista. As duas páginas agora rolam no quadro seguinte. Antes, 4 de 12 repetições falhavam; depois, 60 de 60 passam.
+- **Testes que dependiam do navegador.** O contorno do foco é conferido por largura, estilo e cor, porque cada navegador escreve o atalho `outline` de um jeito. Fora do Linux, o Tab do WebKit pula os links, como no Safari, e o teste põe o foco neles direto. As regras conferidas são as mesmas.
+- **Linux.** Os 86 testes passam nos três navegadores (258 de 258) no contêiner oficial do Playwright, com `next start` e com o `server.js` da imagem `web`. O contêiner rodou no Docker Desktop, que não é um host Linux nativo.
+- **Windows.** Chromium e Firefox passam. No WebKit, o processo do navegador às vezes cai no meio de um teste; nenhuma asserção falhou.
+- **No CI ficam os três.** O defeito acima só aparece no Firefox. No contêiner, a suíte inteira levou 40 s, e a instalação dos navegadores, pouco mais de 3 min.
+- **Modo GPU.** Com `docker-compose.gpu.yml` e o perfil `ui`, sobre o corpus real aberto só para leitura, a API registrou `consultas usando cuda` para o `bge-m3` e o `e5-base`, e a memória da placa em uso subiu de 1.967 para 4.350 MiB na carga. A busca (densa, com filtro, e híbrida com rerank) funcionou no Chromium e no Firefox. A página de perguntas funcionou no Chromium, com uma pergunta: 200, quatro acórdãos citados e links que levam ao cartão.
+
+### Continua sem verificação
+
+- Os jobs novos no GitHub Actions, até o push.
+- Um host Linux nativo, o Safari de um Mac ou iPhone e um leitor de tela real.
+- A página de perguntas em modo GPU no Firefox e no WebKit.
+- Os demais itens da lista do Verifier: medição e EXPLAIN no corpus real, download do cross-encoder e UAT.
