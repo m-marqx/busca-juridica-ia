@@ -1,0 +1,7 @@
+modo,modelo,grupo,n,p50_ms,p95_ms
+hibrida,e5-base,G1,50,73.91,144.09
+hibrida,e5-base,G2,50,129.69,202.01
+hibrida,e5-base,G3,50,214.97,377.27
+hibrida+rerank,e5-base,G1,50,2927.96,3662.02
+hibrida+rerank,e5-base,G2,50,3107.01,3400.95
+hibrida+rerank,e5-base,G3,50,3077.21,3276.72

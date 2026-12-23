@@ -15,14 +15,39 @@ O comando roda as 150 consultas do gabarito em cada modo e grava os relatórios 
 | `--modelos a,b` | Restringe a avaliação a esses modelos. Sem a opção, entram todos os carregados, inclusive a Jina, que chama a API a cada consulta |
 | `--hnsw` | Mede também o recall do índice HNSW contra a busca exata e indica o `ef_search` de cada modelo |
 | `--revisao` | Cria ou retoma a revisão manual dos documentos sem julgamento |
+| `--rerank` | Mede também a híbrida do e5-base com rerank por cross-encoder na CPU e a compara, por grupo, com a híbrida sem rerank. Exige o e5-base em `--modelos` |
 
 | Arquivo | Conteúdo |
 | ------- | -------- |
 | `metricas.csv` | P@10, R@10, MRR@10, nDCG@10 e Judged@10 por modo, modelo e grupo de consultas |
 | `latencia.csv` | p50 e p95 por modo e modelo, com a codificação da consulta na CPU |
+| `latencia_por_grupo.csv` | p50 e p95 da híbrida do e5-base com e sem rerank, por grupo (com `--rerank`) |
 | `hnsw_recall.csv` | Recall médio e mínimo e p95 por `ef_search` (com `--hnsw`) |
-| `comparacao.md` | nosso nDCG@10 ao lado dos números do artigo |
+| `comparacao.md` | nosso nDCG@10 ao lado dos números do artigo e, com `--rerank`, as diferenças por grupo |
 | `avisos.txt` | Modelos pulados, avisos do HNSW e contagens da revisão do gabarito |
+
+## Rerank e filtros
+
+```
+uv run python -m projeto_b avaliar --modelos e5-base,bge-m3 --rerank
+uv run python scripts/medir_filtros.py
+```
+
+`--rerank` acrescenta a `metricas.csv` e a `latencia.csv` as linhas `hibrida+rerank` e não muda as da grade base. O resultado publicado está em [`comparacao.md`](../results/comparacao.md#efeito-do-rerank-por-grupo) e [`latencia_por_grupo.csv`](../results/latencia_por_grupo.csv).
+
+- **Os números do rerank são do e5-base.** O padrão da API é outro: a busca densa com bge-m3, sem rerank.
+- **Uma rodada, uma máquina.** A medição é de 2026-12-22, na CPU do Intel Core i9-14900K da [seção de latência do README](../README.md#latência), sem outra carga pesada. As métricas da grade base saíram iguais às publicadas; a Jina não foi medida de novo.
+- **Compare os tempos em `latencia_por_grupo.csv`.** Ele traz a híbrida com e sem rerank na mesma rodada. Em `latencia.csv`, a linha `hibrida` vem de uma rodada anterior à da linha `hibrida+rerank`.
+- **O cache frio aumenta o p95 da densa.** Na rodada do rerank, o da densa sem filtros foi de 192 ms com e5-base e 341 ms com bge-m3, contra 41 e 85 ms na publicada. Duas passadas seguidas repetiram o efeito: 223 e 381 ms na primeira, 44 e 82 ms na segunda. A híbrida de cada modelo é medida depois da densa, já com o índice em cache.
+
+`scripts/medir_filtros.py` mede a busca densa com bge-m3, na CPU, com as mesmas 150 consultas e um filtro por vez. Ele grava `latencia_filtros.csv` em `data/resultados/` e roda só fora do contêiner, porque a imagem da API não traz `scripts/`. Com filtro, a busca é exata em todos os trechos elegíveis e não usa o HNSW, então o custo cresce com o número de documentos que o filtro aceita. Estes tempos não substituem os da busca sem filtros, em `latencia.csv`:
+
+| Filtro | Documentos | p50 | p95 |
+| ------ | ---: | ---: | ---: |
+| `area=Desestatização` | 153 (1,0%) | 70 ms | 77 ms |
+| `ano_de=2003` | 15.838 (98,7%) | 301 ms | 324 ms |
+
+Os valores exatos estão em [`latencia_filtros.csv`](../results/latencia_filtros.csv).
 
 ## Revisão manual do gabarito
 
