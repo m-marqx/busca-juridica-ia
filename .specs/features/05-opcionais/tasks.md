@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/05-opcionais/design.md`
-**Status**: Draft
+**Status**: Done
 **Pré-requisito**: features 01–04 verificadas.
 
 ---

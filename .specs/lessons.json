@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 27,
+  "next_id": 31,
   "lessons": [
     {
       "id": "L-001",
@@ -462,17 +462,91 @@
       "text": "Give every entry of an allow or block list its own test case, because one entry does not cover the others.",
       "signal": "surviving_mutant",
       "scope": "ci",
+      "status": "confirmed",
+      "features": [
+        "04-api-entrega",
+        "05-opcionais"
+      ],
+      "recurrence": 2,
+      "harmful": 0,
+      "evidence": [
+        "validation.md round 2, mutant R7; scripts/checar_artefatos.py:28 (ci)",
+        "validation.md round 1 mutant W25 and round 2 ano_ate on /perguntar; web/lib/api.ts:135,161 (web)"
+      ],
+      "created": "2026-12-23T02:02:41Z",
+      "last_seen": "2026-12-23T06:09:38Z"
+    },
+    {
+      "id": "L-027",
+      "key": "ac_gap::give each html option an explicit value attribute when the backend compares the value exactly because the browser collapses the spaces of the option text",
+      "text": "Give each HTML option an explicit value attribute when the backend compares the value exactly, because the browser collapses the spaces of the option text.",
+      "signal": "ac_gap",
+      "scope": "web",
       "status": "candidate",
       "features": [
-        "04-api-entrega"
+        "05-opcionais"
       ],
       "recurrence": 1,
       "harmful": 0,
       "evidence": [
-        "validation.md round 2, mutant R7; scripts/checar_artefatos.py:28 (ci)"
+        "validation.md round 1 gap 1; RF16 AC 2; web/components/CamposFiltros.tsx:62 (web)"
       ],
-      "created": "2026-12-23T02:02:41Z",
-      "last_seen": "2026-12-23T02:02:41Z"
+      "created": "2026-12-23T06:09:38Z",
+      "last_seen": "2026-12-23T06:09:38Z"
+    },
+    {
+      "id": "L-028",
+      "key": "spec_precision_gap::state the sort criterion in the spec collation included whenever an endpoint returns an ordered list of texts",
+      "text": "State the sort criterion in the spec, collation included, whenever an endpoint returns an ordered list of texts.",
+      "signal": "spec_precision_gap",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "05-opcionais"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md precision gap 1; RF17 AC 5 (api)"
+      ],
+      "created": "2026-12-23T06:09:38Z",
+      "last_seen": "2026-12-23T06:09:38Z"
+    },
+    {
+      "id": "L-029",
+      "key": "spec_precision_gap::state in the spec which json types an integer field accepts because the default validation converts booleans and numeric strings",
+      "text": "State in the spec which JSON types an integer field accepts, because the default validation converts booleans and numeric strings.",
+      "signal": "spec_precision_gap",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "05-opcionais"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md precision gap 5; src/projeto_b/api.py Pergunta (api)"
+      ],
+      "created": "2026-12-23T06:09:39Z",
+      "last_seen": "2026-12-23T06:09:39Z"
+    },
+    {
+      "id": "L-030",
+      "key": "spec_precision_gap::state in the spec what a page shows and allows when the endpoint that fills its options fails",
+      "text": "State in the spec what a page shows and allows when the endpoint that fills its options fails.",
+      "signal": "spec_precision_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "05-opcionais"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md precision gap 2; RF17 AC 6; web/app/page.tsx (web)"
+      ],
+      "created": "2026-12-23T06:09:39Z",
+      "last_seen": "2026-12-23T06:09:39Z"
     }
   ]
 }
