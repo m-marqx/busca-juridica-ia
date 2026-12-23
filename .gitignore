@@ -35,6 +35,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .ipynb_checkpoints/
+erros-pytest.log
 
 # Node / Next.js
 node_modules/
