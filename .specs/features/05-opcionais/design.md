@@ -2,7 +2,7 @@
 
 **Spec**: `.specs/features/05-opcionais/spec.md`
 **Context**: `.specs/features/05-opcionais/context.md`
-**Status**: Draft
+**Status**: Approved
 
 Decisões ativas respeitadas: AD-003, AD-004 (interface e filtros passam por `busca.*`), AD-005 (rerank sobre a saída do RRF), AD-007 (só agregados publicados), AD-008 item 8 (densa filtrada exata), AD-011 (padrão `densa` com bge-m3) e AD-013 (GPU só quando quem chama pede).
 
@@ -40,7 +40,7 @@ graph LR
 ### Filtros (busca)
 
 - `Filtros(area: str | None, tema: str | None, ano_de: int | None, ano_ate: int | None)`
-- Lexical: `AND (:area IS NULL OR d.area = :area) AND ...` no WHERE.
+- Lexical: `AND (CAST(:area AS text) IS NULL OR d.area = :area) AND ...` no WHERE.
 - Documento sem ano não satisfaz filtro de ano.
 - Densa com qualquer filtro ativo: busca exata em todos os trechos elegíveis, sem top-N global. A agregação ocorre antes de LIMIT k. Sem `ORDER BY vetor <=> ... LIMIT`, o planner não tem como usar o HNSW:
   ```sql
@@ -48,10 +48,10 @@ graph LR
   FROM {tabela} e
   JOIN trecho t ON t.id = e.trecho_id
   JOIN documento d ON d.id = t.documento_id
-  WHERE (:area IS NULL OR d.area = :area)
-    AND (:tema IS NULL OR d.tema = :tema)
-    AND (:ano_de IS NULL OR d.anoacordao >= :ano_de)
-    AND (:ano_ate IS NULL OR d.anoacordao <= :ano_ate)
+  WHERE (CAST(:area AS text) IS NULL OR d.area = :area)
+    AND (CAST(:tema AS text) IS NULL OR d.tema = :tema)
+    AND (CAST(:ano_de AS int) IS NULL OR d.anoacordao >= :ano_de)
+    AND (CAST(:ano_ate AS int) IS NULL OR d.anoacordao <= :ano_ate)
   GROUP BY t.documento_id
   ORDER BY score DESC, t.documento_id
   LIMIT :k;

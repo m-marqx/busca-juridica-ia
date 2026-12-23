@@ -1,6 +1,6 @@
 # 05 — Opcionais: filtros, reranqueamento e interface web — Specification
 
-**Status**: Draft
+**Status**: Implementada e verificada (2026-12-23)
 **PRD**: RF15, RF16, RF17 (todos opcionais; o usuário pediu os três nas specs)
 **Depends on**: 04-api-entrega
 **Scope**: Large
@@ -12,9 +12,9 @@ Auditores costumam restringir a busca por área, tema ou período. O reranqueame
 
 ## Goals
 
-- [ ] Filtros por área, tema e ano em `/buscar`, `/perguntar` e na interface.
-- [ ] Modo com reranqueamento dos 50 primeiros, com ganho de nDCG@10 e custo de latência publicados.
-- [ ] Interface Next.js para buscar e perguntar, servida pelo Docker Compose.
+- [x] Filtros por área, tema e ano em `/buscar`, `/perguntar` e na interface.
+- [x] Modo com reranqueamento dos 50 primeiros, com ganho de nDCG@10 e custo de latência publicados.
+- [x] Interface Next.js para buscar e perguntar, servida pelo Docker Compose.
 
 ## Out of Scope
 
@@ -40,12 +40,15 @@ Auditores costumam restringir a busca por área, tema ou período. O reranqueame
 | Modelo da comparação de rerank | Só e5-base, como no AC 2. A documentação diz que os números são do e5-base e que o padrão da API é bge-m3 | Mantém o que foi pedido, sem medições extras | n |
 | Filtro de área e tema | Igualdade exata com os valores de `GET /filtros`, sem tirar espaços; valor desconhecido, inclusive vazio → 200 com lista vazia. Até 500 caracteres e sem NUL, como `q`; fora disso → 422 | Simples e previsível. NUL e texto sem limite chegariam ao banco | n |
 | Filtro de ano | `ano_de` e `ano_ate` inclusivos, inteiros de 1 a 9999; fora disso ou com `ano_de > ano_ate` → 422 | Intervalo claro. Um inteiro grande demais viraria erro 500 no banco | n |
+| Tipo dos anos no JSON de `/perguntar` | A conversão padrão do Pydantic: `"2020"` vale 2020 e `true` vale 1 | Recusar esses valores pediria um modo estrito só para os anos. A interface envia como número só o inteiro exato; o resto vai como foi digitado, e a API responde 422 | n |
 | Documento sem ano | Fica fora sempre que `ano_de` ou `ano_ate` é informado; `ano_min` e `ano_max` o ignoram | 207 dos 16.045 documentos não têm ano, e não há como dizer que satisfazem o filtro | n |
+| Ordem de `areas` e `temas` em `GET /filtros` | A alfabética do banco (collation `en_US.utf8`): acentos e maiúsculas não separam palavras vizinhas | É a ordem que a pessoa espera na lista, sem código a mais | n |
 | Texto dos erros novos | Intervalo: `[{"loc": ["query", "ano_de"], "msg": "ano_de deve ser menor ou igual a ano_ate"}]`, com `body` no lugar de `query` em `/perguntar`. Rerank fora da híbrida: `[{"loc": ["query", "rerank"], "msg": "rerank=true exige modo=hibrida"}]`. Cross-encoder ausente: `"modelo de rerank indisponível"` | A lista com `loc` deixa a interface associar o erro ao campo (RF16 AC 4) | n |
 | Densa com filtro | Busca exata sobre todos os trechos elegíveis, agregada por documento antes de LIMIT k; HNSW só no caminho sem filtros | Preserva resultados de filtros seletivos sem depender de um top-N global nem do limite de varredura aproximada | y (AD-008) |
 | Latência com filtros | Densa com bge-m3, na CPU, 150 consultas. Filtro seletivo `area=Desestatização` (153 documentos, 1,0%) e amplo `ano_de=2003` (15.838 documentos, 98,7%), medidos por `scripts/medir_filtros.py` | É a busca padrão nos dois extremos de custo. O script versionado torna o número reproduzível | n |
 | Stack da interface | Next.js (App Router, TypeScript), sem biblioteca de componentes; Playwright para o teste de fumaça | Menos dependências | n |
 | Estado inicial da interface | Os padrões da API: `densa` e `bge-m3`, com rerank desmarcado e desabilitado. Se o bge-m3 não estiver disponível, entra o primeiro modelo disponível | A página mostra a mesma busca que a API faz sem parâmetros | n |
+| Detalhes da interface | Score com quatro casas decimais. A página de pergunta só mostra cartões dos acórdãos citados. Se `GET /modelos` falhar, a página avisa e mantém o bge-m3 selecionado; a API ainda recusa um modelo indisponível | A spec não definia; o design pede "cartões citados" | n |
 | Serviço `web` no Compose | Perfil `ui` (`docker compose --profile ui up`) | Os obrigatórios sobem sem Node | n |
 
 **Open questions:** none — all resolved or logged above.
@@ -133,9 +136,9 @@ Auditores costumam restringir a busca por área, tema ou período. O reranqueame
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| RF17 | P3: Filtros | Tasks | Pending |
-| RF15 | P3: Reranqueamento | Tasks | Pending |
-| RF16 | P3: Interface | Tasks | Pending |
+| RF17 | P3: Filtros | Execute | Verified |
+| RF15 | P3: Reranqueamento | Execute | Verified |
+| RF16 | P3: Interface | Execute | Verified |
 
 **Coverage:** 3 total, 3 mapped to tasks, 0 unmapped.
 
@@ -143,5 +146,5 @@ Auditores costumam restringir a busca por área, tema ou período. O reranqueame
 
 ## Success Criteria
 
-- [ ] Ganho e custo do rerank publicados, positivos ou não.
-- [ ] Demonstração do README gravada na interface.
+- [x] Ganho e custo do rerank publicados, positivos ou não.
+- [x] Demonstração do README gravada na interface.

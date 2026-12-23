@@ -8,7 +8,11 @@
 
 Corroborated across multiple features. Safe to apply as guidance.
 
-_none_
+### L-026 — Give every entry of an allow or block list its own test case, because one entry does not cover the others.
+- signal: `surviving_mutant` · recurrence: 2 feature(s) · scope: `ci` · harmful: 0
+- features: 04-api-entrega, 05-opcionais
+- evidence: validation.md round 2, mutant R7; scripts/checar_artefatos.py:28 (ci) (+1 more)
+- last seen: 2026-12-23T06:09:38Z
 
 ## Candidates (under observation — do NOT load as guidance yet)
 
@@ -164,11 +168,29 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: validation.md precision gaps 1,5; P1 Busca AC5,AC6; src/projeto_b/api.py:167,173,187 (api)
 - last seen: 2026-12-23T01:53:25Z
 
-### L-026 — Give every entry of an allow or block list its own test case, because one entry does not cover the others.
-- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `ci` · harmful: 0
-- features: 04-api-entrega
-- evidence: validation.md round 2, mutant R7; scripts/checar_artefatos.py:28 (ci)
-- last seen: 2026-12-23T02:02:41Z
+### L-027 — Give each HTML option an explicit value attribute when the backend compares the value exactly, because the browser collapses the spaces of the option text.
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 05-opcionais
+- evidence: validation.md round 1 gap 1; RF16 AC 2; web/components/CamposFiltros.tsx:62 (web)
+- last seen: 2026-12-23T06:09:38Z
+
+### L-028 — State the sort criterion in the spec, collation included, whenever an endpoint returns an ordered list of texts.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: 05-opcionais
+- evidence: validation.md precision gap 1; RF17 AC 5 (api)
+- last seen: 2026-12-23T06:09:38Z
+
+### L-029 — State in the spec which JSON types an integer field accepts, because the default validation converts booleans and numeric strings.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: 05-opcionais
+- evidence: validation.md precision gap 5; src/projeto_b/api.py Pergunta (api)
+- last seen: 2026-12-23T06:09:39Z
+
+### L-030 — State in the spec what a page shows and allows when the endpoint that fills its options fails.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 05-opcionais
+- evidence: validation.md precision gap 2; RF17 AC 6; web/app/page.tsx (web)
+- last seen: 2026-12-23T06:09:39Z
 
 ## Quarantined (failed when applied — ignore)
 
