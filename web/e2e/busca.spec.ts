@@ -222,6 +222,19 @@ test.describe("parâmetros", () => {
     expect(recebidas).toEqual(["?q=geradores&modo=densa&modelo=bge-m3&ano_ate=2020"]);
   });
 
+  test("envia área e tema com os espaços que a API listou", async ({ page }) => {
+    const recebidas = await interceptarBusca(page, comResultados);
+    const filtros = { ...FILTROS, areas: ["Obra  pública "], temas: [" Medição  final"] };
+    await abrir(page, "/", { filtros });
+    await page.getByLabel("Área").selectOption({ index: 1 });
+    await page.getByLabel("Tema").selectOption({ index: 1 });
+    await enviar(page);
+    await expect(page.getByRole("listitem")).toHaveCount(3);
+    expect(recebidas).toEqual([
+      "?q=geradores&modo=densa&modelo=bge-m3&area=Obra++p%C3%BAblica+&tema=+Medi%C3%A7%C3%A3o++final",
+    ]);
+  });
+
   test("modelo indisponível aparece desabilitado", async ({ page }) => {
     await abrir(page, "/");
     const opcoes = page.getByLabel("Modelo").locator("option");
@@ -331,6 +344,29 @@ test.describe("erros", () => {
     await expect(page.getByLabel("Ano final")).toHaveAccessibleDescription(`O último é 2024. ${ateAno}`);
     await expect(alertas(page)).toHaveText([k]);
   });
+
+  for (const [campo, rotulo] of [
+    ["modo", "Modo"],
+    ["modelo", "Modelo"],
+    ["rerank", "Reordenar com rerank"],
+    ["area", "Área"],
+    ["tema", "Tema"],
+  ]) {
+    test(`422 em lista: ${campo}, ao lado do seu campo`, async ({ page }) => {
+      const msg = `valor recusado em ${campo}`;
+      await interceptarBusca(page, comErro(422, [{ loc: ["query", campo], msg }]));
+      await abrir(page, "/");
+      await page.getByLabel("Modo").selectOption("hibrida");
+      await enviar(page);
+      // Sem esperarErroNoCampo: o navegador não desenha borda no checkbox nativo do rerank.
+      await expect(page.getByLabel(rotulo)).toHaveAttribute("aria-invalid", "true");
+      await expect(page.getByLabel(rotulo)).toHaveAccessibleDescription(new RegExp(`${msg}$`));
+      await expect(page.getByLabel(rotulo)).toBeFocused();
+      await expect(page.getByText(msg)).toBeVisible();
+      await expect(page.locator("[aria-invalid]")).toHaveCount(1);
+      await expect(alertas(page)).toHaveCount(0);
+    });
+  }
 
   test("422 com texto e 503 vão para o alerta", async ({ page }) => {
     const detalhe = "modelo desconhecido ou sem carga ativa; disponíveis: bge-m3";

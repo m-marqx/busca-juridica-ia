@@ -59,7 +59,10 @@ function Opcoes({
     <select {...atributos}>
       <option value="">{todas}</option>
       {valores.map((valor) => (
-        <option key={valor}>{valor}</option>
+        // Sem value, o navegador junta os espaços do texto, e a API compara por igualdade exata.
+        <option key={valor} value={valor}>
+          {valor}
+        </option>
       ))}
     </select>
   );

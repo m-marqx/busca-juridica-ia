@@ -142,6 +142,19 @@ test.describe("requisição", () => {
     expect(recebidos).toEqual([{ pergunta: PERGUNTA, tema: "Dispensa" }]);
   });
 
+  test("envia área e tema com os espaços que a API listou", async ({ page }) => {
+    const recebidos = await interceptar(page, com(RESPOSTA));
+    const filtros = { ...FILTROS, areas: ["Obra  pública "], temas: [" Medição  final"] };
+    await abrir(page, "/perguntar", { filtros });
+    await page.getByLabel("Área").selectOption({ index: 1 });
+    await page.getByLabel("Tema").selectOption({ index: 1 });
+    await enviar(page);
+    await expect(cartoes(page)).toHaveCount(2);
+    expect(recebidos).toEqual([
+      { pergunta: PERGUNTA, area: "Obra  pública ", tema: " Medição  final" },
+    ]);
+  });
+
   // Infinity viraria null no JSON, e a API responderia sem o filtro.
   for (const ano of ["abc", "2019.5", "2e3", "9".repeat(400)]) {
     test(`ano que não é inteiro exato vai como digitado: ${ano.slice(0, 8)}`, async ({ page }) => {
@@ -433,6 +446,22 @@ test.describe("erros", () => {
     await enviar(page);
     await esperarErroNoCampo(page.getByLabel("Ano inicial"), msg);
     await expect(page.getByLabel("Ano inicial")).toBeFocused();
+  });
+
+  test("422 em lista: área e tema, cada mensagem no seu campo", async ({ page }) => {
+    await interceptar(
+      page,
+      comErro(422, [
+        { loc: ["body", "area"], msg: "valor recusado em area" },
+        { loc: ["body", "tema"], msg: "valor recusado em tema" },
+      ]),
+    );
+    await abrir(page, "/perguntar");
+    await enviar(page);
+    await esperarErroNoCampo(page.getByLabel("Área"), "valor recusado em area");
+    await esperarErroNoCampo(page.getByLabel("Tema"), "valor recusado em tema");
+    await expect(page.locator("[aria-invalid]")).toHaveCount(2);
+    await expect(alertas(page)).toHaveCount(0);
   });
 
   for (const detalhe of [
