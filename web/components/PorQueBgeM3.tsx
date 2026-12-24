@@ -47,7 +47,8 @@ export function PorQueBgeM3({ demo = false }: { demo?: boolean }) {
         <TableBody>
           {(demo ? MEDIDAS_DEMO : MEDIDAS).map(([metodo, ...valores]) => (
             <TableRow key={metodo}>
-              <TableHead scope="row">{metodo}</TableHead>
+              {/* Quebra a linha: em 320 px a tabela rolaria, e o teclado não alcança essa rolagem. */}
+              <TableHead scope="row" className="whitespace-normal">{metodo}</TableHead>
               {valores.map((valor) => (
                 <TableCell key={valor}>{valor}</TableCell>
               ))}

@@ -43,16 +43,25 @@ for (const [caminho, atual] of PAGINAS) {
     await conferirAcessibilidade(page);
   });
 
-  test(`${caminho}: cabe em 320 px, sem rolagem horizontal`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 640 });
-    await page.goto(caminho);
-    await page.locator("details").evaluateAll((todos) => {
-      for (const excerto of todos) (excerto as HTMLDetailsElement).open = true;
-    });
+  // A fonte muda com o sistema: a do Linux, mais larga, fazia a tabela da primeira tela rolar.
+  for (const fonte of ["da página", "Verdana"]) {
+    test(`${caminho}: cabe em 320 px, sem rolagem horizontal (fonte ${fonte})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto(caminho);
+      if (fonte !== "da página")
+        await page.addStyleTag({
+          content: `:root { --rotulo: ${fonte} } body { font-family: ${fonte} }`,
+        });
+      await page.locator("details").evaluateAll((todos) => {
+        for (const excerto of todos) (excerto as HTMLDetailsElement).open = true;
+      });
 
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-    await conferirAcessibilidade(page);
-  });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      await conferirAcessibilidade(page);
+    });
+  }
 }
 
 test("o servidor de arquivos tem uma página para cada consulta e cada pergunta", async ({
