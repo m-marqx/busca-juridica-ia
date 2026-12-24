@@ -28,6 +28,9 @@ TABELAS = {".csv", ".jsonl", ".tsv"}
 BINARIOS = {".parquet", ".npy", ".npz", ".pkl", ".sqlite", ".sqlite3", ".db", ".gz", ".zip"}
 CHAVE = re.compile(rb"(?:sk-or-v1-|jina_|hf_)[A-Za-z0-9]{20,}")
 TAG = re.compile(r"</?[a-z][^<>]*>", re.IGNORECASE)
+# A única publicação com texto do corpus: a demonstração, com a atribuição (AD-019).
+DEMO = "web/demo/juristcu.json"
+LICENCA = "CC BY 4.0"
 JANELA = 12
 MIN_CONSULTA = 4
 
@@ -61,9 +64,18 @@ def motivos(caminho: str, conteudo: bytes, autorizados: set[str]) -> list[str]:
         achados.append("fora da lista de results/ no .gitignore")
     if p.suffix == ".ipynb" and _tem_saida(conteudo):
         achados.append("notebook com saída de célula")
+    if caminho == DEMO and not _tem_licenca(conteudo):
+        achados.append(f"demonstração sem a licença {LICENCA}")
     if CHAVE.search(conteudo):
         achados.append("texto com formato de chave de API")
     return achados
+
+
+def _tem_licenca(conteudo: bytes) -> bool:
+    try:
+        return json.loads(conteudo)["metadados"]["atribuicao"]["licenca"] == LICENCA
+    except (ValueError, KeyError, TypeError):
+        return False
 
 
 def _tem_saida(conteudo: bytes) -> bool:
@@ -98,6 +110,7 @@ def _ler_csv(caminho: Path) -> Iterator[dict[str, str]]:
 
 def texto_do_corpus(artefatos: list[Artefato], corpus: Path) -> list[str]:
     csv.field_size_limit(2**31 - 1)
+    artefatos = [a for a in artefatos if a.caminho != DEMO]
     # O índice é o dos artefatos, pequeno; o corpus só passa pela memória, um documento por vez.
     indice = {j for a in artefatos for v in _versoes(a.conteudo) for j in _janelas(v)}
     documento_de = {}
