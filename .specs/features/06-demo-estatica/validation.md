@@ -1,43 +1,74 @@
 # Validação da feature 06-demo-estatica (T1–T6)
 
-**Data**: 2026-12-24 (rodada 1 de no máximo 3)
+**Data**: 2026-12-24 (rodadas 1 e 2 de no máximo 3)
 **Spec**: `.specs/features/06-demo-estatica/spec.md` (com `design.md`, `tasks.md` e AD-004, 007, 015 e 019 a 022 de `.specs/STATE.md`)
-**Intervalo**: `489206f..bfb6554`, 6 commits
+**Intervalo**: `489206f..c841466`, 7 commits (rodada 1 até `bfb6554`; rodada 2 em `bfb6554..c841466`)
 **Verificador**: subagente independente (autor ≠ verificador), com a regra "evidência ou zero"
 
-## Veredito: ❌ FAIL
+**Rodadas**:
+- Rodada 1, em `bfb6554`: ❌ FAIL. Dados e páginas certos, mas cinco critérios da spec tinham testes que não percebiam o defeito, e o menu do modo ao vivo mudou na página 404.
+- Rodada 2, em `c841466`: ✅ PASS. As seis lacunas foram fechadas, e os testes novos matam os cinco mutantes que bloqueavam.
 
-O arquivo publicado e as páginas geradas estão certos. A reprovação vem de cinco critérios escritos na spec cujos testes não percebem o defeito, e de uma mudança pequena no modo ao vivo.
+## Veredito: ✅ PASS
 
 | Parte | Resultado |
 | ----- | --------- |
-| Critérios de aceite | 25 de 30 com evidência completa; 5 com teste que não discrimina (01.6, 01.12, 02.2, 04.5 e 05.2) |
-| Casos de borda | 3 de 4 |
-| Dados publicados | Recalculados sem `projeto_b.demo`: nDCG@10, métricas do RAG, sugeridas, notas, citações e documentos conferem |
-| Gate | 1.378 testes Python, 84 execuções da demonstração e 465 do modo ao vivo passam; 0 falhas, 0 pulados |
-| Sensor | 51 mutantes, 41 mortos, 10 vivos: 5 bloqueiam |
-| Lacunas de precisão da spec | 3 |
+| Critérios de aceite | 30 de 30 com evidência |
+| Casos de borda | 3 de 4; falta teste para o colegiado nulo, que não existe no corpus |
+| Dados publicados | `web/demo/juristcu.json` não mudou desde a rodada 1 (mesmo blob, `2201586`), então o recálculo continua valendo |
+| Gate | 1.382 testes Python, 87 execuções da demonstração e 468 do modo ao vivo passam; 0 falhas, 0 pulados |
+| Sensor | Rodada 1: 51 mutantes, 41 mortos. Rodada 2: 17 mutantes (5 repetidos), 15 mortos. Nenhum vivo bloqueia |
+| Lacunas de precisão da spec | As 3 da rodada 1 foram fechadas na spec |
 
 ---
 
-## O que bloqueia
+## Rodada 2
 
-| # | Lacuna | Onde | Correção |
-| - | ------ | ---- | -------- |
-| 1 | **DEMO-01.12.** "A primeira pergunta fora do domínio que terminou em recusa": trocar por "a primeira pergunta fora do domínio" não derruba nenhum teste, porque na fixture as dez recusam | `src/projeto_b/demo.py:188`; `tests/integration/test_exportar_demo.py:215` | Um teste em que `fora-01` não recusa e a sugerida é `fora-02`; outro em que nenhuma recusa, com o erro da linha 189 |
-| 2 | **DEMO-02.2.** Aceitar "CC BY 4.0" em qualquer lugar do arquivo, e não em `metadados.atribuicao`, não derruba nenhum teste | `scripts/checar_artefatos.py`, `_tem_licenca`; `tests/unit/test_checar_artefatos.py:231-237` | Um caso com a frase fora de `metadados.atribuicao` |
-| 3 | **DEMO-04.5.** Sem `order: 1` no CSS, o nDCG@10 do BM25 vai para baixo dos dez cartões da densa, e o teste passa: `toBeVisible` não diz se o elemento está na tela | `web/app/globals.css:483`; `web/e2e-demo/consulta.spec.ts:135` | Depois de rolar até o botão, exigir os dois nDCG@10 com `toBeInViewport` |
-| 4 | **DEMO-01.4 e 01.6.** Sem a conferência de documento ausente do banco, nenhum teste falha, e o arquivo sairia com um id sem o texto em `documentos` | `src/projeto_b/demo.py:161` | Uma resposta com um documento que não está no banco: código 1 e arquivo anterior intacto |
-| 5 | **DEMO-05.2.** "A nota do gabarito para aquela pergunta": usar em todas as respostas o gabarito da pergunta 101 não derruba nenhum teste, porque a 101 é a única resposta do G3 que os testes abrem | `web/app/perguntar/[id]/page.demo.tsx:25`; `web/e2e-demo/perguntar.spec.ts:38-64` | Conferir as notas dos cartões também numa segunda resposta. A 128 cita acórdãos julgados e não julgados |
-| 6 | **Modo ao vivo mudou.** Numa página inexistente, a navegação agora marca "Busca" como página atual (`aria-current="page"`). Em `489206f` nenhum link seria marcado, porque o arquivo comparava o caminho por igualdade (leitura do código; só o 404 de HEAD foi aberto). O objetivo da spec é que esse modo "continua igual". O 404 da demonstração tem o mesmo erro | `web/components/Navegacao.tsx:17` | Marcar "Busca" só em `/` e em `/consulta/…`; testar o 404 dos dois modos |
+| Lacuna da rodada 1 | Correção | Prova |
+| ------------------ | -------- | ----- |
+| DEMO-01.12: recusa não testada | `I/:222-231`, com `fora-01` sem recusa, e `I/:276`, com nenhuma | P17 e P22 mortos |
+| DEMO-02.2: lugar da licença não testado | `U/test_checar_artefatos.py:231-245`, com a licença certa em dois lugares errados | A3 morto |
+| DEMO-04.5: posição do nDCG@10 não testada | `E/consulta.spec.ts:132-142`, com `toBeInViewport({ ratio: 1 })` nos dois | W23 e N4 mortos |
+| DEMO-01.4 e 01.6: documento ausente do banco | `I/:275` | P20 morto |
+| DEMO-05.2: só uma resposta do G3 aberta | `E/perguntar.spec.ts:39-69`, com as perguntas 101 e 128 | W17 morto |
+| Menu marcava "Busca" no 404 | `web/components/Navegacao.tsx:18-21`: no modo ao vivo, a comparação voltou a ser por igualdade. Testes em `web/e2e/navegacao.spec.ts:380-392` e `E/site.spec.ts:27` | L2 e N1 mortos |
 
-As lacunas 1 a 5 são de teste: o código atual faz o que a spec pede. A 6 é um defeito de código, de gravidade baixa.
+**Páginas 404 da demonstração, abertas à mão:** `/404.html`, `/nao-existe`, `/consulta/999/` e `/perguntar/xyz/` não marcam nenhum link e não dão erro de JavaScript. `/consulta/10/` marca "Busca" e `/perguntar/101/` marca "Pergunta".
+
+**Mudanças na spec:**
+
+| Critério | Mudança | Avaliação |
+| -------- | ------- | --------- |
+| 01.8 | Entrou `n_g3` | Mais rígido; o código já exigia |
+| 01.12 | Sem nenhuma recusa, é erro com código 1 | Mais rígido, e testado |
+| 03.1 | "As mesmas rotas e o mesmo menu" | Mais rígido, e testado |
+| 04.5 | "Sempre à vista" virou "ficam juntos, acima da lista, com qualquer uma das duas aberta" | Legítimo: troca uma frase ambígua por uma posição que dá para testar, e o texto novo reprova W23. Mas deixa explícito que os valores **não** acompanham a rolagem. Se o usuário queria isso, é um pedido novo |
+
+**Sensor da rodada 2**, em cópia descartável já removida. Os da interface tiveram build novo e a suíte do modo, no Chromium.
+
+| # | Mutação | Resultado |
+| - | ------- | --------- |
+| P17, P20, A3, W17, W23 | Os cinco que bloqueavam a rodada 1 | Mortos |
+| P21 | `n_g3` fora da comparação | Morto |
+| P22 | Sem o erro quando nenhuma pergunta recusa | Morto |
+| P23 | `score` com 3 casas | Morto |
+| N1 | Menu da demonstração volta à regra da rodada 1 | Morto por `/404.html` |
+| N2 | Página de consulta não marca "Busca" | Morto |
+| N3 | Páginas de pergunta não marcam "Pergunta" | Morto |
+| N4 | Os dois nDCG@10 depois da lista | Morto |
+| N5 | Data do rodapé em outro fuso | Morto |
+| N6 | Cada grupo da lista com as 150 consultas | Morto |
+| L2 | Menu do modo ao vivo volta à regra da rodada 1 | Morto por `navegacao.spec.ts:380` |
+| **L1** | O modo ao vivo usa a regra da demonstração | **Vivo, equivalente**: o 404 já chega pronto do servidor sem marca, e a hidratação do React não acrescenta o atributo |
+| **L3** | O modo ao vivo sem pré-carga de links | **Vivo, não bloqueia**: a spec fala em rotas e menu, e a navegação funciona igual, só sem a pré-carga (`Navegacao.tsx:14`) |
+
+**Aberto, sem bloquear:** os vivos P12, P19, A6, W5 e W8 da rodada 1, o L3 e o teste do colegiado nulo (`web/components/Cartao.tsx:50`).
 
 ---
 
 ## Critérios de aceite
 
-`I/` é `tests/integration/test_exportar_demo.py`, `U/` é `tests/unit/`, `E/` é `web/e2e-demo/`. "Dados" é o recálculo independente da próxima seção.
+Linhas de `c841466`. `I/` é `tests/integration/test_exportar_demo.py`, `U/` é `tests/unit/`, `E/` é `web/e2e-demo/`. "Dados" é o recálculo independente da próxima seção.
 
 ### DEMO-01: exportar os dados
 
@@ -46,31 +77,29 @@ As lacunas 1 a 5 são de teste: o código atual faz o que a spec pede. A 6 é um
 | 1 | 150 consultas, até 10 resultados, pelas funções do `avaliar` | `I/:102-119`: as listas são iguais às de `avaliacao._buscador`. Dados: 150 consultas, 300 listas com 10 | ✅ |
 | 2 | `posicao` de 1 em diante, `score` com 4 casas, `nota` de 0 a 3 ou `null` | `I/:110-119` e `:123` (`vistas == {3, 0, None}`) | ✅ |
 | 3 | `gabarito` completo e `ndcg10` × 100 com uma casa | `I/:120-126` | ✅ |
-| 4 | Cada acórdão uma vez, com os oito campos; nenhum outro | `I/:139` (conjunto igual ao usado), `:146-159` (301, 300 e nenhuma palavra). Falta o documento ausente do banco | ⚠️ lacuna 4 |
+| 4 | Cada acórdão uma vez, com os oito campos; nenhum outro | `I/:139` (conjunto igual ao usado), `:146-159` (301, 300 e nenhuma palavra). Documento ausente do banco: `:275` | ✅ |
 | 5 | 60 respostas da execução publicada, sem LLM nem chave | `I/:84-86` (sem chave e sem cache), `:163-188` (outra execução não entra). Dados: 50 + 10 | ✅ |
-| 6 | Código 1, motivo e arquivo anterior intacto | `I/:244-263`, sete casos. Falta o documento ausente do banco | ❌ lacuna 4 |
-| 7 | nDCG@10 recalculado só do JSON, limites 4 e 0,5, seis linhas, código 1 fora do limite | `U/test_demo.py:137-141`, `:144-164` (no limite e logo acima, dos dois lados), `:167-187` (ordem e ideal do gabarito); `I/:273-286` | ✅ |
-| 8 | Cinco métricas das respostas iguais às publicadas | `U/test_demo.py:201-217`; `I/:270` | ✅ |
-| 9 | Metadados e `-dirty` | `I/:195-209` (dicionário inteiro), `:296-321` (arquivo novo não conta, mudança em rastreado conta) | ✅ |
+| 6 | Código 1, motivo e arquivo anterior intacto | `I/:265-286`, nove casos, com o documento ausente do banco | ✅ |
+| 7 | nDCG@10 recalculado só do JSON, limites 4 e 0,5, seis linhas, código 1 fora do limite | `U/test_demo.py:137-141`, `:144-164` (no limite e logo acima, dos dois lados), `:167-187` (ordem e ideal do gabarito); `I/:289-309` | ✅ |
+| 8 | Seis métricas das respostas iguais às publicadas | `U/test_demo.py:201-217`; `I/:293` | ✅ |
+| 9 | Metadados e `-dirty` | `I/:195-209` (dicionário inteiro), `:319-344` (arquivo novo não conta, mudança em rastreado conta) | ✅ |
 | 10 | Tamanho em bytes e caminho de publicação | `I/:217-218` | ✅ |
 | 11 | Mediana por grupo, desempate por id numérico, erro sem vitória ou derrota | `U/test_demo.py:34-68`; `I/:210-214` | ✅ |
-| 12 | Duas do G3 e a primeira fora do domínio que recusou | `I/:215` confere o resultado, mas não a condição de recusa | ❌ lacuna 1 |
-
-O AC 4 conta como completo na soma: a parte que falta é a falha pedida no AC 6.
+| 12 | Duas do G3 e a primeira fora do domínio que recusou | `I/:215`; `:222-231` (a primeira não recusa) e `:276` (nenhuma recusa) | ✅ |
 
 ### DEMO-02: publicar no git
 
 | AC | Evidência | Situação |
 | -- | --------- | -------- |
 | 1 | `U/test_checar_artefatos.py:215-228`: sem corpus, com corpus e por commits; três caminhos vizinhos barrados | ✅ |
-| 2 | `:231-245`: chave barrada; licença errada, ausente ou arquivo ilegível barrados. O lugar da licença não é conferido | ❌ lacuna 2 |
+| 2 | `:231-253`: chave barrada; licença errada, fora de `metadados.atribuicao`, ausente ou arquivo ilegível barrados | ✅ |
 
 ### DEMO-03: modo de demonstração
 
 | AC | Evidência | Situação |
 | -- | --------- | -------- |
-| 1 | `E/site.spec.ts:55-69`: 210 páginas com 200 num servidor de arquivos. Sem a variável, o build lista só `/`, `/_not-found` e `/perguntar`, gera `.next/standalone` e não cria `out/`; 465 testes passam no `npm start` | ✅ |
-| 2 | `E/site.spec.ts:15-41`: texto exato, link, licença, data e commit em seis páginas, a 404 inclusive. As âncoras `#como-rodar`, `#rag` e `#resultados` existem no README | ✅ |
+| 1 | `E/site.spec.ts:58-72`: 210 páginas com 200 num servidor de arquivos. Sem a variável, o build lista só `/`, `/_not-found` e `/perguntar`, gera `.next/standalone` e não cria `out/`; 468 testes passam no `npm start`. Menu: `web/e2e/navegacao.spec.ts:380-392` | ✅ |
+| 2 | `E/site.spec.ts:16-44`: texto exato, link, licença, data e commit em seis páginas, a 404 inclusive. As âncoras `#como-rodar`, `#rag` e `#resultados` existem no README | ✅ |
 | 3 | `E/demo.ts:9-22` (método, status e erro) sobre `web/e2e/api.ts:24-37` (origem). Nenhum recurso externo nos HTML e CSS de `out/` | ✅ |
 
 ### DEMO-04: comparar uma consulta
@@ -81,17 +110,17 @@ O AC 4 conta como completo na soma: a parte que falta é a falha pedida no AC 6.
 | 2 | `:42-68` e `:70-77`: três grupos com todos os textos, nenhum `input` nem `textarea`, abertura por teclado | ✅ |
 | 3 | `:98-106`: nDCG@10 e títulos na ordem da busca, em três consultas | ✅ |
 | 4 | `:103-113`: todos os campos. A consulta 112 tem as notas 0, 1, 2, 3 e não julgado; a 51 e a 68 têm excertos cortados e inteiros | ✅ |
-| 5 | `:127-149`: uma lista por vez. "À vista" é conferido só com `toBeVisible` | ❌ lacuna 3 |
-| 6 | `:151-166`: as cinco linhas e a frase sobre o OpenAI.large. Os valores são os de `results/metricas.csv` e `results/artigo.csv` | ✅ |
+| 5 | `:127-151`: uma lista por vez, e os dois nDCG@10 inteiros na mesma tela, junto dos botões, com qualquer uma aberta | ✅ |
+| 6 | `:153-168`: as cinco linhas e a frase sobre o OpenAI.large. Os valores são os de `results/metricas.csv` e `results/artigo.csv` | ✅ |
 
 ### DEMO-05: ler uma resposta
 
 | AC | Evidência (`E/perguntar.spec.ts`) | Situação |
 | -- | --------------------------------- | -------- |
 | 1 | `:7-36`: três sugeridas, dois grupos com 50 e 10 | ✅ |
-| 2 | `:38-64` (foco, título, nota e campos de cada cartão) e `:66-75` (teclado), só na resposta 101 | ❌ lacuna 5 |
-| 3 | `:77-86`: frase exata da recusa e nenhum cartão | ✅ |
-| 4 | `:88-95`: nome do modelo e origem dos acórdãos, na lista e na resposta | ✅ |
+| 2 | `:39-69` (foco, título, nota e campos de cada cartão, nas perguntas 101 e 128) e `:71-80` (teclado) | ✅ |
+| 3 | `:82-91`: frase exata da recusa e nenhum cartão | ✅ |
+| 4 | `:93-100`: nome do modelo e origem dos acórdãos, na lista e na resposta | ✅ |
 
 ### DEMO-06: deploy e documentação
 
@@ -104,13 +133,15 @@ O AC 4 conta como completo na soma: a parte que falta é a falha pedida no AC 6.
 ### Casos de borda
 
 - [x] Menos de 10 resultados: no mini-corpus, o BM25 devolve de 1 a 7, e `I/:119` compara as listas inteiras. Nenhuma lista publicada tem menos de 10.
-- [x] Consulta que não existe: `E/site.spec.ts:68` (404) e `:71-77` (link para o início).
+- [x] Consulta que não existe: `E/site.spec.ts:71` (404) e `:74-80` (link para o início).
 - [ ] Campos nulos: área, tema, número e ano têm teste no modo ao vivo (`web/e2e/busca.spec.ts:101-108`), com o mesmo cartão. **O colegiado nulo não tem.** Não bloqueia: nenhum dos 16.045 acórdãos do corpus tem colegiado vazio.
-- [x] 320 px sem rolagem horizontal: `E/site.spec.ts:43-52`, seis páginas, com os excertos abertos.
+- [x] 320 px sem rolagem horizontal: `E/site.spec.ts:46-55`, seis páginas, com os excertos abertos.
 
 ---
 
 ## Recálculo independente
+
+Feito na rodada 1. O arquivo é o mesmo na rodada 2.
 
 O script lê só `web/demo/juristcu.json` e não importa `projeto_b`. Usa ganho linear, desconto `log2(posição + 1)` e o ideal com as dez maiores notas de todo o `gabarito`.
 
@@ -136,28 +167,28 @@ O script lê só `web/demo/juristcu.json` e não importa `projeto_b`. Usa ganho 
 
 ## Gate
 
-Python na árvore real; interface numa cópia de `bfb6554`, um modo por vez.
+Em `c841466`, na árvore real, um modo por vez. A pasta `web/.next` ficou com o build do modo ao vivo.
 
 | Comando | Resultado |
 | ------- | --------- |
 | `ruff check .` e `ruff format --check .` | exit 0, 98 arquivos |
-| `pytest tests/unit -q` | 747 passam |
-| `pytest tests/integration -q` | 631 passam (260 s) |
+| `pytest tests/unit -q` | 748 passam |
+| `pytest tests/integration -q` | 634 passam (258 s) |
 | `npm run lint` | exit 0 |
 | `NEXT_PUBLIC_MODO=demo npm run build` | exit 0, 214 páginas |
-| `npx playwright test -c playwright.demo.config.ts` | 84 passam, 28 por navegador |
-| `npm run build` e `npx playwright test`, sem a variável | 465 passam, 155 por navegador |
-| `checar_artefatos.py` | 217 arquivos, 0 violações |
-| `checar_artefatos.py --commits 489206f..HEAD --corpus data/raw` | 44 arquivos, 0 violações |
+| `npx playwright test -c playwright.demo.config.ts` | 87 passam, 29 por navegador |
+| `npm run build` e `npx playwright test`, sem a variável | 468 passam, 156 por navegador |
+| `checar_artefatos.py` | 218 arquivos, 0 violações |
+| `checar_artefatos.py --commits origin/main..HEAD --corpus data/raw` | 182 arquivos, 0 violações |
 | `checar_artefatos.py --corpus data/raw` | 4 achados em `tests/fixtures/mini/doc.csv`, conhecidos |
 
-- **Testes antes da feature:** 1.333 em Python. Agora são 1.378, 45 a mais, e nenhum pulado.
-- **Asserções enfraquecidas:** nenhuma. O diff só acrescenta linhas em `tests/`, e `web/e2e/` não mudou.
-- **Modo ao vivo:** com a API simulada, busca e pergunta a 1280 e 375 px saem idênticas, pixel a pixel, em `489206f` e em HEAD. A diferença da lacuna 6 só aparece no 404, que essas capturas não cobrem.
+- **Testes antes da feature:** 1.333 em Python. Agora são 1.382, 49 a mais, e nenhum pulado.
+- **Asserções enfraquecidas:** nenhuma. Os casos de licença e o do nDCG@10 em tela estreita ficaram mais exigentes, e `web/e2e/` só ganhou um teste.
+- **Modo ao vivo:** com a API simulada, busca e pergunta a 1280 e 375 px saem idênticas, pixel a pixel, em `489206f` e em `bfb6554` (rodada 1). Desde então, no modo ao vivo só mudou o menu, que voltou à regra de `489206f`.
 
 ---
 
-## Sensor
+## Sensor da rodada 1
 
 Rodou numa cópia descartável no scratchpad, já removida. Antes dos mutantes, os testes sem mutação passaram e `projeto_b.__file__` apontava para a cópia. Os da interface tiveram build novo e a suíte da demonstração no Chromium.
 
@@ -179,13 +210,13 @@ Rodou numa cópia descartável no scratchpad, já removida. Antes dos mutantes, 
 | P14 | Sem comparar o documento com o corpus | Morto |
 | P15 | Sem a conferência com `results/` | Morto |
 | P16 | Respostas de qualquer execução | Morto |
-| **P17** | Sugere a primeira fora do domínio, mesmo sem recusa | **Vivo, bloqueia** (lacuna 1) |
+| **P17** | Sugere a primeira fora do domínio, mesmo sem recusa | Vivo na rodada 1; morto na rodada 2 |
 | P18 | Exporta documentos não usados | Morto |
 | **P19** | `citacoes_invalidas` sempre 0 | **Vivo, não bloqueia**: a spec não cita o campo |
-| **P20** | Sem conferir documento ausente do banco | **Vivo, bloqueia** (lacuna 4) |
+| **P20** | Sem conferir documento ausente do banco | Vivo na rodada 1; morto na rodada 2 |
 | A1 | `checar_artefatos.py`: exceção pelo nome do arquivo | Morto |
 | A2 | Exceção para a pasta `web/demo/` | Morto |
-| **A3** | Licença aceita em qualquer lugar do arquivo | **Vivo, bloqueia** (lacuna 2) |
+| **A3** | Licença aceita em qualquer lugar do arquivo | Vivo na rodada 1; morto na rodada 2 |
 | A4 | Chave de API aceita no arquivo da demonstração | Morto |
 | A5 | Sem exigir a licença | Morto |
 | **A6** | Caminho comparado sem maiúsculas | **Vivo, não bloqueia**: exige uma pasta com outro nome |
@@ -204,12 +235,12 @@ Rodou numa cópia descartável no scratchpad, já removida. Antes dos mutantes, 
 | W13 | Contagem de derrotas errada | Morto |
 | W15 | OpenAI.large com outro valor no G3 | Morto |
 | W16 | Empate contado como vitória do BM25 | Morto |
-| **W17** | Notas sempre do gabarito da pergunta 101 | **Vivo, bloqueia** (lacuna 5) |
+| **W17** | Notas sempre do gabarito da pergunta 101 | Vivo na rodada 1; morto na rodada 2 |
 | W18 | Sem o nome do LLM | Morto |
 | W19 | Recusa sem a frase | Morto |
 | W20 | Coluna inteira some em tela estreita | Morto |
 | W21 | Cartões das respostas sem nota nem colegiado | Morto |
-| **W23** | nDCG@10 do BM25 abaixo dos cartões da densa em tela estreita | **Vivo, bloqueia** (lacuna 3) |
+| **W23** | nDCG@10 do BM25 abaixo dos cartões da densa em tela estreita | Vivo na rodada 1; morto na rodada 2 |
 | W24 | Sugeridas com pré-carga de links | Morto |
 | W25 | Vencedor trocado na lista de sugeridas | Morto |
 | W26 | Aviso aponta para outra seção do README | Morto |
@@ -221,9 +252,7 @@ W14 e W22 não foram executados: eram trocas sem efeito.
 
 ## Lacunas de precisão da spec
 
-1. **DEMO-04.5:** "sempre à vista" não diz se vale durante a rolagem. Hoje os dois valores ficam juntos, acima da lista, e somem quando a pessoa desce pelos cartões.
-2. **DEMO-01.12:** a spec não diz o que fazer se nenhuma pergunta fora do domínio terminar em recusa. O código sai com erro.
-3. **DEMO-01.8:** a lista tem cinco métricas, e o comando também exige `n_g3` igual. É mais rígido que o pedido e não atrapalha.
+As três da rodada 1 (DEMO-01.8, 01.12 e 04.5) foram fechadas por mudanças na spec, avaliadas na seção da rodada 2. Nenhuma nova.
 
 ---
 
@@ -234,11 +263,11 @@ W14 e W22 não foram executados: eram trocas sem efeito.
 | Mínimo de código, sem opções além do pedido | ✅ |
 | Buscas e métricas pelas funções existentes (AD-004) | ✅ |
 | Nenhuma mudança em busca, corpus, `results/` ou chamada ao LLM | ✅ |
-| Mudanças só onde a feature precisa | ⚠️ `Navegacao.tsx` mudou o 404 do modo ao vivo |
+| Mudanças só onde a feature precisa | ✅ desde a rodada 2 |
 | Testes ligados a critérios | ✅ |
 | Guias seguidos | AD-006 e a matriz de `tasks.md` |
 
-O AD-022 e o `design.md` dizem que o código da demonstração não entra no pacote do modo ao vivo. Vale para as rotas. O texto e a tabela que a demonstração acrescenta a `PorQueBgeM3.tsx` entram, porque o componente é compartilhado. Não aparece na tela; é só uma frase a ajustar.
+O AD-022 e o `design.md` agora dizem que os componentes comuns levam poucas linhas da demonstração para o pacote do modo ao vivo. Confere com o que o build gera.
 
 ---
 
@@ -258,9 +287,5 @@ O AD-022 e o `design.md` dizem que o código da demonstração não entra no pac
 
 | Requisito | Situação sugerida |
 | --------- | ----------------- |
-| DEMO-01 | Precisa de correção (lacunas 1 e 4) |
-| DEMO-02 | Precisa de correção (lacuna 2) |
-| DEMO-03 | Verificado; falta a lacuna 6, do modo ao vivo |
-| DEMO-04 | Precisa de correção (lacuna 3) |
-| DEMO-05 | Precisa de correção (lacuna 5) |
+| DEMO-01 a DEMO-05 | Verificado |
 | DEMO-06 | Verificado, menos o CI e o deploy em execução |

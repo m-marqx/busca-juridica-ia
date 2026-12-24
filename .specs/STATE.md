@@ -191,16 +191,18 @@
 
 ## Handoff
 
-### 06-demo-estatica (em andamento)
+### 06-demo-estatica
 
-- **Feature**: [demonstração estática](features/06-demo-estatica/spec.md), sem backend, para a Vercel (AD-019 a AD-022). T1–T6 implementadas em 2026-12-24.
+- **Feature**: [demonstração estática](features/06-demo-estatica/spec.md), sem backend, para a Vercel (AD-019 a AD-022). T1–T6 implementadas em 2026-12-24, com [Verifier PASS na rodada 2](features/06-demo-estatica/validation.md). A rodada 1 reprovou por cinco testes fracos e pelo menu, que marcava "Busca" na página 404; corrigidos em `c841466`.
+- **Validação**: 1.382 testes Python; 87 execuções Playwright na demonstração e 468 no modo ao vivo, nos três navegadores.
 - **Dados**: `web/demo/juristcu.json`, 4.325.519 bytes, exportado no commit `80a4458`. O nDCG@10 recalculado do JSON é igual ao de `results/` no BM25 e na densa do G1; na densa, difere +1,3 no G2 e −1,7 no G3.
 - **O que quem continuar precisa saber**:
   - **Regenerar.** `exportar-demo` precisa do banco com o bge-m3, de `data/raw/doc.csv` e de `data/revisoes/rag/rag_respostas.jsonl`, que não está no git. Rode com a árvore limpa: o commit entra nos metadados, com `-dirty` se houver mudança. Depois, copie o arquivo para `web/demo/`.
   - **Dois builds, uma pasta.** Demonstração e modo ao vivo usam `web/.next`: não construa nem teste os dois ao mesmo tempo. Testes da demonstração: `npx playwright test -c playwright.demo.config.ts`, porta 3101, depois do build com `NEXT_PUBLIC_MODO=demo`.
   - **Pré-carga de links.** Todo `Link` da demonstração leva `prefetch={false}`. Sem isso, o build feito no Windows abre páginas em branco depois do clique ([design](features/06-demo-estatica/design.md)). Os testes reprovam qualquer 404.
 - **Branch**: `feat/06-demo-estatica`, só local, a partir de `feat/05-rf16-shadcn`, que também não foi enviado.
-- **Pendente do usuário**: o deploy na Vercel, na conta dele, pelos passos do README.
+- **Não verificado**: o deploy na Vercel e o job `demo` do CI, até o primeiro push; celular real e leitor de tela.
+- **Pendente do usuário**: revisar e enviar `feat/05-rf16-shadcn` e esta branch, e o deploy na Vercel, na conta dele, pelos passos do README.
 
 ### 05-opcionais
 
