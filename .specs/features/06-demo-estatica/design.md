@@ -31,7 +31,8 @@ flowchart LR
 - **Rotas por extensão.** Com `NEXT_PUBLIC_MODO=demo`, `next.config.ts` usa `pageExtensions: ["demo.tsx"]`, `output: "export"` e `trailingSlash: true`. Sem ela, nada muda: `page.demo.tsx` não é uma rota no modo ao vivo, e o código da demonstração não entra no pacote dele.
 - **Uma página por consulta.** `/consulta/[id]` e `/perguntar/[id]` saem de `generateStaticParams`. O JSON é lido no build, por `lib/demo.ts`; o navegador recebe só os dados da página aberta, e não o arquivo inteiro. Cada consulta tem endereço próprio.
 - **Reúso.** `Cartao` (com `nota`, `colegiado` e corte do excerto opcionais), `Resposta`, `Navegacao`, `PorQueBgeM3`, os estilos e os componentes de `components/ui/`.
-- **`trailingSlash`** gera `perguntar/index.html`, que qualquer servidor de arquivos resolve. O teste usa `python -m http.server` sobre `out/`, o mesmo diretório que a Vercel publica.
+- **`trailingSlash`** gera `perguntar/index.html`, que qualquer servidor de arquivos resolve. O teste serve `out/`, o mesmo diretório que a Vercel publica, com `e2e-demo/servidor.mjs`: o `http.server` do Python recusa conexões com muitos navegadores ao mesmo tempo.
+- **Sem pré-carga de links** (`prefetch={false}`): no Windows, o export do Next.js 16.5.3 grava `__next.perguntar.__PAGE__.txt` como `__next.perguntar/__PAGE__.txt`. O 404 dessa pré-carga deixou a página em branco depois do clique em 35 de 60 testes; com os nomes certos ou sem a pré-carga, em nenhum.
 
 | Arquivo | Papel |
 | ------- | ----- |

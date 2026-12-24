@@ -40,6 +40,7 @@ erros-pytest.log
 # Node / Next.js
 node_modules/
 web/.next/
+web/out/
 web/next-env.d.ts
 web/test-results/
 web/playwright-report/
