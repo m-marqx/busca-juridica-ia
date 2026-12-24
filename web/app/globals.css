@@ -146,7 +146,7 @@ form {
   gap: 1rem;
 }
 
-section {
+main > section {
   min-height: 60vh;
   margin-top: 2.5rem;
 }
@@ -158,7 +158,7 @@ h2 {
 
 /* Ao rolar até o estado, deixa espaço na tela para os primeiros resultados. */
 .estado {
-  scroll-margin-bottom: 45vh;
+  scroll-margin-bottom: 65vh;
   overflow-wrap: anywhere;
 }
 
@@ -216,6 +216,36 @@ h2 {
 .resposta a:hover {
   background: var(--tinta);
   color: var(--papel);
+}
+
+.resumo {
+  margin-top: 1rem;
+  padding: 1rem 0;
+  border-block: 1px solid var(--linha);
+  overflow-wrap: anywhere;
+}
+
+.resumo h3 {
+  font-size: 1.125rem;
+}
+
+.resumo dl {
+  gap: 0.25rem 1.5rem;
+  margin-top: 0.5rem;
+}
+
+.resumo dd {
+  white-space: pre-wrap;
+}
+
+.nota {
+  margin-top: 0.75rem;
+  color: var(--tinta-suave);
+  font-size: 0.875rem;
+}
+
+.resumo [data-slot="alert"] {
+  margin-top: 0.75rem;
 }
 
 .resultados {

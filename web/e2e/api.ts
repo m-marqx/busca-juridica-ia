@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect, type Locator, type Page, type Route } from "@playwright/test";
-import type { Filtros, Modelo } from "@/lib/api";
+import type { Filtros, Modelo, RespostaBusca, Resultado } from "@/lib/api";
 
 export const API = "http://localhost:8000";
 
@@ -34,6 +34,31 @@ export { expect };
 
 export const json = (rota: Route, corpo: unknown, status = 200) =>
   rota.fulfill({ status, json: corpo, headers: { "access-control-allow-origin": "*" } });
+
+/** Resposta de /buscar com os metadados que a API devolveria a este pedido. */
+export function respostaAo(
+  rota: Route,
+  resultados: Resultado[],
+  latencia_ms = 87.4,
+): RespostaBusca {
+  const pedido = new URL(rota.request().url()).searchParams;
+  const modo = pedido.get("modo") as RespostaBusca["modo"];
+  return {
+    consulta: pedido.get("q") ?? "",
+    modo,
+    modelo: modo === "lexical" ? null : (pedido.get("modelo") ?? "bge-m3"),
+    rerank: pedido.get("rerank") === "true",
+    k: Number(pedido.get("k") ?? 10),
+    latencia_ms,
+    resultados,
+  };
+}
+
+/** Os pares de rótulo e valor de uma lista de descrição, na ordem. */
+export const pares = (lista: Locator) =>
+  lista
+    .locator("div")
+    .evaluateAll((divs) => divs.map((d) => [...d.children].map((filho) => filho.textContent)));
 
 /** Intercepta /filtros e /modelos, abre a página e espera as duas respostas: ela já está hidratada. */
 export async function abrir(

@@ -9,13 +9,14 @@ import { documentosCitados, Resposta } from "@/components/Resposta";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { type Erro, perguntar, type RespostaPergunta } from "@/lib/api";
-import { filtrosPreenchidos } from "@/lib/filtros";
+import { filtrosPreenchidos, SEM_FILTROS } from "@/lib/filtros";
 import { focarErro } from "@/lib/foco";
 import { useMetadados } from "@/lib/metadados";
 
 type Situacao = { esperando?: boolean; resposta?: RespostaPergunta; erro?: Erro };
 
 export default function PaginaPergunta() {
+  const [rascunho, setRascunho] = useState({ ...SEM_FILTROS, pergunta: "" });
   const metadados = useMetadados();
   const [situacao, setSituacao] = useState<Situacao>({});
   const formulario = useRef<HTMLFormElement>(null);
@@ -28,9 +29,8 @@ export default function PaginaPergunta() {
 
   async function enviar(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    const dados = new FormData(evento.currentTarget);
-    const corpo: Record<string, string | number> = { pergunta: String(dados.get("pergunta")) };
-    for (const [nome, valor] of filtrosPreenchidos(dados))
+    const corpo: Record<string, string | number> = { pergunta: rascunho.pergunta };
+    for (const [nome, valor] of filtrosPreenchidos(rascunho))
       corpo[nome] = nome.startsWith("ano_") ? anoParaJson(valor) : valor;
 
     emCurso.current?.abort();
@@ -47,6 +47,8 @@ export default function PaginaPergunta() {
     if (!pedido.signal.aborted) setSituacao({ resposta, erro });
   }
 
+  const editar = (mudanca: Partial<typeof rascunho>) =>
+    setRascunho((atual) => ({ ...atual, ...mudanca }));
   const { resposta, erro } = situacao;
   const erros = erro?.campos ?? {};
 
@@ -65,11 +67,23 @@ export default function PaginaPergunta() {
             erros={erros}
           >
             {(atributos) => (
-              <Textarea {...atributos} rows={3} required className="field-sizing-fixed resize-y text-lg" />
+              <Textarea
+                {...atributos}
+                value={rascunho.pergunta}
+                onChange={(e) => editar({ pergunta: e.target.value })}
+                rows={3}
+                required
+                className="field-sizing-fixed resize-y text-lg"
+              />
             )}
           </Campo>
           <AvisoMetadados metadados={metadados} />
-          <CamposFiltros filtros={metadados.filtros} erros={erros} />
+          <CamposFiltros
+            filtros={metadados.filtros}
+            valores={rascunho}
+            aoMudar={editar}
+            erros={erros}
+          />
           <Button type="submit" size="lg" className="justify-self-start">
             Perguntar
           </Button>

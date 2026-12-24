@@ -56,6 +56,7 @@ export type Retorno<T> = { dados: T; erro?: undefined } | { dados?: undefined; e
 const objeto = (valor: unknown) => (valor ?? {}) as Record<string, unknown>;
 const texto = (valor: unknown): valor is string => typeof valor === "string";
 const numero = (valor: unknown): valor is number => typeof valor === "number";
+const contagem = (valor: unknown): valor is number => Number.isSafeInteger(valor) && Number(valor) >= 0;
 const legivel = (valor: unknown): valor is string => texto(valor) && valor.trim() !== "";
 const lista = <T>(valor: unknown, item: (v: unknown) => v is T): valor is T[] =>
   Array.isArray(valor) && valor.every(item);
@@ -130,7 +131,16 @@ export const buscar = (parametros: URLSearchParams, signal: AbortSignal) =>
     `buscar?${parametros}`,
     (corpo): corpo is RespostaBusca => {
       const r = objeto(corpo);
-      return texto(r.consulta) && numero(r.latencia_ms) && lista(r.resultados, resultado);
+      // O modelo é nulo só na lexical, e o rerank só existe na híbrida: fora disso, o resumo mentiria.
+      return (
+        texto(r.consulta) &&
+        ["lexical", "densa", "hibrida"].includes(r.modo as string) &&
+        (r.modo === "lexical" ? r.modelo === null : legivel(r.modelo)) &&
+        (r.rerank === false || (r.rerank === true && r.modo === "hibrida")) &&
+        contagem(r.k) &&
+        numero(r.latencia_ms) &&
+        lista(r.resultados, resultado)
+      );
     },
     ["q", "modo", "modelo", "rerank", "area", "tema", "ano_de", "ano_ate"],
     { signal },
