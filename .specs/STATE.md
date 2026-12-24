@@ -194,7 +194,7 @@
 ### 06-demo-estatica
 
 - **Feature**: [demonstração estática](features/06-demo-estatica/spec.md), sem backend, para a Vercel (AD-019 a AD-022). T1–T6 implementadas em 2026-12-24, com [Verifier PASS na rodada 2](features/06-demo-estatica/validation.md). A rodada 1 reprovou por cinco testes fracos e pelo menu, que marcava "Busca" na página 404; corrigidos em `7bd3d70`.
-- **Validação**: 1.382 testes Python; 87 execuções Playwright na demonstração e 468 no modo ao vivo, nos três navegadores.
+- **Validação**: 1.382 testes Python; 105 execuções Playwright na demonstração e 468 no modo ao vivo, nos três navegadores. A primeira execução do CI achou um defeito que o Windows não mostrava: com a fonte mais larga do Linux, a tabela da primeira tela rolava em 320 px sem acesso pelo teclado. Os testes de 320 px agora rodam também com Verdana.
 - **Dados**: `web/demo/juristcu.json`, 4.325.519 bytes, exportado no commit `995c1ee`. O nDCG@10 recalculado do JSON é igual ao de `results/` no BM25 e na densa do G1; na densa, difere +1,3 no G2 e −1,7 no G3.
 - **O que quem continuar precisa saber**:
   - **Regenerar.** `exportar-demo` precisa do banco com o bge-m3, de `data/raw/doc.csv` e de `data/revisoes/rag/rag_respostas.jsonl`, que não está no git. Rode com a árvore limpa: o commit entra nos metadados, com `-dirty` se houver mudança. Depois, copie o arquivo para `web/demo/`.
