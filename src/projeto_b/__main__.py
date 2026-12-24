@@ -1,12 +1,13 @@
 """CLI: python -m projeto_b ingerir | embeddar | avaliar | avaliar-rag | conferir | grafico |
-medir-api.
+medir-api | exportar-demo.
 
 Código de saída: 0 ok; 1 erro conhecido (dados inválidos, cache ou modelo publicado incompatível,
 falha da API da Jina, medição do HNSW sem validade, revisão manual inválida, comparação do rerank
 impossível, cross-encoder indisponível, LLM indisponível,
 respostas do RAG ilegíveis, variável de ambiente ausente, modelo desconhecido, reprodução que não
-confere com as referências, medição da API sem validade), com a mensagem no stderr; 2 uso
-inválido (argparse) ou, em avaliar-rag, limite de uso do LLM atingido.
+confere com as referências, medição da API sem validade, exportação da
+demonstração que não confere), com a mensagem no stderr; 2 uso inválido (argparse) ou, em
+avaliar-rag, limite de uso do LLM atingido.
 """
 
 import argparse
@@ -21,6 +22,7 @@ from projeto_b import (
     config,
     dados,
     db,
+    demo,
     embeddings,
     grafico,
     ingestao,
@@ -191,6 +193,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--url", default="http://localhost:8000")
     p.add_argument("--modelo", choices=medir_api.LOCAIS, default="bge-m3")
     p.set_defaults(fn=lambda a: medir_api.medir(a.url, a.modelo), banco=False)
+    p = sub.add_parser(
+        "exportar-demo",
+        help="grava em data/resultados/juristcu.json os dados da demonstração estática, depois de "
+        "conferi-los com results/; exige a carga do bge-m3 e as respostas publicadas do RAG",
+    )
+    p.set_defaults(fn=lambda a: demo.exportar(), banco=True)
     args = parser.parse_args(argv)
     if args.comando == "embeddar":
         _conferir_opcoes(embeddar, args)
@@ -217,6 +225,7 @@ def main(argv: list[str] | None = None) -> int:
         avaliacao_rag.AvaliacaoInvalida,
         dados.DadosInvalidos,
         db.ModeloIndisponivel,
+        demo.ExportacaoInvalida,
         embeddings.CacheIncompativel,
         jina.ErroJina,
         medir_api.MedicaoInvalida,
