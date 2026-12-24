@@ -9,6 +9,7 @@ import {
   expect,
   FILTROS,
   json,
+  pares,
   tab,
   test,
 } from "./api";
@@ -48,6 +49,9 @@ const DICA_INICIAL = "Escreva uma pergunta para receber uma resposta com fontes.
 const ESPERA =
   "Buscando acórdãos e escrevendo a resposta. Isso pode levar dezenas de segundos…";
 const SEM_FONTE = "Esta resposta não tem fonte: ela não cita nenhum dos acórdãos recuperados.";
+const SO_COM_LINK = "Só os números com link têm acórdão.";
+const PENDENTE =
+  "Alterações ainda não aplicadas. O que está abaixo é da execução descrita aqui.";
 const INESPERADA = "A API deu uma resposta que esta página não reconhece.";
 
 /** Resposta no formato da API: `citados` são os números que ela validou, na ordem do texto. */
@@ -93,6 +97,7 @@ async function enviar(page: Page, pergunta = PERGUNTA) {
 const estado = (page: Page) => page.getByRole("status");
 const alertas = (page: Page) => page.locator("main").getByRole("alert").locator("p");
 const texto = (page: Page) => page.locator(".resposta");
+const resumo = (page: Page) => page.getByRole("region", { name: "O que foi enviado" });
 const cartoes = (page: Page) => page.locator("main li");
 
 /** Texto e destino de cada link da resposta, na ordem. */
@@ -251,8 +256,13 @@ test.describe("citações", () => {
       expect(await idsDosCartoes(page)).toEqual(ids);
       // toHaveText juntaria os espaços: aqui o texto tem de ser o recebido, caractere a caractere.
       expect(await texto(page).evaluate((e) => e.textContent)).toBe(resposta.resposta);
+      const invalidas = resposta.citacoes_invalidas;
+      const citados = ids.length === 1 ? "1 acórdão" : "2 acórdãos";
       await expect(estado(page)).toHaveText(
-        ids.length === 1 ? "A resposta cita 1 acórdão." : "A resposta cita 2 acórdãos.",
+        invalidas
+          ? `${citados} ${ids.length === 1 ? "citado" : "citados"} · ${invalidas} ` +
+              `${invalidas === 1 ? "referência" : "referências"} sem correspondência. ${SO_COM_LINK}`
+          : `A resposta cita ${citados}.`,
       );
     });
   }
@@ -336,6 +346,140 @@ test.describe("citações", () => {
       await expect(cartoes(page)).toHaveCount(2);
     });
   }
+});
+
+test.describe("procedência", () => {
+  test("mostra o que foi enviado, mesmo depois de editar o rascunho", async ({ page }) => {
+    await interceptar(page, com(RESPOSTA));
+    await abrir(page, "/perguntar");
+    await expect(resumo(page)).toHaveCount(0);
+    await page.getByLabel("Área").selectOption("Licitação");
+    await page.getByLabel("Ano final").fill("2024");
+    await enviar(page);
+    const enviados = [
+      ["Pergunta", PERGUNTA],
+      ["Filtros", "Área: Licitação · Ano final: 2024"],
+      ["Modelo que respondeu", "provedor/modelo:free"],
+    ];
+    await expect(resumo(page)).toBeVisible();
+    expect(await pares(resumo(page).locator("dl"))).toEqual(enviados);
+    await expect(resumo(page).getByText(PENDENTE)).toHaveCount(0);
+
+    // Cada edição avisa, e desfazê-la retira o aviso. Nada muda no que já foi respondido.
+    const edicoes: [() => Promise<unknown>, () => Promise<unknown>][] = [
+      [
+        () => page.getByLabel("Pergunta").fill("Outra pergunta?"),
+        () => page.getByLabel("Pergunta").fill(PERGUNTA),
+      ],
+      [
+        () => page.getByLabel("Área").selectOption(""),
+        () => page.getByLabel("Área").selectOption("Licitação"),
+      ],
+      [
+        () => page.getByLabel("Tema").selectOption("Dispensa"),
+        () => page.getByLabel("Tema").selectOption(""),
+      ],
+      [() => page.getByLabel("Ano final").fill("2023"), () => page.getByLabel("Ano final").fill("2024")],
+    ];
+    for (const [editar, desfazer] of edicoes) {
+      await editar();
+      await expect(resumo(page).getByText(PENDENTE)).toBeVisible();
+      expect(await pares(resumo(page).locator("dl"))).toEqual(enviados);
+      await expect(estado(page)).toHaveText("A resposta cita 2 acórdãos.");
+      await expect(texto(page)).toHaveText(RESPOSTA.resposta);
+      await desfazer();
+      await expect(resumo(page).getByText(PENDENTE)).toHaveCount(0);
+    }
+  });
+
+  test("o modelo é o que a API informa, e some quando nenhum respondeu", async ({ page }) => {
+    await abrir(page, "/perguntar");
+    const modelo = resumo(page).getByText("Modelo que respondeu");
+    await interceptar(page, com({ ...RESPOSTA, modelo_llm: "outro-provedor/alternativo" }));
+    await enviar(page);
+    await expect(resumo(page)).toContainText("outro-provedor/alternativo");
+    await expect(modelo).toBeVisible();
+
+    const recusa = { ...comTexto(RECUSA, []), recusou: true, sem_citacao: false };
+    await interceptar(page, com({ ...recusa, modelo_llm: null }));
+    await enviar(page);
+    await expect(estado(page)).toContainText(RECUSA);
+    await expect(modelo).toHaveCount(0);
+    expect(await pares(resumo(page).locator("dl"))).toEqual([
+      ["Pergunta", PERGUNTA],
+      ["Filtros", "Nenhum"],
+    ]);
+
+    // A recusa que o próprio LLM escreveu tem modelo.
+    await interceptar(page, com(recusa));
+    await enviar(page);
+    await expect(resumo(page)).toContainText("provedor/modelo:free");
+  });
+
+  test("[1, 9][1]: um cartão, dois links, uma referência sem correspondência", async ({ page }) => {
+    const resposta = { ...comTexto("Três orçamentos [1, 9][1].", [1], 1), citacoes_invalidas: 1 };
+    await interceptar(page, com(resposta));
+    await abrir(page, "/perguntar");
+    await enviar(page);
+    const aviso = `1 acórdão citado · 1 referência sem correspondência. ${SO_COM_LINK}`;
+    await expect(estado(page)).toHaveText(aviso);
+    await expect(estado(page)).toHaveCSS("background-color", "rgb(247, 195, 208)");
+    await expect(page.getByText("sem correspondência")).toHaveCount(1);
+    await expect(alertas(page)).toHaveCount(0);
+    expect(await links(page)).toEqual([["1", "#doc-1"], ["1", "#doc-1"]]);
+    expect(await idsDosCartoes(page)).toEqual(["doc-1"]);
+    expect(await texto(page).evaluate((e) => e.textContent)).toBe(resposta.resposta);
+    await expect(page.locator("main")).toContainText("não garante que ele a confirme");
+
+    // As duas ocorrências levam à mesma fonte, e o excerto abre pelo teclado.
+    for (const link of await page.getByRole("link", { name: "Documento 1" }).all()) {
+      await link.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#doc-1")).toBeFocused();
+    }
+    await tab(page, page.locator("#doc-1 summary"));
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#doc-1 .excerto")).toBeVisible();
+  });
+
+  test("reenviar durante a espera troca pergunta, estado e fontes juntos", async ({ page }) => {
+    const presas: Route[] = [];
+    await interceptar(page, (rota) => presas.push(rota));
+    await abrir(page, "/perguntar");
+    await enviar(page, "primeira");
+    await expect.poll(() => presas.length).toBe(1);
+    await json(presas[0], { ...comTexto("Um [1].", [1]), pergunta: "primeira" });
+    await expect(resumo(page)).toContainText("primeira");
+
+    await enviar(page, "segunda");
+    await expect.poll(() => presas.length).toBe(2);
+    await enviar(page, "terceira");
+    await expect.poll(() => presas.length).toBe(3);
+    const nadaDaAnterior = async () => {
+      await expect(estado(page)).toHaveText(ESPERA);
+      await expect(resumo(page)).toHaveCount(0);
+      await expect(texto(page)).toHaveCount(0);
+      await expect(cartoes(page)).toHaveCount(0);
+    };
+    await nadaDaAnterior();
+    await page.getByLabel("Tema").selectOption("Dispensa"); // editado durante a espera
+    await json(presas[1], { ...comTexto("Dois [2].", [2]), pergunta: "segunda" });
+    await nadaDaAnterior();
+    await json(presas[2], {
+      ...comTexto("Três [3] e [8].", [3]),
+      pergunta: "terceira",
+      citacoes_invalidas: 1,
+    });
+    await expect(texto(page)).toHaveText("Três [3] e [8].");
+    expect(await pares(resumo(page).locator("dl"))).toEqual([
+      ["Pergunta", "terceira"],
+      ["Filtros", "Nenhum"],
+      ["Modelo que respondeu", "provedor/modelo:free"],
+    ]);
+    await expect(resumo(page).getByText(PENDENTE)).toBeVisible();
+    await expect(estado(page)).toContainText("1 acórdão citado · 1 referência");
+    expect(await idsDosCartoes(page)).toEqual(["doc-3"]);
+  });
 });
 
 test.describe("estados", () => {
@@ -511,6 +655,11 @@ test.describe("erros", () => {
     ["corpo null", null, 500],
     ["200 sem documentos", { ...RESPOSTA, documentos: undefined }, 200],
     ["200 com recusou em texto", { ...RESPOSTA, recusou: "não" }, 200],
+    ["200 com contagem negativa", { ...RESPOSTA, citacoes_invalidas: -1 }, 200],
+    ["200 com contagem fracionária", { ...RESPOSTA, citacoes_invalidas: 1.5 }, 200],
+    ["200 sem a contagem de inválidas", { ...RESPOSTA, citacoes_invalidas: undefined }, 200],
+    ["200 com modelo que não é texto", { ...RESPOSTA, modelo_llm: { nome: "x" } }, 200],
+    ["200 sem a pergunta", { ...RESPOSTA, pergunta: undefined }, 200],
     ["200 com citação nula", { ...RESPOSTA, citacoes: [null] }, 200],
     [
       "200 com objeto no excerto",

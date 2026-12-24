@@ -412,10 +412,10 @@ Executar na ordem indicada. T13 e T14 resolvem o primeiro minuto. T15 reutiliza 
 **Reuses**: `documentosCitados`, `citacoes_invalidas`, `modelo_llm`, dados do POST e região de estado.
 
 **Done when**:
-- [ ] Editar o rascunho após o envio, conferir pergunta e filtros originais e testar modelo principal, alternativo e nulo. Ausência de geração não pode exibir o nome de um modelo presumido.
-- [ ] Testar `[1, 9][1]`, citações agrupadas, repetidas, só inválidas, ausência de citações e recusa. Verificar aviso único, contagens, texto literal, destinos, foco e excerto pelo teclado.
-- [ ] Reenviar antes da conclusão e garantir que pergunta, estado e fontes mudam juntos para o último pedido.
-- [ ] Gate UI aprovado com os novos cenários no mesmo commit.
+- [x] Editar o rascunho após o envio, conferir pergunta e filtros originais e testar modelo principal, alternativo e nulo. Ausência de geração não pode exibir o nome de um modelo presumido.
+- [x] Testar `[1, 9][1]`, citações agrupadas, repetidas, só inválidas, ausência de citações e recusa. Verificar aviso único, contagens, texto literal, destinos, foco e excerto pelo teclado.
+- [x] Reenviar antes da conclusão e garantir que pergunta, estado e fontes mudam juntos para o último pedido.
+- [x] Gate UI aprovado com os novos cenários no mesmo commit.
 
 **Tests**: e2e · **Gate**: UI
 **Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 91 testes aprovados por navegador, sem regressão na contagem da tarefa anterior.

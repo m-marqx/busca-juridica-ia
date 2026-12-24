@@ -14,6 +14,7 @@ Contagem de testes aprovados por navegador, com o gate UI completo (`npm run lin
 | T12 | 97 | 97 | 97 | 0 | 0 | Standalone: aviso único para a mesma causa, causas distintas separadas, repetição só das leituras que falharam sem perder a digitação nem enviar consulta (`busca.spec.ts`, `perguntar.spec.ts`). Cartões e alertas conferidos por `data-slot`, sem alerta dentro de alerta. Compose: ver a tabela abaixo |
 | T13 | 111 | 111 | 111 | 0 | 0 | Resumo, aviso de pendência e os quatro tipos de score em `busca.spec.ts`, bloco "execução". O formulário passou de `FormData` a estado controlado: o rascunho precisa ser comparado a cada edição com o que foi enviado, pelo mesmo serializador (`web/lib/execucao.ts`). Os `name` continuam nos campos, e as requisições não mudaram |
 | T14 | 122 | 122 | 122 | 0 | 0 | Primeiro minuto, justificativa do bge-m3, lexical vazia, 503 com repetição só da lexical, clique duplo, fechar durante a espera, nova busca antes do retorno e bge-m3 indisponível: `comparacao.spec.ts`. Capturas conferidas em 1280 e 375 px |
+| T15 | 131 | 131 | 131 | 0 | 0 | Bloco "procedência" de `perguntar.spec.ts`: rascunho editado depois do envio, modelo principal, alternativo e nulo, `[1, 9][1]` e reenvio durante a espera. Expectativa alterada: com fontes e referências inválidas juntas, o estado passou de "A resposta cita N acórdãos." para a contagem das duas, como pede o AC 13. O resumo se chama "O que foi enviado", porque "Pergunta enviada" repetiria o rótulo do campo |
 
 <!-- fim da tabela por tarefa -->
 

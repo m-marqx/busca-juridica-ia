@@ -162,7 +162,10 @@ export const perguntar = (corpo: Record<string, string | number>, signal: AbortS
     (recebido): recebido is RespostaPergunta => {
       const r = objeto(recebido);
       return (
+        texto(r.pergunta) &&
         texto(r.resposta) &&
+        contagem(r.citacoes_invalidas) &&
+        (r.modelo_llm === null || legivel(r.modelo_llm)) &&
         typeof r.recusou === "boolean" &&
         lista(r.citacoes, citacao) &&
         lista(r.documentos, documento)
