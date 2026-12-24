@@ -141,15 +141,32 @@
 - **Date**: 2026-12-23
 - **Status**: active
 
+### AD-017
+- **Decision**: Adotar shadcn/ui nas páginas de busca e pergunta do Next.js existente em `web/`. Preservar as rotas, as chamadas à API FastAPI e o serviço `web` do Compose.
+- **Reason**: O usuário escolheu shadcn/ui para as duas páginas e confirmou o escopo desta etapa como diagnóstico e especificação. A interface já faz as consultas e abre as fontes citadas.
+- **Trade-off**: A aplicação passa a manter o tema e o código dos componentes do shadcn/ui. A troca exige conferir teclado, foco, contraste e envio dos filtros.
+- **Scope**: feature 05-opcionais, RF16 AC 7–9
+- **Date**: 2026-12-23
+- **Status**: active
+
+### AD-018
+- **Decision**: Priorizar no primeiro minuto a comparação Densa × Lexical com a mesma consulta e a justificativa do bge-m3. Incluir as cinco correções da crítica na revisão do RF16, preservando T10–T12 como migração.
+- **Reason**: O usuário priorizou avaliadores técnicos do portfólio, com o auditor como referência de qualidade. A interface deve distinguir configuração editada de execução concluída e evidenciar referências inválidas.
+- **Trade-off**: A comparação proposta reaproveita a densa e acrescenta uma consulta lexical explícita. O estado em memória se perde ao recarregar e evita histórico persistente.
+- **Scope**: feature 05-opcionais, RF16 AC 10–15, T13–T17.
+- **Date**: 2026-12-23
+- **Status**: active
+
 ## Handoff
 
-- **Feature**: `.specs/features/05-opcionais`: T1–T9 concluídas. Com ela, as cinco features estão prontas.
-- **Phase / Task**: Execute concluído; Verifier PASS na rodada 3 (`.specs/features/05-opcionais/validation.md`).
+- **Feature**: [05-opcionais](features/05-opcionais/spec.md), migração do RF16 para shadcn/ui e experiência do avaliador (AD-017 e AD-018).
+- **Phase / Task**: [T10–T12 e T13–T17](features/05-opcionais/tasks.md) planejadas, implementação pendente. As tarefas T1–T9 foram concluídas com [Verifier PASS na rodada 3](features/05-opcionais/validation.md).
+- **Diagnóstico anterior à migração**: [ambiente e resultados](features/05-opcionais/context.md#diagnóstico-do-front-end). Lint e build passaram em instalação limpa. Os 88 cenários passaram em cada navegador após repetir o WebKit com dois processos. O diretório local `web/node_modules` permanece com a falha de carregamento do `hermes-parser`.
 - **Completed**: de `ad33099` (specs alinhadas ao AD-011) ao commit que fechou a feature, em `main` pelo [PR #6](https://github.com/m-marqx/projeto-b-juristcu/pull/6). Decisão nova: AD-016. Depois, em `feat/05-pendencias-a0d250`, os quatro problemas que a feature deixou abertos: CI de `web/`, erro num teste de integração, tempos sem arquivo e interface só no Chromium. O resultado de cada um está em "Depois da validação", no `validation.md`.
 - **Resultados**:
   - **Rerank com e5-base** (`results/comparacao.md`): nDCG@10 da híbrida sobe 18,6 pontos no G1, 21,3 no G2 e 24,0 no G3. O p95 sobe 3,5 s, 3,2 s e 2,9 s na CPU. A densa com bge-m3, que é o padrão, continua melhor nos três grupos.
   - **Densa com filtros** (`results/latencia_filtros.csv`): p95 de 76,6 ms com 153 documentos elegíveis e de 324,26 ms com 15.838.
-- **Validation**: 1.333 testes Python (717 unitários, 616 de integração) passam, e os 88 testes Playwright passam no Chromium, no Firefox e no WebKit (264 execuções, no Windows e num contêiner Linux); build da API e da interface sem erro. O Verifier reprovou as rodadas 1 e 2 por três lacunas pequenas na interface: um defeito no valor dos filtros e dois testes que faltavam. Foram corrigidas em `e4598e8` e `c761159`. Seis mutantes ficaram vivos na rodada 3, sem bloquear; depois do PASS, `8b21962` acrescentou um teste que mata dois deles.
+- **Validação da entrega original**: 1.333 testes Python (717 unitários, 616 de integração) passam, e os 88 testes Playwright passam no Chromium, no Firefox e no WebKit (264 execuções, no Windows e num contêiner Linux); build da API e da interface sem erro. O Verifier reprovou as rodadas 1 e 2 por três lacunas pequenas na interface: um defeito no valor dos filtros e dois testes que faltavam. Foram corrigidas em `e4598e8` e `c761159`. Seis mutantes ficaram vivos na rodada 3, sem bloquear; depois do PASS, `8b21962` acrescentou um teste que mata dois deles.
 - **O que quem continuar precisa saber**:
   - **Interface.** O job `web` do CI roda lint, build e os testes nos três navegadores, e o job `docker` constrói e sobe a imagem `web`. Para repetir, rode `npm run lint && npm run build && npx playwright test` em `web/`, depois de `npx playwright install`. Os testes usam a porta 3100 e uma API simulada. Com `E2E_URL=http://localhost:3000`, testam o contêiner `web` no lugar do `npm start`. No Windows, sem memória virtual, o processo do WebKit cai no meio dos testes ("Page crashed"): não rode os testes junto com a pilha de GPU ou com `avaliar`.
   - **Erro de fixture.** `erros-pytest.log`, na raiz e fora do git, guarda a mensagem completa de todo erro ao montar ou desmontar uma fixture, mesmo quando só se lê a última linha do pytest. No CI, o log do job já a mostra. No Windows, muitas suítes ao mesmo tempo podem dar `Address already in use (10048)` ao montar uma fixture: as portas locais se repetem. É a causa provável do erro de `test_busca_filtros.py`, não provada com a suíte.
@@ -168,8 +185,7 @@
   - **Banco.** Os três modelos estão carregados no Compose do projeto `01-fundacao-impl-7e5f77`, porta 5433. Não reingerir: mudar o corpus ou a ordem da busca separa as notas das revisões. `data/revisoes/` não acompanha um worktree novo.
 - **Não verificado**: o job `web` do CI e a imagem `web` no job `docker`, até o primeiro push; a interface no Safari de um Mac ou iPhone e com leitor de tela real; `web` em um host Linux nativo (só em contêiner, no Docker Desktop); uma resposta do LLM pedida a partir do WebKit; a causa do erro de `test_busca_filtros.py`, que é só provável; a API real da Jina pela rota HTTP; instalação em um host Linux fora do CI.
 - **In-progress** (file:line): none
-- **Next step**: conferir os jobs `web` e `docker` no PR deste branch; depois, o usuário decide o merge.
-- **Pendente do usuário**: a autorização para o merge.
+- **Next step**: T10, configurar shadcn/ui no Next.js existente e migrar os botões de envio. Revalidar a interface conforme os critérios da migração.
+- **Pendente do usuário**: nenhuma decisão sobre a escolha de componentes.
 - **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env` fora do Compose). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo nesse banco.
-- **Uncommitted files**: none
-- **Branch**: `feat/05-pendencias-a0d250`, publicado, com PR para `main`. As cinco features estão em `main`, por rebase: os ids curtos de commit da 05 citados nos documentos são os do branch `feat/05-opcionais-35acdb` e são encontrados pelo [PR #6](https://github.com/m-marqx/projeto-b-juristcu/pull/6); os da 04, pelo [PR #4](https://github.com/m-marqx/projeto-b-juristcu/pull/4); os 69 das features 01, 02 e 03, pelo [PR #2](https://github.com/m-marqx/projeto-b-juristcu/pull/2).
+- **Branch**: `main` atualizada até `a2580ba`, incluindo as pendências da feature 05. As cinco features estão em `main`, por rebase: os ids curtos de commit da 05 citados nos documentos são os do branch `feat/05-opcionais-35acdb` e são encontrados pelo [PR #6](https://github.com/m-marqx/projeto-b-juristcu/pull/6); os da 04, pelo [PR #4](https://github.com/m-marqx/projeto-b-juristcu/pull/4); os 69 das features 01, 02 e 03, pelo [PR #2](https://github.com/m-marqx/projeto-b-juristcu/pull/2).
