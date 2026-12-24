@@ -4,8 +4,9 @@ import { DEMO, REPOSITORIO } from "@/lib/demo";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Busca de acórdãos: demonstração",
-  description: "Busca por significado e BM25 comparadas em 150 consultas do JurisTCU.",
+  title: "Busca jurídica com IA",
+  description:
+    "Encontra decisões do TCU pelo significado da pergunta, e compara com a busca por palavras.",
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

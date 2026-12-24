@@ -11,6 +11,8 @@ const coluna = (page: Page, busca: Busca) =>
 test("a primeira tela sugere 6 consultas, com a regra e a contagem das 150", async ({ page }) => {
   await page.goto("/");
 
+  await expect(page).toHaveTitle("Busca jurídica com IA");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Busca jurídica com IA");
   const painel = page.getByRole("region", { name: "Consultas sugeridas" });
   const itens = painel.getByRole("listitem");
   await expect(itens).toHaveCount(6);
