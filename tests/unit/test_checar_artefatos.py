@@ -208,5 +208,42 @@ def test_intervalo_acha_o_que_um_commit_trouxe_e_outro_apagou(repo, corpus, caps
     assert "README.md: texto do documento 70001" in capsys.readouterr().out
 
 
+def _demo(licenca="CC BY 4.0", **extra) -> str:
+    return json.dumps({"metadados": {"atribuicao": {"licenca": licenca}}, "t": SENTINELA} | extra)
+
+
+def test_so_o_arquivo_da_demonstracao_pode_ter_texto_do_corpus(repo, corpus, capsys):
+    repo("web/demo/juristcu.json", _demo(consulta=CONSULTA))
+    assert main([]) == 0
+    assert main(["--corpus", str(corpus)]) == 0
+    assert main(["--corpus", str(corpus), "--commits", "HEAD~1..HEAD"]) == 0
+
+    vizinhos = ["web/demo/outro.json", "web/demo/juristcu.json.bak", "demo/juristcu.json"]
+    for vizinho in vizinhos:
+        repo(vizinho, _demo())
+    capsys.readouterr()
+    assert main(["--corpus", str(corpus)]) == 1
+    saida = capsys.readouterr().out
+    assert [f"{v}: texto do documento 70001" in saida for v in vizinhos] == [True] * 3
+    assert "web/demo/juristcu.json: " not in saida
+
+
+@pytest.mark.parametrize(
+    "conteudo", [_demo(licenca="MIT"), _demo(metadados={}), "[]", "não é JSON", ""]
+)
+def test_demonstracao_sem_a_licenca_e_barrada(conteudo):
+    assert motivos("web/demo/juristcu.json", conteudo.encode(), AUTORIZADOS) == [
+        "demonstração sem a licença CC BY 4.0"
+    ]
+
+
+def test_demonstracao_com_chave_de_api_e_barrada():
+    conteudo = _demo(resposta=CHAVES[0]).encode()
+
+    assert motivos("web/demo/juristcu.json", conteudo, AUTORIZADOS) == [
+        "texto com formato de chave de API"
+    ]
+
+
 def test_arquivos_rastreados_do_repositorio_passam():
     assert main([]) == 0
