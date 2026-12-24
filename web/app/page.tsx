@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AvisoMetadados } from "@/components/AvisoMetadados";
 import { Avisos } from "@/components/Avisos";
 import { Campo } from "@/components/Campo";
 import { CamposFiltros } from "@/components/CamposFiltros";
@@ -10,9 +11,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { buscar, type Erro, type Modelo, obterModelos, type RespostaBusca } from "@/lib/api";
+import { buscar, type Erro, type Modelo, type RespostaBusca } from "@/lib/api";
 import { filtrosPreenchidos } from "@/lib/filtros";
 import { focarErro } from "@/lib/foco";
+import { useMetadados } from "@/lib/metadados";
 
 const MODELO_PADRAO: Modelo = { slug: "bge-m3", exige_chave: false, disponivel: true };
 const DICAS_MODO = {
@@ -27,25 +29,20 @@ type Situacao = { buscando?: "simples" | "rerank"; resposta?: RespostaBusca; err
 export default function PaginaBusca() {
   const [modo, setModo] = useState<Modo>("densa");
   const [rerank, setRerank] = useState(false);
-  const [modelos, setModelos] = useState([MODELO_PADRAO]);
   const [modeloEscolhido, setModeloEscolhido] = useState(MODELO_PADRAO.slug);
-  const [avisosModelos, setAvisosModelos] = useState<string[]>([]);
+  const metadados = useMetadados({ comModelos: true });
   const [situacao, setSituacao] = useState<Situacao>({});
   const formulario = useRef<HTMLFormElement>(null);
   const estado = useRef<HTMLParagraphElement>(null);
   const emCurso = useRef<AbortController>(null);
 
-  useEffect(() => {
-    obterModelos().then(({ dados, erro }) => {
-      if (erro) {
-        setAvisosModelos([`Os modelos não carregaram: ${erro.avisos.join("; ")}`]);
-        return;
-      }
-      setModelos(dados);
-      const disponiveis = dados.filter((m) => m.disponivel).map((m) => m.slug);
-      if (!disponiveis.includes(MODELO_PADRAO.slug)) setModeloEscolhido(disponiveis[0] ?? "");
-    });
-  }, []);
+  // Enquanto a lista não chega, ou se ela falhar, vale o padrão da API.
+  const modelos = metadados.modelos ?? [MODELO_PADRAO];
+  const disponiveis = modelos.filter((m) => m.disponivel).map((m) => m.slug);
+  const modelo =
+    [modeloEscolhido, MODELO_PADRAO.slug].find((slug) => disponiveis.includes(slug)) ??
+    disponiveis[0] ??
+    "";
 
   useEffect(() => {
     focarErro(formulario.current);
@@ -88,9 +85,9 @@ export default function PaginaBusca() {
           <Campo nome="q" rotulo="Consulta" erros={erros}>
             {(atributos) => <Input {...atributos} type="search" required className="h-13 text-lg" />}
           </Campo>
+          <AvisoMetadados metadados={metadados} />
           <FieldSet>
             <FieldLegend>Tipo de busca</FieldLegend>
-            <Avisos avisos={avisosModelos} />
             <FieldGroup className="grade">
               <Campo nome="modo" rotulo="Modo" dica={DICAS_MODO[modo]} erros={erros}>
                 {(atributos) => (
@@ -120,10 +117,10 @@ export default function PaginaBusca() {
                   <NativeSelect
                     {...atributos}
                     className="w-full"
-                    value={modeloEscolhido}
+                    value={modelo}
                     onChange={(e) => setModeloEscolhido(e.target.value)}
                   >
-                    {!modeloEscolhido && (
+                    {!modelo && (
                       <NativeSelectOption value="">Nenhum modelo disponível</NativeSelectOption>
                     )}
                     {modelos.map(({ slug, disponivel }) => (
@@ -160,7 +157,7 @@ export default function PaginaBusca() {
               </Campo>
             </FieldGroup>
           </FieldSet>
-          <CamposFiltros erros={erros} />
+          <CamposFiltros filtros={metadados.filtros} erros={erros} />
           <Button type="submit" size="lg" className="justify-self-start">
             Buscar
           </Button>

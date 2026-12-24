@@ -11,3 +11,14 @@ Contagem de testes aprovados por navegador, com o gate UI completo (`npm run lin
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | T10 | 90 | 90 | 90 | 0 | 0 | CLI: base `base` (Base UI), estilo `base-nova`, componente `button`. Em uma cópia sem `node_modules`, `npm ci` e `npm run build` passaram, `/` e `/perguntar` saíram estáticas, e o servidor standalone serviu os CSS e JavaScript das duas com 200. Um só CSS emitido, sem `@import`, `@apply` ou `@theme` por resolver e sem configuração de PostCSS |
 | T11 | 95 | 95 | 95 | 0 | 0 | Uma repetição do gate durante o ajuste: no WebKit, a rolagem até o campo cortava uma fração de pixel do rótulo, e o campo ganhou margem de rolagem. O foco (3 px, azul ou branco na navegação) é conferido em todo Tab dos testes, inclusive nos seletores e no `Checkbox`, que é um `button` nativo com o `id`; o input auxiliar oculto só leva o valor. Falhas de `/filtros` e `/modelos`, lista de modelos vazia e 422 em seletor e ano a 375 × 500: `busca.spec.ts` e `perguntar.spec.ts` |
+| T12 | 97 | 97 | 97 | 0 | 0 | Standalone: aviso único para a mesma causa, causas distintas separadas, repetição só das leituras que falharam sem perder a digitação nem enviar consulta (`busca.spec.ts`, `perguntar.spec.ts`). Cartões e alertas conferidos por `data-slot`, sem alerta dentro de alerta. Compose: ver a tabela abaixo |
+
+<!-- fim da tabela por tarefa -->
+
+### Verificação no Compose
+
+Suíte com `E2E_URL=http://localhost:3000`, no contêiner `web` saudável. As duas rotas e todos os CSS e JavaScript delas responderam 200, e o JavaScript servido traz `http://localhost:8000`, a origem que `web/e2e/api.ts` intercepta. Toda requisição sem interceptação reprova o teste: nenhum provedor real foi chamado.
+
+| Tarefa | Chromium | Firefox | WebKit | Falhas | Comando de subida |
+| --- | ---: | ---: | ---: | ---: | --- |
+| T12 | 97 | 97 | 97 | 0 | `docker compose --profile ui up -d --build --no-deps web` (sem a API, que a suíte simula) |

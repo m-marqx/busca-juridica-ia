@@ -284,6 +284,7 @@ test.describe("citações", () => {
       "ÁreaNão informadaTemaNão informado",
       "ÁreaContrato AdministrativoTemaExecução & Medição",
     ]);
+    await expect(page.locator("li > [data-slot=card]")).toHaveCount(3);
     await expect(cartoes(page).nth(1).locator("details")).toHaveCount(0);
     await expect(cartoes(page).getByRole("link")).toHaveCount(0); // o [2] do excerto não é citação
 
@@ -376,6 +377,11 @@ test.describe("estados", () => {
     await abrir(page, "/perguntar");
     await enviar(page, "primeira");
     await expect(estado(page)).toHaveText(ESPERA);
+    const animacao = () =>
+      estado(page).evaluate((e) => getComputedStyle(e, "::before").animationName);
+    expect(await animacao()).toBe("girar");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await animacao()).toBe("none");
     await expect.poll(() => presas.length).toBe(1);
     await enviar(page, "segunda");
     await expect.poll(() => presas.length).toBe(2);
@@ -493,6 +499,8 @@ test.describe("erros", () => {
       await abrir(page, "/perguntar");
       await enviar(page);
       await expect(alertas(page)).toHaveText([detalhe]);
+      await expect(page.locator("main [data-slot=alert]")).toHaveCount(1);
+      await expect(page.locator("[role=alert] [role=alert]")).toHaveCount(0);
       await expect(estado(page)).toHaveText("");
       await expect(page.locator("[aria-invalid]")).toHaveCount(0);
     });
@@ -568,6 +576,14 @@ test.describe("erros", () => {
     await enviar(page);
     await expect(texto(page)).toBeVisible();
     expect(recebidos).toEqual([{ pergunta: PERGUNTA, ano_de: 2019 }]);
+
+    await page.route(`${API}/filtros`, (rota) => json(rota, FILTROS));
+    await page.getByRole("button", { name: "Tentar novamente" }).click();
+    await expect(page.getByLabel("Área").locator("option")).toHaveCount(3);
+    await expect(alertas(page)).toHaveCount(0);
+    await expect(page.getByLabel("Pergunta")).toHaveValue(PERGUNTA);
+    await expect(page.getByLabel("Ano inicial")).toHaveValue("2019");
+    expect(recebidos).toHaveLength(1);
   });
 
   test("falha de rede avisa que a API está indisponível", async ({ page }) => {

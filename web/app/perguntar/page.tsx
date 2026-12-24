@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AvisoMetadados } from "@/components/AvisoMetadados";
 import { Avisos } from "@/components/Avisos";
 import { Campo } from "@/components/Campo";
 import { CamposFiltros } from "@/components/CamposFiltros";
@@ -10,10 +11,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { type Erro, perguntar, type RespostaPergunta } from "@/lib/api";
 import { filtrosPreenchidos } from "@/lib/filtros";
 import { focarErro } from "@/lib/foco";
+import { useMetadados } from "@/lib/metadados";
 
 type Situacao = { esperando?: boolean; resposta?: RespostaPergunta; erro?: Erro };
 
 export default function PaginaPergunta() {
+  const metadados = useMetadados();
   const [situacao, setSituacao] = useState<Situacao>({});
   const formulario = useRef<HTMLFormElement>(null);
   const estado = useRef<HTMLParagraphElement>(null);
@@ -65,7 +68,8 @@ export default function PaginaPergunta() {
               <Textarea {...atributos} rows={3} required className="field-sizing-fixed resize-y text-lg" />
             )}
           </Campo>
-          <CamposFiltros erros={erros} />
+          <AvisoMetadados metadados={metadados} />
+          <CamposFiltros filtros={metadados.filtros} erros={erros} />
           <Button type="submit" size="lg" className="justify-self-start">
             Perguntar
           </Button>

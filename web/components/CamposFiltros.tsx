@@ -1,29 +1,20 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { type Filtros, obterFiltros } from "@/lib/api";
-import { Avisos } from "./Avisos";
+import type { Filtros } from "@/lib/api";
 import { Campo } from "./Campo";
 
 /** Os nomes são os parâmetros da API; `filtrosPreenchidos` lê os valores no envio. */
-export function CamposFiltros({ erros }: { erros: Record<string, string> }) {
-  const [filtros, setFiltros] = useState<Filtros>();
-  const [avisos, setAvisos] = useState<string[]>([]);
-
-  useEffect(() => {
-    obterFiltros().then(({ dados, erro }) => {
-      setFiltros(dados);
-      if (erro) setAvisos([`Áreas e temas não carregaram: ${erro.avisos.join("; ")}`]);
-    });
-  }, []);
-
+export function CamposFiltros({
+  filtros,
+  erros,
+}: {
+  filtros?: Filtros;
+  erros: Record<string, string>;
+}) {
   return (
     <FieldSet>
       <FieldLegend>Filtros</FieldLegend>
-      <Avisos avisos={avisos} />
       <FieldGroup className="grade">
         <Campo nome="area" rotulo="Área" erros={erros}>
           {(atributos) => <Opcoes {...atributos} todas="Todas as áreas" valores={filtros?.areas} />}
