@@ -433,10 +433,10 @@ Executar na ordem indicada. T13 e T14 resolvem o primeiro minuto. T15 reutiliza 
 **Reuses**: Layout compartilhado, `Navegacao`, serialização de filtros e comparação concluída.
 
 **Done when**:
-- [ ] Testar Busca → Pergunta → Busca por menu e histórico com carregamento tardio dos seletores. Restaurar rascunho, filtros, dois rankings e aviso de edição sem repetir buscas. Recarregar descarta a comparação.
-- [ ] Conferir transferência única do texto executado e dos filtros, sem modo nem modelo. Focar a pergunta com aviso associado. Confirmar zero POST até envio explícito e um POST após enviar. O menu comum não transfere dados.
-- [ ] Sair durante uma consulta e voltar. Não reaplicar resposta tardia, persistir dados em armazenamento do navegador ou expor texto na URL de navegação.
-- [ ] Gate UI aprovado com os novos cenários no mesmo commit.
+- [x] Testar Busca → Pergunta → Busca por menu e histórico com carregamento tardio dos seletores. Restaurar rascunho, filtros, dois rankings e aviso de edição sem repetir buscas. Recarregar descarta a comparação.
+- [x] Conferir transferência única do texto executado e dos filtros, sem modo nem modelo. Focar a pergunta com aviso associado. Confirmar zero POST até envio explícito e um POST após enviar. O menu comum não transfere dados.
+- [x] Sair durante uma consulta e voltar. Não reaplicar resposta tardia, persistir dados em armazenamento do navegador ou expor texto na URL de navegação.
+- [x] Gate UI aprovado com os novos cenários no mesmo commit.
 
 **Tests**: e2e · **Gate**: UI
 **Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 92 testes aprovados por navegador, sem regressão na contagem da tarefa anterior.

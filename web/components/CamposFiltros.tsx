@@ -22,11 +22,22 @@ export function CamposFiltros({
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
       aoMudar({ [nome]: e.target.value }),
   });
+  // Um valor guardado de outra página pode ter saído da lista. Ele continua à vista: trocá-lo por
+  // “todas” em silêncio mudaria a consulta.
+  const foraDaLista = (nome: "area" | "tema", lista?: string[]) =>
+    lista && valores[nome] && !lista.includes(valores[nome])
+      ? "Esta opção saiu da lista da API. Escolha outra antes de enviar."
+      : undefined;
   return (
     <FieldSet>
       <FieldLegend>Filtros</FieldLegend>
       <FieldGroup className="grade">
-        <Campo nome="area" rotulo="Área" erros={erros}>
+        <Campo
+          nome="area"
+          rotulo="Área"
+          dica={foraDaLista("area", filtros?.areas)}
+          erros={erros}
+        >
           {(atributos) => (
             <Opcoes
               {...atributos}
@@ -36,7 +47,12 @@ export function CamposFiltros({
             />
           )}
         </Campo>
-        <Campo nome="tema" rotulo="Tema" erros={erros}>
+        <Campo
+          nome="tema"
+          rotulo="Tema"
+          dica={foraDaLista("tema", filtros?.temas)}
+          erros={erros}
+        >
           {(atributos) => (
             <Opcoes
               {...atributos}
@@ -73,10 +89,13 @@ function Opcoes({
   valores = [],
   ...atributos
 }: { todas: string; valores?: string[] } & React.ComponentProps<typeof NativeSelect>) {
+  const atual = String(atributos.value);
+  // A escolha restaurada também aparece antes de a lista chegar.
+  const opcoes = !atual || valores.includes(atual) ? valores : [atual, ...valores];
   return (
     <NativeSelect {...atributos} className="w-full">
       <NativeSelectOption value="">{todas}</NativeSelectOption>
-      {valores.map((valor) => (
+      {opcoes.map((valor) => (
         // Sem value, o navegador junta os espaços do texto, e a API compara por igualdade exata.
         <NativeSelectOption key={valor} value={valor}>
           {valor}
