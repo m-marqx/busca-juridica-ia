@@ -21,11 +21,14 @@ import { ListaResultados } from "./ListaResultados";
 export function Comparacao({
   execucao,
   pendente,
+  indisponivel,
   aoComparar,
   children,
 }: {
   execucao: ExecucaoBusca;
   pendente: boolean;
+  /** Id do texto que explica por que não dá para começar outra comparação agora. */
+  indisponivel?: string;
   aoComparar: (lexical?: RespostaBusca) => void;
   /** Outras ações sobre a mesma busca, na linha dos botões daqui. */
   children?: ReactNode;
@@ -41,6 +44,7 @@ export function Comparacao({
 
   const { resposta: densa, lexical } = execucao;
   const aberta = Boolean(lexical || situacao);
+  const orientar = pendente && !aberta && !indisponivel;
 
   async function comparar() {
     if (situacao?.esperando) return;
@@ -72,9 +76,9 @@ export function Comparacao({
         <Button
           ref={botaoComparar}
           type="button"
-          disabled={aberta || pendente}
+          disabled={aberta || pendente || Boolean(indisponivel)}
           focusableWhenDisabled
-          aria-describedby={pendente && !aberta ? "comparar-dica" : undefined}
+          aria-describedby={orientar ? "comparar-dica" : aberta ? undefined : indisponivel}
           onClick={comparar}
         >
           Comparar com Lexical
@@ -85,7 +89,7 @@ export function Comparacao({
           </Button>
         )}
         {children}
-        {pendente && !aberta && (
+        {orientar && (
           <p id="comparar-dica" className="nota">
             Para comparar, busque de novo com as alterações ou desfaça-as.
           </p>
