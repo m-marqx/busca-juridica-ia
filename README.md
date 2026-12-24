@@ -15,6 +15,8 @@ Buscador da jurisprudência selecionada do Tribunal de Contas da União (TCU). E
 
 *Dados sintéticos: os 18 acórdãos são fictícios e foram escritos para a gravação. A resposta foi gerada pelo LLM principal, pelo OpenRouter. A espera por ela foi encurtada.*
 
+O repositório também gera uma [demonstração estática com resultados reais](#demonstração-estática), que não precisa de backend.
+
 ## Resultados
 
 nDCG@10 × 100 por grupo de consultas. Vai de 0 a 100, e maior é melhor. Cada grupo tem 50 consultas: G1 vem do log de busca, G2 são expressões tiradas de perguntas escritas por um LLM e G3 são perguntas escritas por um LLM.
@@ -90,6 +92,48 @@ docker compose --profile ui up -d
 Abra <http://localhost:3000>. Use `localhost`, não `127.0.0.1`: por padrão, a API só aceita chamadas do navegador vindas dessa origem. Você não precisa do Node instalado. O primeiro uso constrói a imagem, de cerca de 330 MB.
 
 O endereço da API fica gravado na imagem. Se mudar `API_PORT` ou `NEXT_PUBLIC_API_URL`, rode `docker compose --profile ui build web` e suba de novo.
+
+### Demonstração estática
+
+É um site só de arquivos, sem API, banco nem modelo. Ele mostra resultados reais pré-calculados:
+
+- **Comparação:** as 150 consultas do JurisTCU, com os 10 primeiros da densa com bge-m3 ao lado do BM25 de referência, a nota do gabarito em cada acórdão e o nDCG@10 de cada consulta.
+- **Consultas sugeridas:** em cada grupo, a vitória e a derrota da densa com a diferença mediana de nDCG@10 ([AD-021](.specs/STATE.md#ad-021)).
+- **Perguntas:** as 60 respostas publicadas do LLM principal, com as citações, e as recusas fora do domínio.
+
+**Publicar na Vercel**, na sua conta:
+
+1. Em <https://vercel.com/new>, importe este repositório do GitHub.
+2. Em **Root Directory**, escolha `web`.
+3. Clique em **Deploy**. O [`web/vercel.json`](web/vercel.json) já define o build e a pasta publicada: não há variável de ambiente a criar.
+
+**Construir na sua máquina**, com o Node 22. Em bash:
+
+```bash
+cd web
+npm ci
+NEXT_PUBLIC_MODO=demo npm run build
+node e2e-demo/servidor.mjs   # http://127.0.0.1:3101
+```
+
+No PowerShell, troque a linha do build por `$env:NEXT_PUBLIC_MODO = "demo"; npm run build; Remove-Item Env:NEXT_PUBLIC_MODO`. Sem essa variável, o build é o da interface ligada à API.
+
+**Regenerar os dados**, [`web/demo/juristcu.json`](web/demo/juristcu.json) (4,3 MB). O comando roda num clone, fora do contêiner, com `DATABASE_URL` definida e o bge-m3 carregado:
+
+```bash
+uv run python -m projeto_b exportar-demo
+cp data/resultados/juristcu.json web/demo/juristcu.json
+```
+
+Ele não chama o LLM: usa as respostas já gravadas por `avaliar-rag` em `data/revisoes/rag/rag_respostas.jsonl`. **Esse arquivo não está no git, então só quem tem a execução publicada consegue regenerar.** Antes de gravar, o comando recalcula o nDCG@10 a partir do JSON e compara com [`results/metricas.csv`](results/metricas.csv), com a mesma tolerância de `conferir`. Se não bater, sai com erro e mantém o arquivo anterior.
+
+**O que a demonstração não faz:**
+
+- Não busca texto livre nem responde a perguntas novas: só abre as consultas e perguntas da lista.
+- Não tem filtros, híbrida, rerank, busca lexical do PostgreSQL nem os outros modelos.
+- Não mede latência.
+- Mostra só as 300 primeiras palavras de cada excerto.
+- A média da densa difere um pouco da tabela de resultados, porque o índice foi reconstruído. Pelo mesmo motivo, os acórdãos de uma resposta podem não ser os cinco primeiros da busca.
 
 ### Modo GPU (opcional)
 
@@ -282,6 +326,6 @@ As notas são do autor deste projeto. Depois, a pedido do autor, um LLM (Claude)
 
 ## Licença e atribuição
 
-Os dados vêm do [JurisTCU](https://huggingface.co/datasets/LeandroRibeiro/JurisTCU) (Fernandes et al., [arXiv:2503.08379](https://arxiv.org/abs/2503.08379)), publicado sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). O projeto remove o HTML dos textos e os divide em trechos. Os arquivos não são versionados neste repositório; `ingerir` os baixa. Decisões e atos oficiais não têm proteção de direito autoral (Lei 9.610/1998, art. 8º, IV).
+Os dados vêm do [JurisTCU](https://huggingface.co/datasets/LeandroRibeiro/JurisTCU) (Fernandes et al., [arXiv:2503.08379](https://arxiv.org/abs/2503.08379)), publicado sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). O projeto remove o HTML dos textos e os divide em trechos. Os arquivos do dataset não são versionados neste repositório; `ingerir` os baixa. A exceção é [`web/demo/juristcu.json`](web/demo/juristcu.json), que tem parte dos textos, com os excertos cortados em 300 palavras, e as notas do gabarito. Decisões e atos oficiais não têm proteção de direito autoral (Lei 9.610/1998, art. 8º, IV).
 
 O código deste repositório está sob a [licença MIT](LICENSE). Ela não cobre os dados do JurisTCU, que seguem a licença acima.

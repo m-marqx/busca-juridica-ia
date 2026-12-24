@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "NEXT_PUBLIC_MODO=demo npm run build",
+  "outputDirectory": "out"
+}
