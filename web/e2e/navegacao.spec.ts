@@ -343,7 +343,9 @@ test("sem o bge-m3 na volta, não há comparação nova, e a que já foi feita f
   };
   await irEVoltar(semPadrao);
   await expect(aviso).toBeVisible();
-  await expect(comparar).toHaveCount(0);
+  await expect(comparar).toBeDisabled();
+  await expect(comparar).toHaveAccessibleDescription(/bge-m3.*não está disponível/);
+  await expect(page.getByText(/^Para comparar, busque de novo/)).toHaveCount(0);
   await expect(page.getByRole("listitem")).toHaveCount(2);
 
   await irEVoltar(MODELOS);
@@ -353,6 +355,10 @@ test("sem o bge-m3 na volta, não há comparação nova, e a que já foi feita f
   await irEVoltar(semPadrao);
   await expect(aviso).toBeVisible();
   await expect(titulos(page, "Lexical")).toHaveCount(2);
+  await botao(page, "Fechar comparação").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("listitem")).toHaveCount(2);
+  await expect(comparar).toBeFocused();
 });
 
 test("buscar sem nenhum modelo não estraga a dica quando os modelos voltam", async ({ page }) => {

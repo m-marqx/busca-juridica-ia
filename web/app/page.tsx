@@ -99,11 +99,8 @@ export default function PaginaBusca() {
   const concluida = buscando || erro ? undefined : execucao;
   const pendente = concluida !== undefined && mudou(rascunho, concluida.enviado);
   const semPadrao = metadados.modelos !== undefined && !disponiveis.includes(MODELO_PADRAO);
-  // Sem o bge-m3 não começa outra comparação, mas a que já foi feita continua à vista.
   const comparavel =
-    concluida?.resposta.modo === "densa" &&
-    concluida.resposta.modelo === MODELO_PADRAO &&
-    (!semPadrao || concluida.lexical !== undefined);
+    concluida?.resposta.modo === "densa" && concluida.resposta.modelo === MODELO_PADRAO;
   const erros = erro?.campos ?? {};
   const botaoPergunta = concluida && (
     <Button type="button" variant="outline" onClick={() => usarComoPergunta(concluida)}>
@@ -230,7 +227,7 @@ export default function PaginaBusca() {
           </p>
           <PorQueBgeM3 />
           {semPadrao && (
-            <p className="nota">
+            <p id="sem-padrao" className="nota">
               A comparação guiada parte da Densa com bge-m3, e a API informa que esse modelo não está
               disponível: falta a carga dele nesta instalação. A busca manual continua funcionando.
             </p>
@@ -248,6 +245,7 @@ export default function PaginaBusca() {
                 <Comparacao
                   execucao={concluida}
                   pendente={pendente}
+                  indisponivel={semPadrao ? "sem-padrao" : undefined}
                   aoComparar={(lexical) => setExecucao({ ...concluida, lexical })}
                 >
                   {botaoPergunta}

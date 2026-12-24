@@ -679,8 +679,8 @@ test.describe("erros", () => {
     await expect(alertas(page)).toHaveCount(0);
     await expect(repetir).toHaveCount(0);
     expect(leituras).toEqual(["/filtros"]);
-    // O botão sumiu, e o foco continua no mesmo ponto do formulário.
-    await expect(page.getByText("Opções carregadas.")).toBeFocused();
+    // O foco continua no mesmo ponto do formulário.
+    await expect(page.getByRole("button", { name: "Opções carregadas" })).toBeFocused();
     await tab(page, page.getByLabel("Modo"));
 
     await expect(page.getByLabel("Consulta")).toHaveValue("geradores à noite");
@@ -689,6 +689,51 @@ test.describe("erros", () => {
     await expect(page.getByLabel("Reordenar com rerank")).toBeChecked();
     await expect(page.getByLabel("Ano inicial")).toHaveValue("2019");
     expect(buscas).toEqual([]);
+  });
+
+  test("as opções que chegam depois não puxam o foco nem a rolagem", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 500 });
+    const presas: Route[] = [];
+    let falhar = true;
+    await interceptarBusca(page, comResultados);
+    await page.route(`${API}/modelos`, (rota) => json(rota, MODELOS));
+    await page.route(`${API}/filtros`, (rota) =>
+      falhar ? comErro(503, "banco indisponível")(rota) : presas.push(rota),
+    );
+    const repetir = page.getByRole("button", { name: "Tentar novamente" });
+    const carregadas = page.getByRole("button", { name: "Opções carregadas" });
+    // Na tela, e não na página: o navegador compensa a altura do aviso que some.
+    const terceiro = page.locator(".enunciado").nth(2);
+    const altura = async () => (await terceiro.boundingBox())!.y;
+
+    // Quem está digitando continua no campo.
+    await page.goto("/");
+    await expect(repetir).toBeVisible();
+    falhar = false;
+    await repetir.click();
+    await enviar(page);
+    await page.getByLabel("Consulta").focus();
+    await expect.poll(() => presas.length).toBe(1);
+    await json(presas[0], FILTROS);
+    await expect(carregadas).toBeVisible();
+    await expect(page.getByLabel("Consulta")).toBeFocused();
+
+    // Quem clicou num texto do resultado, com o foco em lugar nenhum, continua onde estava.
+    falhar = true;
+    await page.reload();
+    await expect(repetir).toBeVisible();
+    falhar = false;
+    await repetir.click();
+    await enviar(page);
+    await terceiro.click();
+    await expect.poll(() => presas.length).toBe(2);
+    const antes = await altura();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+    await json(presas[1], FILTROS);
+    await expect(carregadas).toBeAttached();
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(ok)));
+    expect(Math.abs((await altura()) - antes)).toBeLessThan(5);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
   });
 
   test("clique repetido em tentar de novo faz uma leitura por vez", async ({ page }) => {
