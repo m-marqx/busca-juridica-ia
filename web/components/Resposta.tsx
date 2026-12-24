@@ -39,6 +39,10 @@ export function Resposta({ resposta }: { resposta: RespostaPergunta }) {
       {citados.length > 0 && (
         <>
           <h2>Acórdãos citados</h2>
+          <p className="nota">
+            O número liga a frase a um acórdão recuperado, mas não garante que ele a confirme. Confira
+            o trecho do acórdão.
+          </p>
           <ol className="resultados">
             {citados.map(({ n, documento }) => (
               <Cartao
