@@ -8,13 +8,17 @@ const PAGINAS = [
   ["/perguntar", "Pergunta"],
 ];
 
+const DEMO = process.env.NEXT_PUBLIC_MODO === "demo";
 // No Windows, o export do Next.js 16.5.3 grava os arquivos da pré-carga com outro nome, e o clique
 // podia abrir uma página em branco. Nenhum link da demonstração usa a pré-carga.
-const PRE_CARGA = process.env.NEXT_PUBLIC_MODO === "demo" ? false : undefined;
+const PRE_CARGA = DEMO ? false : undefined;
 
 export function Navegacao() {
+  const pagina = usePathname();
   // Na demonstração, cada consulta e cada pergunta tem uma página dentro de uma destas.
-  const atual = usePathname().startsWith("/perguntar") ? "/perguntar" : "/";
+  const atual = DEMO
+    ? pagina.replace(/^\/consulta\/.*/, "/").replace(/^\/perguntar\/.*/, "/perguntar")
+    : pagina;
   return (
     <nav aria-label="Páginas" className="navegacao">
       <div>

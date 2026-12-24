@@ -229,7 +229,15 @@ def test_so_o_arquivo_da_demonstracao_pode_ter_texto_do_corpus(repo, corpus, cap
 
 
 @pytest.mark.parametrize(
-    "conteudo", [_demo(licenca="MIT"), _demo(metadados={}), "[]", "não é JSON", ""]
+    "conteudo",
+    [
+        _demo(licenca="MIT"),
+        _demo(licenca="MIT", nota="CC BY 4.0"),
+        _demo(metadados={"licenca": "CC BY 4.0"}),
+        "[]",
+        "não é JSON",
+        "",
+    ],
 )
 def test_demonstracao_sem_a_licenca_e_barrada(conteudo):
     assert motivos("web/demo/juristcu.json", conteudo.encode(), AUTORIZADOS) == [

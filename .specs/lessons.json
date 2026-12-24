@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 38,
+  "next_id": 47,
   "lessons": [
     {
       "id": "L-001",
@@ -137,17 +137,19 @@
       "text": "Include a document judged with nota 0 in every fixture that separates judged from unjudged documents.",
       "signal": "surviving_mutant",
       "scope": "avaliacao",
-      "status": "candidate",
+      "status": "confirmed",
       "features": [
-        "02-comparacao-modelos"
+        "02-comparacao-modelos",
+        "06-demo-estatica"
       ],
-      "recurrence": 1,
+      "recurrence": 2,
       "harmful": 0,
       "evidence": [
-        "validation.md sensor V7; src/projeto_b/avaliacao.py:410 (avaliacao)"
+        "validation.md sensor V7; src/projeto_b/avaliacao.py:410 (avaliacao)",
+        "validation.md mutant W5; web/app/perguntar/[id]/page.demo.tsx:65 (web)"
       ],
       "created": "2026-12-22T04:08:36Z",
-      "last_seen": "2026-12-22T04:08:36Z"
+      "last_seen": "2026-12-24T22:44:12Z"
     },
     {
       "id": "L-009",
@@ -673,6 +675,168 @@
       ],
       "created": "2026-12-24T19:59:38Z",
       "last_seen": "2026-12-24T19:59:38Z"
+    },
+    {
+      "id": "L-038",
+      "key": "surviving_mutant::test a rule that picks the first item with a property on data whose first item lacks that property",
+      "text": "Test a rule that picks the first item with a property on data whose first item lacks that property.",
+      "signal": "surviving_mutant",
+      "scope": "exportacao",
+      "status": "candidate",
+      "features": [
+        "06-demo-estatica"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md mutant P17; src/projeto_b/demo.py:188; DEMO-01.12 (exportacao)"
+      ],
+      "created": "2026-12-24T22:40:25Z",
+      "last_seen": "2026-12-24T22:40:25Z"
+    },
+    {
+      "id": "L-039",
+      "key": "surviving_mutant::test a required field with a case that has the right value in the wrong place",
+      "text": "Test a required field with a case that has the right value in the wrong place.",
+      "signal": "surviving_mutant",
+      "scope": "ci",
+      "status": "candidate",
+      "features": [
+        "06-demo-estatica"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md mutant A3; scripts/checar_artefatos.py _tem_licenca; DEMO-02.2 (ci)"
+      ],
+      "created": "2026-12-24T22:40:25Z",
+      "last_seen": "2026-12-24T22:40:25Z"
+    },
+    {
+      "id": "L-040",
+      "key": "surviving_mutant::use a viewport assertion when the spec says something stays in view because a visibility assertion also passes for content far down the page",
+      "text": "Use a viewport assertion when the spec says something stays in view, because a visibility assertion also passes for content far down the page.",
+      "signal": "surviving_mutant",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "06-demo-estatica"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md mutant W23; web/e2e-demo/consulta.spec.ts:135; DEMO-04.5 (web)"
+      ],
+      "created": "2026-12-24T22:40:25Z",
+      "last_seen": "2026-12-24T22:40:25Z"
+    },
+    {
+      "id": "L-041",
+      "key": "surviving_mutant::test a reference check with an id that does not exist not only with an id whose content differs",
+      "text": "Test a reference check with an id that does not exist, not only with an id whose content differs.",
+      "signal": "surviving_mutant",
+      "scope": "exportacao",
+      "status": "candidate",
+      "features": [
+        "06-demo-estatica"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md mutant P20; src/projeto_b/demo.py:161; DEMO-01.6 (exportacao)"
+      ],
+      "created": "2026-12-24T22:40:25Z",
+      "last_seen": "2026-12-24T22:40:25Z"
+    },
+    {
+      "id": "L-042",
+      "key": "ac_gap::test the not found page of every build mode after a change to shared navigation",
+      "text": "Test the not-found page of every build mode after a change to shared navigation.",
+      "signal": "ac_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "06-demo-estatica"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md gap 5; web/components/Navegacao.tsx:17 (web)"
+      ],
+      "created": "2026-12-24T22:40:25Z",
+      "last_seen": "2026-12-24T22:40:25Z"
+    },
+    {
+      "id": "L-043",
+      "key": "surviving_mutant::cover null and zero display branches with synthetic data when the published data does not contain them",
+      "text": "Cover null and zero display branches with synthetic data when the published data does not contain them.",
+      "signal": "surviving_mutant",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "06-demo-estatica"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md mutants W5 and W8; web/app/perguntar/[id]/page.demo.tsx:65; web/components/Cartao.tsx:50 (web)"
+      ],
+      "created": "2026-12-24T22:40:26Z",
+      "last_seen": "2026-12-24T22:40:26Z"
+    },
+    {
+      "id": "L-044",
+      "key": "spec_precision_gap::state in the spec whether an element that must stay in view stays there during scrolling",
+      "text": "State in the spec whether an element that must stay in view stays there during scrolling.",
+      "signal": "spec_precision_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "06-demo-estatica"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md precision gap 1; DEMO-04.5 (web)"
+      ],
+      "created": "2026-12-24T22:40:26Z",
+      "last_seen": "2026-12-24T22:40:26Z"
+    },
+    {
+      "id": "L-045",
+      "key": "spec_precision_gap::state in the spec what a selection rule does when no item qualifies",
+      "text": "State in the spec what a selection rule does when no item qualifies.",
+      "signal": "spec_precision_gap",
+      "scope": "exportacao",
+      "status": "candidate",
+      "features": [
+        "06-demo-estatica"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md precision gap 2; DEMO-01.12 (exportacao)"
+      ],
+      "created": "2026-12-24T22:40:26Z",
+      "last_seen": "2026-12-24T22:40:26Z"
+    },
+    {
+      "id": "L-046",
+      "key": "surviving_mutant::check a value that depends on the page parameter on at least two pages with different expected values",
+      "text": "Check a value that depends on the page parameter on at least two pages with different expected values.",
+      "signal": "surviving_mutant",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "06-demo-estatica"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation.md mutant W17; web/app/perguntar/[id]/page.demo.tsx:25; DEMO-05.2 (web)"
+      ],
+      "created": "2026-12-24T22:44:12Z",
+      "last_seen": "2026-12-24T22:44:12Z"
     }
   ]
 }

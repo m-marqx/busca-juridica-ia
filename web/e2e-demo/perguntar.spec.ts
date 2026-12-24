@@ -2,7 +2,7 @@ import { pares, tab } from "../e2e/api";
 import { campos, consulta, DEMO, expect, resposta, test, titulo } from "./demo";
 
 const RECUSA = "Não encontrei base na jurisprudência recuperada para responder a esta pergunta.";
-const [doG3, , foraDoDominio] = DEMO.perguntas_sugeridas;
+const [doG3, outraDoG3, foraDoDominio] = DEMO.perguntas_sugeridas;
 
 test("sugere três perguntas, uma fora do domínio, e lista as 60 em dois grupos", async ({
   page,
@@ -35,33 +35,38 @@ test("sugere três perguntas, uma fora do domínio, e lista as 60 em dois grupos
   }
 });
 
-test("a citação leva o foco ao cartão do acórdão citado, com a nota", async ({ page }) => {
-  await page.goto("/perguntar/");
-  await page.getByLabel("Uma das 60 perguntas").selectOption(doG3);
-  await page.getByRole("button", { name: "Ver resultado" }).click();
+// Duas perguntas: a nota é a do gabarito de cada uma.
+for (const id of [doG3, outraDoG3]) {
+  test(`pergunta ${id}: a citação leva o foco ao cartão do acórdão citado, com a nota`, async ({
+    page,
+  }) => {
+    await page.goto("/perguntar/");
+    await page.getByLabel("Uma das 60 perguntas").selectOption(id);
+    await page.getByRole("button", { name: "Ver resultado" }).click();
 
-  await expect(page).toHaveURL(`/perguntar/${doG3}/`);
-  const { pergunta, resposta: texto, citacoes, documentos } = resposta(doG3);
-  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(pergunta);
-  await expect(page.locator(".resposta")).toHaveText(texto);
+    await expect(page).toHaveURL(`/perguntar/${id}/`);
+    const { pergunta, resposta: texto, citacoes, documentos } = resposta(id);
+    await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(pergunta);
+    await expect(page.locator(".resposta")).toHaveText(texto);
 
-  const numeros = [...new Set(citacoes.map((c) => c.n))].sort((a, b) => a - b);
-  expect(numeros.length).toBeGreaterThan(0);
-  await expect(page.locator(".resultados > li")).toHaveCount(numeros.length);
-  for (const n of numeros) {
-    const id = documentos[n - 1];
-    const link = page.getByRole("link", { name: `Documento ${n}`, exact: true }).first();
-    await link.click();
-    const cartao = page.locator(`#doc-${n}`);
-    await expect(cartao).toBeFocused();
-    await expect(cartao).toBeInViewport();
-    await expect(cartao.getByRole("heading")).toHaveText(titulo(n, id));
-    const nota = consulta(doG3).gabarito[id] ?? null;
-    expect(await pares(cartao.locator("dl"))).toEqual(campos(id, nota));
-    await cartao.locator("summary").click();
-    await expect(cartao.locator(".excerto")).toBeVisible();
-  }
-});
+    const numeros = [...new Set(citacoes.map((c) => c.n))].sort((a, b) => a - b);
+    expect(numeros.length).toBeGreaterThan(0);
+    await expect(page.locator(".resultados > li")).toHaveCount(numeros.length);
+    for (const n of numeros) {
+      const documento = documentos[n - 1];
+      const link = page.getByRole("link", { name: `Documento ${n}`, exact: true }).first();
+      await link.click();
+      const cartao = page.locator(`#doc-${n}`);
+      await expect(cartao).toBeFocused();
+      await expect(cartao).toBeInViewport();
+      await expect(cartao.getByRole("heading")).toHaveText(titulo(n, documento));
+      const nota = consulta(id).gabarito[documento] ?? null;
+      expect(await pares(cartao.locator("dl"))).toEqual(campos(documento, nota));
+      await cartao.locator("summary").click();
+      await expect(cartao.locator(".excerto")).toBeVisible();
+    }
+  });
+}
 
 test("a citação funciona só com o teclado", async ({ page }) => {
   await page.goto(`/perguntar/${doG3}/`);

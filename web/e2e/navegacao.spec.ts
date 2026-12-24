@@ -376,3 +376,17 @@ test("buscar sem nenhum modelo não estraga a dica quando os modelos voltam", as
   await expect(page.getByLabel("Modelo")).toHaveValue("bge-m3");
   await expect(page.getByText("não está disponível agora")).toHaveCount(0);
 });
+
+test("o menu marca só a página atual, e nenhuma na página não encontrada", async ({ page }) => {
+  for (const [caminho, atual] of [
+    ["/", ["Busca"]],
+    ["/perguntar", ["Pergunta"]],
+    ["/nao-existe", []],
+    ["/perguntar/nao-existe", []],
+  ] as const) {
+    if (atual.length) await abrir(page, caminho);
+    else await page.goto(caminho);
+    await expect(page.getByRole("navigation").getByRole("link")).toHaveCount(2);
+    await expect(page.locator("nav a[aria-current=page]")).toHaveText([...atual]);
+  }
+});
