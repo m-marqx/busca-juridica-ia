@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/05-opcionais/design.md`
-**Status**: Done
+**Status**: T1–T9 concluídas. T10–T12 pendentes para a migração do RF16 (AD-017). T13–T17 pendentes para as cinco correções (AD-018).
 **Pré-requisito**: features 01–04 verificadas.
 
 ---
@@ -22,7 +22,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 | ---------- | ------------------ | -------------------- | ---------------- | ----------- |
 | Busca com filtros, rotas novas | integration | Todos os filtros × modos; erros 422/503; edge cases | `tests/integration/test_*.py` | `uv run pytest -m integration -q` |
 | `rerank` (lógica de reordenação) | unit (cross-encoder falso) | Ordem, corte em 50, lista menor | `tests/unit/test_rerank.py` | `uv run pytest -m "not integration" -q` |
-| Interface (`web/`) | e2e (Playwright) | Cada AC do RF16: caminho feliz + 422/503 + citação clicável | `web/e2e/*.spec.ts` | `cd web && npx playwright test` |
+| Interface (`web/`) | e2e (Playwright) | RF16 AC 1–15 nos três navegadores, com axe, teclado e telas estreitas. Conferir o uso de shadcn/ui também na revisão do código | `web/e2e/*.spec.ts` | `cd web && npx playwright test` |
 | Infra (`web/Dockerfile`, Compose) | none | — | — | build gate |
 
 ## Parallelism Assessment
@@ -40,11 +40,13 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 | Quick | Tasks só com unit | `uv run ruff check . && uv run pytest -m "not integration" -q` |
 | Full | Tasks com integração | `docker compose up -d db && uv run ruff check . && uv run pytest -q` |
 | UI | Tasks da interface | `cd web && npm run lint && npm run build && npx playwright test` |
-| Build | Fim de fase | `uv run ruff check . && uv run ruff format --check . && docker compose up -d db && uv run pytest -q && docker compose --profile ui build` |
+| Build | Fim das fases 1 a 3 | `uv run ruff check . && uv run ruff format --check . && docker compose up -d db && uv run pytest -q && docker compose --profile ui build` |
 
 ---
 
 ## Execution Plan
+
+As fases 1 a 3 registram a entrega verificada. A migração começa na fase 4, dentro do projeto `web/` existente.
 
 ### Phase 1: Filtros e rerank no backend (Sequential — integração)
 
@@ -66,6 +68,28 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 ```
 
 ---
+
+### Phase 4: Migração para shadcn/ui
+
+```
+T9 ──→ T10 ──→ T11 ──→ T12
+```
+
+As três tarefas compartilham a folha de estilos e a suíte de testes das duas páginas. Executar em sequência com a skill `shadcn`. Para preparar os testes, rodar `npm ci` e `npx playwright install` em `web/`. O gate UI usa Chromium, Firefox e WebKit. Manter a cobertura dos [88 cenários por navegador](context.md#diagnóstico-do-front-end) e acrescentar as verificações que faltam em cada tarefa.
+
+---
+
+### Phase 5: Demonstração e correções
+
+```
+T12 ──→ T13 ──→ T14 ──→ T15 ──→ T16 ──→ T17
+```
+
+Executar na ordem indicada. T13 e T14 resolvem o primeiro minuto. T15 reutiliza a apresentação de origem e deve preservar a comparação já testada. T16 liga as páginas e T17 adapta o conjunto ao celular. As tarefas compartilham arquivos e a saída de build. O paralelismo do Playwright vale para cenários isolados, não para builds concorrentes em `web/`.
+
+**Verificação comum de T10 a T17.** Na raiz, executar o gate UI em um shell com suporte a `&&`. Registro por tarefa com total por navegador, falhas, repetições e evidências. Preservar os 88 cenários originais por navegador. Os mínimos abaixo são pisos de planejamento, não resultados observados. De T13 em diante, acrescentar ao menos um novo teste por tarefa e nunca diminuir a contagem anterior. Revisar cobertura por comportamento mesmo se o total passar. Falha ou teste ignorado de um caminho obrigatório deixa a tarefa pendente.
+
+**Compose em T12 e T17.** Na raiz, com a porta 3000 livre, executar `docker compose --profile ui up -d --build web`. Aguardar `web` saudável em `docker compose --profile ui ps`. Conferir a origem da API gravada no build e a interceptação em `web/e2e/api.ts` (padrão `http://localhost:8000`). Em PowerShell, a partir de `web/`, executar `$env:E2E_URL='http://localhost:3000'` e `npx playwright test` em sessão dedicada. A suíte deve usar o contêiner, carregar os recursos das duas rotas e nunca atingir um provedor real. Manter a validação original intacta e registrar a nova em `validation-rf16.md` ao executar.
 
 ## Task Breakdown
 
@@ -190,7 +214,7 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 ### T6: App Next.js e página de busca
 
 **Effort**: medium
-**What**: Criar `web/` (TypeScript, App Router), página de busca com seletores e filtros, Playwright configurado.
+**What**: Entrega original de `web/` (TypeScript, App Router), página de busca com seletores e filtros e configuração do Playwright.
 **Where**: `web/app/page.tsx`, `web/components/`, `web/e2e/busca.spec.ts`
 **Depends on**: T2
 **Requirement**: RF16 (AC 1, 2, 4, 5)
@@ -270,12 +294,186 @@ T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 
 ---
 
+### T10: Tema e botões do shadcn/ui no Next.js existente
+
+**Effort**: medium
+**What**: Integrar Tailwind CSS e shadcn/ui em `web/`, mapear as cores atuais para o tema e usar `Button` nos dois formulários.
+**Where**: `web/package.json`, `web/package-lock.json`, `web/next.config.ts`, `web/components.json`, `web/lib/utils.ts`, `web/components/ui/`, `web/app/globals.css`, `web/app/page.tsx`, `web/app/perguntar/page.tsx` e `web/e2e/`
+**Depends on**: T9
+**Requirement**: RF16 (AC 5–7)
+**Reuses**: App Router, alias `@/*`, layout, scripts npm e Playwright existentes.
+
+**Done when**:
+- [ ] Registrar a base e os componentes do CLI. Verificar alias, tema azul e rosa, contraste AA e ausência de processamento CSS duplicado. A instalação e o lockfile ficam em `web/`.
+- [ ] Em `web/`, verificar com `npx shadcn@latest info --json` que o CLI reconhece o App Router, TypeScript, Tailwind e o componente `button`. Com `npm ci` e `npm run build`, as duas rotas continuam estáticas e o servidor standalone inicia.
+- [ ] Conferir o tema compartilhado nos dois botões `Button` com `type="submit"`, a 375 e 1280 px. Testar envio por teclado, foco visível, idioma, título e `aria-current="page"` ao trocar de rota. Registrar as requisições e verificar que nenhuma usa `/docs`, inclusive na origem da página.
+- [ ] Gate UI aprovado.
+
+**Tests**: e2e · **Gate**: UI
+**Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 88 testes aprovados por navegador e duas rotas estáticas.
+**Commit**: `feat(web): integrate shadcn theme and submit buttons`
+
+---
+
+### T11: Campos e seletores compartilhados
+
+**Effort**: medium
+**What**: Compor os formulários com `Field`, `Input`, `Textarea`, `NativeSelect` e `Checkbox` conforme o design.
+**Where**: `web/components/{Campo,CamposFiltros}.tsx`, `web/components/ui/`, `web/app/page.tsx`, `web/app/perguntar/page.tsx`, `web/app/globals.css`, `web/e2e/` e, se necessário, `web/package{,-lock}.json`
+**Depends on**: T10
+**Requirement**: RF16 (AC 2, 4, 5, 8), RF17 (AC 6, 7)
+**Reuses**: `FormData`, `filtrosPreenchidos`, `anoParaJson` e a normalização de erros de `lib/api.ts`.
+
+**Done when**:
+- [ ] Adaptar `web/e2e/api.ts` para localizar a mensagem pelo ID associado ao campo e verificar foco visível com cor e espessura, inclusive em seletores e checkbox.
+- [ ] Conferir que as duas requisições omitem os filtros vazios e preservam os espaços dos valores selecionados. Os anos mantêm a conversão do formulário de pergunta.
+- [ ] Confirmar o padrão densa com bge-m3, as opções indisponíveis e o envio sem modelo na lexical. Marcar o rerank com Espaço na híbrida, conferir a requisição e verificar que sair da híbrida limpa, desabilita e omite o controle.
+- [ ] Simular falha em `/filtros` nas duas páginas e em `/modelos` na busca. Exibir aviso e permitir o envio. Distinguir a falha de uma lista sem modelos disponíveis, que exige omitir o modelo.
+- [ ] Provocar 422 em mais de um campo, inclusive um seletor. Verificar foco no primeiro inválido, rótulo, dica, erro e visibilidade a 375 × 500 px. Corrigir e reenviar remove o erro. Verificar que o aviso sobre o provedor externo integra a descrição acessível da pergunta antes do envio.
+- [ ] Gate UI aprovado.
+
+**Tests**: e2e · **Gate**: UI
+**Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 88 testes aprovados por navegador e cobertura de T10 preservada.
+**Commit**: `refactor(web): migrate shared search and question fields to shadcn`
+
+---
+
+### T12: Cartões de acórdãos e avisos
+
+**Effort**: medium
+**What**: Aplicar `Card` aos acórdãos e `Alert` aos avisos gerais das duas páginas. Retirar apenas as regras de CSS que esses componentes substituírem.
+**Where**: `web/components/{Cartao,Avisos,CamposFiltros}.tsx`, `web/components/ui/`, `web/app/{page,perguntar/page}.tsx`, `web/app/globals.css`, `web/e2e/` e, se necessário, `web/package{,-lock}.json`
+**Depends on**: T11
+**Requirement**: RF16 (AC 1, 3–6, 9)
+**Reuses**: `ListaResultados`, `Resposta`, `documentosCitados`, as regiões de estado e a imagem standalone.
+
+**Done when**:
+- [ ] A ordem e os campos da busca permanecem iguais. Clique e Enter em citações válidas levam ao único cartão correspondente, com foco e destaque visíveis. Referências inválidas continuam como texto.
+- [ ] Verificar espera, busca vazia, recusa, resposta sem fonte e erros gerais 422/503 sem alertas duplicados. Nas duas páginas, enviar outra consulta durante a espera e confirmar que a resposta anterior não substitui a mais recente.
+- [ ] Gate UI aprovado. Conferir axe e ausência de rolagem horizontal a 375 e 1280 px. Testar movimento reduzido também na espera da pergunta. Preservar o texto literal da resposta, o score com quatro casas e a abertura do excerto por teclado.
+- [ ] Simular falhas idênticas de modelos e filtros e conferir um aviso comum. Com causas distintas, mostrar ambas. Repetir só os GETs que falharam e conferir preservação dos campos e ausência de envio automático.
+- [ ] Executar a verificação no Compose descrita no plano. Conferir CSS e JavaScript nas duas rotas.
+
+**Tests**: e2e · **Gate**: UI e verificação no Compose
+**Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 88 testes aprovados por navegador no standalone e no Compose, com cobertura de T11 preservada.
+**Commit**: `refactor(web): use shadcn for ruling cards and alerts`
+
+---
+
+### T13: Resumo da busca executada
+
+**Effort**: medium
+**What**: Vincular resultados e interpretação do score à execução concluída.
+**Where**: `web/app/page.tsx`, `web/lib/{api,execucao}.ts`, `web/components/{ResumoExecucao,Cartao}.tsx`, `web/e2e/busca.spec.ts`
+**Depends on**: T12
+**Requirement**: RF16 (AC 10)
+**Reuses**: `buscar`, `filtrosPreenchidos`, `RespostaBusca`, `AbortController` e a região de estado.
+
+**Done when**:
+- [ ] Validar modo, modelo anulável, rerank e k retornados. Exibir parâmetros e tempo da execução, inclusive com zero resultados. Conferir os quatro tipos de score e a formatação local.
+- [ ] Executar Densa, mudar para Lexical sem reenviar e verificar que o resumo continua Densa com aviso. Reverter e conferir que o aviso some. Repetir alterando área durante a espera e recebendo respostas fora de ordem.
+- [ ] Simular metadados de execução incompatíveis. Mostrar erro legível sem inventar método ou associar o resultado ao rascunho.
+- [ ] Gate UI aprovado com os novos cenários no mesmo commit.
+
+**Tests**: e2e · **Gate**: UI
+**Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 89 testes aprovados por navegador, sem regressão na contagem da tarefa anterior.
+**Commit**: `feat(web): identify completed search runs`
+
+---
+
+### T14: Comparação guiada e justificativa do bge-m3
+
+**Effort**: medium
+**What**: Permitir o primeiro experimento com a mesma consulta e dois rankings.
+**Where**: `web/app/page.tsx`, `web/components/Comparacao.tsx`, `web/lib/execucao.ts`, `web/e2e/{api,comparacao.spec}.ts`
+**Depends on**: T13
+**Requirement**: RF16 (AC 11–12)
+**Reuses**: `buscar`, `ResumoExecucao`, `ListaResultados`, o exemplo e as medições do README.
+
+**Done when**:
+- [ ] Criar o teste “primeiro minuto”. Com o exemplo editável, esperar zero buscas até o envio, um GET denso e um GET lexical após comparar. Conferir igualdade de consulta, filtros com espaços e limite efetivo, omissão de modelo e rerank na lexical e zero POST.
+- [ ] Usar dois acórdãos em ordem inversa e tempos diferentes. Conferir ordem, títulos, tempos de cada método e acesso à justificativa com fonte, escala e grupos. Validar o destino do link sem exigir rede externa.
+- [ ] Testar lexical vazia, falha 503, repetir só a lexical, clique duplo, fechar durante a espera e nova busca com filtros diferentes antes do retorno. Nunca misturar listas. Com bge-m3 indisponível, manter a busca manual sem apresentar outro modelo como bge-m3.
+- [ ] Gate UI aprovado com os novos cenários no mesmo commit.
+
+**Tests**: e2e · **Gate**: UI
+**Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 90 testes aprovados por navegador, sem regressão na contagem da tarefa anterior.
+**Commit**: `feat(web): compare dense and lexical rankings for one query`
+
+---
+
+### T15: Procedência e referências da resposta
+
+**Effort**: medium
+**What**: Identificar a pergunta respondida e comunicar referências parcialmente inválidas.
+**Where**: `web/app/perguntar/page.tsx`, `web/components/{Resposta,ResumoExecucao}.tsx`, `web/lib/api.ts`, `web/e2e/perguntar.spec.ts`
+**Depends on**: T14
+**Requirement**: RF16 (AC 13)
+**Reuses**: `documentosCitados`, `citacoes_invalidas`, `modelo_llm`, dados do POST e região de estado.
+
+**Done when**:
+- [ ] Editar o rascunho após o envio, conferir pergunta e filtros originais e testar modelo principal, alternativo e nulo. Ausência de geração não pode exibir o nome de um modelo presumido.
+- [ ] Testar `[1, 9][1]`, citações agrupadas, repetidas, só inválidas, ausência de citações e recusa. Verificar aviso único, contagens, texto literal, destinos, foco e excerto pelo teclado.
+- [ ] Reenviar antes da conclusão e garantir que pergunta, estado e fontes mudam juntos para o último pedido.
+- [ ] Gate UI aprovado com os novos cenários no mesmo commit.
+
+**Tests**: e2e · **Gate**: UI
+**Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 91 testes aprovados por navegador, sem regressão na contagem da tarefa anterior.
+**Commit**: `fix(web): disclose unmatched citations and answer provenance`
+
+---
+
+### T16: Continuidade do caso entre as rotas
+
+**Effort**: medium
+**What**: Preservar a Busca durante a navegação e transferir o caso por ação explícita.
+**Where**: `web/app/{layout,page,perguntar/page}.tsx`, `web/components/{SessaoBusca,CamposFiltros}.tsx`, `web/e2e/navegacao.spec.ts`
+**Depends on**: T15
+**Requirement**: RF16 (AC 14)
+**Reuses**: Layout compartilhado, `Navegacao`, serialização de filtros e comparação concluída.
+
+**Done when**:
+- [ ] Testar Busca → Pergunta → Busca por menu e histórico com carregamento tardio dos seletores. Restaurar rascunho, filtros, dois rankings e aviso de edição sem repetir buscas. Recarregar descarta a comparação.
+- [ ] Conferir transferência única do texto executado e dos filtros, sem modo nem modelo. Focar a pergunta com aviso associado. Confirmar zero POST até envio explícito e um POST após enviar. O menu comum não transfere dados.
+- [ ] Sair durante uma consulta e voltar. Não reaplicar resposta tardia, persistir dados em armazenamento do navegador ou expor texto na URL de navegação.
+- [ ] Gate UI aprovado com os novos cenários no mesmo commit.
+
+**Tests**: e2e · **Gate**: UI
+**Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 92 testes aprovados por navegador, sem regressão na contagem da tarefa anterior.
+**Commit**: `feat(web): preserve the active comparison across routes`
+
+---
+
+### T17: Envio e comparação em telas estreitas
+
+**Effort**: medium
+**What**: Adaptar a hierarquia das duas páginas ao celular e concluir o aceite integrado.
+**Where**: `web/components/{CamposFiltros,Comparacao}.tsx`, `web/app/{page,perguntar/page}.tsx`, `web/app/globals.css`, `web/e2e/`
+**Depends on**: T16
+**Requirement**: RF16 (AC 15)
+**Reuses**: `Campo`, filtros existentes, controles de expansão, `conferirErroAntesDoQuadro` e axe.
+
+**Done when**:
+- [ ] Em 390 × 844, exigir 100% do campo principal e do botão dentro da janela inicial em ambas as rotas. Verificar modo, modelo e aviso do provedor. Testar envio com filtros recolhidos e resumo dos ativos.
+- [ ] Provocar 422 imediato em ano recolhido a 375 × 500. Conferir expansão, foco, mensagem visível e correção sem perder os demais filtros. Adaptar a navegação por Tab dos testes às novas ações.
+- [ ] Verificar teclado, axe e ausência de rolagem horizontal na comparação e na resposta com referências mistas em 375 e 1280 px. Em tela estreita, alternar os rankings sem gerar requisições.
+- [ ] Repetir a verificação no Compose de T12 com a versão final. Registrar evidências e aceite manual do primeiro minuto conforme o design, separando resultados automáticos e humanos.
+- [ ] Gate UI aprovado com os novos cenários no mesmo commit.
+
+**Tests**: e2e · **Gate**: UI e verificação no Compose
+**Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 93 testes aprovados por navegador, sem regressão na contagem da tarefa anterior.
+**Commit**: `feat(web): keep primary actions and rankings accessible on mobile`
+
+---
+
 ## Parallel Execution Map
 
 ```
 Phase 1:  T1 ──→ T2 ──→ T4 (+T3)        T3 [P]
 Phase 2:  T4 ──→ T5
 Phase 3:  T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
+Phase 4:  T9 ──→ T10 ──→ T11 ──→ T12
+Phase 5:  T12 ──→ T13 ──→ T14 ──→ T15 ──→ T16 ──→ T17
 ```
 
 ---
@@ -293,6 +491,14 @@ Phase 3:  T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 | T7 | 1 página | ✅ Granular |
 | T8 | 1 serviço | ✅ Granular |
 | T9 | 1 gravação | ✅ Granular |
+| T10 | Tema aplicado aos botões de envio | ✅ Granular |
+| T11 | Controles de formulário compartilhados | ✅ Granular |
+| T12 | Apresentação dos retornos da API | ✅ Granular |
+| T13 | Resumo da busca executada | ✅ Granular |
+| T14 | Comparação guiada e justificativa do bge-m3 | ✅ Granular |
+| T15 | Procedência e referências da resposta | ✅ Granular |
+| T16 | Continuidade do caso entre as rotas | ✅ Granular |
+| T17 | Envio e comparação em telas estreitas | ✅ Granular |
 
 ## Diagram-Definition Cross-Check
 
@@ -307,6 +513,14 @@ Phase 3:  T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 | T7 | T6 | T6 → T7 | ✅ Match |
 | T8 | T7 | T7 → T8 | ✅ Match |
 | T9 | T8, T5 | T8 → T9 (+T5) | ✅ Match |
+| T10 | T9 | T9 → T10 | ✅ Match |
+| T11 | T10 | T10 → T11 | ✅ Match |
+| T12 | T11 | T11 → T12 | ✅ Match |
+| T13 | T12 | T12 → T13 | ✅ Match |
+| T14 | T13 | T13 → T14 | ✅ Match |
+| T15 | T14 | T14 → T15 | ✅ Match |
+| T16 | T15 | T15 → T16 | ✅ Match |
+| T17 | T16 | T16 → T17 | ✅ Match |
 
 ## Test Co-location Validation
 
@@ -321,3 +535,11 @@ Phase 3:  T2 ──→ T6 ──→ T7 ──→ T8 ──→ T9 (+T5)
 | T7 | Interface | e2e | e2e | ✅ OK |
 | T8 | Infra | none | none | ✅ OK |
 | T9 | Documentação | none | none | ✅ OK |
+| T10 | Interface | e2e | e2e | ✅ OK |
+| T11 | Interface | e2e | e2e | ✅ OK |
+| T12 | Interface | e2e | e2e | ✅ OK |
+| T13 | Interface | e2e | e2e | ✅ OK |
+| T14 | Interface | e2e | e2e | ✅ OK |
+| T15 | Interface | e2e | e2e | ✅ OK |
+| T16 | Interface | e2e | e2e | ✅ OK |
+| T17 | Interface | e2e | e2e | ✅ OK |
