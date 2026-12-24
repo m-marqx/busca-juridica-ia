@@ -72,6 +72,28 @@ jobs:
       - run: npx playwright install --with-deps --only-shell
       - run: npx playwright test
 
+  # O site estático da Vercel. Fora do job `web` porque os dois builds usam a mesma web/.next.
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_MODO: demo
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # Mesma versão exata do web/Dockerfile.
+          node-version: 22.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps --only-shell
+      - run: npx playwright test -c playwright.demo.config.ts
+
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 45
