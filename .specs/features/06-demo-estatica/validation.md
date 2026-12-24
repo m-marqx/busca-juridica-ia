@@ -2,12 +2,13 @@
 
 **Data**: 2026-12-24 (rodadas 1 e 2 de no máximo 3)
 **Spec**: `.specs/features/06-demo-estatica/spec.md` (com `design.md`, `tasks.md` e AD-004, 007, 015 e 019 a 022 de `.specs/STATE.md`)
-**Intervalo**: `489206f..c841466`, 7 commits (rodada 1 até `bfb6554`; rodada 2 em `bfb6554..c841466`)
+**Intervalo**: `5b38518..7bd3d70`, 7 commits (rodada 1 até `cfb2b56`; rodada 2 em `cfb2b56..7bd3d70`)
 **Verificador**: subagente independente (autor ≠ verificador), com a regra "evidência ou zero"
 
 **Rodadas**:
-- Rodada 1, em `bfb6554`: ❌ FAIL. Dados e páginas certos, mas cinco critérios da spec tinham testes que não percebiam o defeito, e o menu do modo ao vivo mudou na página 404.
-- Rodada 2, em `c841466`: ✅ PASS. As seis lacunas foram fechadas, e os testes novos matam os cinco mutantes que bloqueavam.
+- Rodada 1, em `cfb2b56`: ❌ FAIL. Dados e páginas certos, mas cinco critérios da spec tinham testes que não percebiam o defeito, e o menu do modo ao vivo mudou na página 404.
+- Depois do PASS, a branch foi rebaseada sobre `main` (`5b38518`), que já tinha a feature 05 com o mesmo conteúdo. Os ids de commit deste relatório são os novos. O JSON foi exportado de novo no commit rebaseado: só `gerado_em` e `commit` mudaram, e o blob `2201586`, citado abaixo, é o de antes. O código não mudou. Os testes da demonstração passaram de novo (87).
+- Rodada 2, em `7bd3d70`: ✅ PASS. As seis lacunas foram fechadas, e os testes novos matam os cinco mutantes que bloqueavam.
 
 ## Veredito: ✅ PASS
 
@@ -68,7 +69,7 @@
 
 ## Critérios de aceite
 
-Linhas de `c841466`. `I/` é `tests/integration/test_exportar_demo.py`, `U/` é `tests/unit/`, `E/` é `web/e2e-demo/`. "Dados" é o recálculo independente da próxima seção.
+Linhas de `7bd3d70`. `I/` é `tests/integration/test_exportar_demo.py`, `U/` é `tests/unit/`, `E/` é `web/e2e-demo/`. "Dados" é o recálculo independente da próxima seção.
 
 ### DEMO-01: exportar os dados
 
@@ -160,14 +161,14 @@ O script lê só `web/demo/juristcu.json` e não importa `projeto_b`. Usa ganho 
 - **Nota 0 e `null`:** 3 resultados com nota 0 e 1.781 com `null`. Todos conferem com o `gabarito`, e o `gabarito` é igual ao `qrel.csv` do dataset.
 - **Documentos:** 1.642 ids, sem chave repetida, sem falta e sem sobra. Metadados, enunciado e excerto conferem com o `doc.csv`. O maior excerto tem 300 palavras, e 1.375 estão cortados.
 - **Citações:** as 162 apontam para `documentos[n - 1]`, e os `[n]` do texto são os mesmos das citações. As 60 respostas são iguais às do `rag_respostas.jsonl`.
-- **Origem:** o arquivo é idêntico a `data/resultados/juristcu.json`; o commit gravado, `80a4458`, não tem `-dirty`, e o exportador não mudou depois dele.
+- **Origem:** o arquivo é idêntico a `data/resultados/juristcu.json`; o commit gravado, `995c1ee`, não tem `-dirty`, e o exportador não mudou depois dele.
 - **Páginas geradas:** os 3.000 cartões das 150 consultas e os 162 das respostas mostram a nota, os campos, o score e o excerto do arquivo.
 
 ---
 
 ## Gate
 
-Em `c841466`, na árvore real, um modo por vez. A pasta `web/.next` ficou com o build do modo ao vivo.
+Em `7bd3d70`, na árvore real, um modo por vez. A pasta `web/.next` ficou com o build do modo ao vivo.
 
 | Comando | Resultado |
 | ------- | --------- |
@@ -184,7 +185,7 @@ Em `c841466`, na árvore real, um modo por vez. A pasta `web/.next` ficou com o 
 
 - **Testes antes da feature:** 1.333 em Python. Agora são 1.382, 49 a mais, e nenhum pulado.
 - **Asserções enfraquecidas:** nenhuma. Os casos de licença e o do nDCG@10 em tela estreita ficaram mais exigentes, e `web/e2e/` só ganhou um teste.
-- **Modo ao vivo:** com a API simulada, busca e pergunta a 1280 e 375 px saem idênticas, pixel a pixel, em `489206f` e em `bfb6554` (rodada 1). Desde então, no modo ao vivo só mudou o menu, que voltou à regra de `489206f`.
+- **Modo ao vivo:** com a API simulada, busca e pergunta a 1280 e 375 px saem idênticas, pixel a pixel, em `5b38518` e em `cfb2b56` (rodada 1). Desde então, no modo ao vivo só mudou o menu, que voltou à regra de `5b38518`.
 
 ---
 

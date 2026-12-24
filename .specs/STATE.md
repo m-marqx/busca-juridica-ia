@@ -193,16 +193,16 @@
 
 ### 06-demo-estatica
 
-- **Feature**: [demonstração estática](features/06-demo-estatica/spec.md), sem backend, para a Vercel (AD-019 a AD-022). T1–T6 implementadas em 2026-12-24, com [Verifier PASS na rodada 2](features/06-demo-estatica/validation.md). A rodada 1 reprovou por cinco testes fracos e pelo menu, que marcava "Busca" na página 404; corrigidos em `c841466`.
+- **Feature**: [demonstração estática](features/06-demo-estatica/spec.md), sem backend, para a Vercel (AD-019 a AD-022). T1–T6 implementadas em 2026-12-24, com [Verifier PASS na rodada 2](features/06-demo-estatica/validation.md). A rodada 1 reprovou por cinco testes fracos e pelo menu, que marcava "Busca" na página 404; corrigidos em `7bd3d70`.
 - **Validação**: 1.382 testes Python; 87 execuções Playwright na demonstração e 468 no modo ao vivo, nos três navegadores.
-- **Dados**: `web/demo/juristcu.json`, 4.325.519 bytes, exportado no commit `80a4458`. O nDCG@10 recalculado do JSON é igual ao de `results/` no BM25 e na densa do G1; na densa, difere +1,3 no G2 e −1,7 no G3.
+- **Dados**: `web/demo/juristcu.json`, 4.325.519 bytes, exportado no commit `995c1ee`. O nDCG@10 recalculado do JSON é igual ao de `results/` no BM25 e na densa do G1; na densa, difere +1,3 no G2 e −1,7 no G3.
 - **O que quem continuar precisa saber**:
   - **Regenerar.** `exportar-demo` precisa do banco com o bge-m3, de `data/raw/doc.csv` e de `data/revisoes/rag/rag_respostas.jsonl`, que não está no git. Rode com a árvore limpa: o commit entra nos metadados, com `-dirty` se houver mudança. Depois, copie o arquivo para `web/demo/`.
   - **Dois builds, uma pasta.** Demonstração e modo ao vivo usam `web/.next`: não construa nem teste os dois ao mesmo tempo. Testes da demonstração: `npx playwright test -c playwright.demo.config.ts`, porta 3101, depois do build com `NEXT_PUBLIC_MODO=demo`.
   - **Pré-carga de links.** Todo `Link` da demonstração leva `prefetch={false}`. Sem isso, o build feito no Windows abre páginas em branco depois do clique ([design](features/06-demo-estatica/design.md)). Os testes reprovam qualquer 404.
-- **Branch**: `feat/06-demo-estatica`, só local, a partir de `feat/05-rf16-shadcn`, que também não foi enviado.
+- **Branch**: `feat/06-demo-estatica`, a partir de `main` em `5b38518`.
 - **Não verificado**: o deploy na Vercel e o job `demo` do CI, até o primeiro push; celular real e leitor de tela.
-- **Pendente do usuário**: revisar e enviar `feat/05-rf16-shadcn` e esta branch, e o deploy na Vercel, na conta dele, pelos passos do README.
+- **Pendente do usuário**: revisar o PR desta branch e, depois do merge, o deploy na Vercel, na conta dele, pelos passos do README.
 
 ### 05-opcionais
 
@@ -235,7 +235,7 @@
   - **Banco.** O volume do projeto `01-fundacao-impl-7e5f77`, com os três modelos, não existe mais. Em 2026-12-24, o usuário autorizou uma carga nova: projeto Compose `projeto-b`, volume `projeto-b_pgdata`, porta 5433, só com o bge-m3, a partir do parquet já pronto. `conferir` passa (maior diferença: 2 pontos), e o id da revisão da busca lexical continua `r4e3a9dde117b29bd`. A densa usa um índice novo: não rode `avaliar-rag` nesse banco, porque documentos diferentes mudariam `execucao_id` e chamariam o LLM. `data/revisoes/` não acompanha um worktree novo; os originais estão nos worktrees `02-comparacao-modelos-855555` e `03-rag-d78456`, com uma cópia das respostas do RAG em `data/` na raiz.
 - **Não verificado**: a interface migrada contra uma API real com dados (só com o banco vazio); o job `web` do CI e a imagem `web` no job `docker`, até o primeiro push; a interface no Safari de um Mac ou iPhone e com leitor de tela real; `web` em um host Linux nativo (só em contêiner, no Docker Desktop); uma resposta do LLM pedida a partir do WebKit; a causa do erro de `test_busca_filtros.py`, que é só provável; a API real da Jina pela rota HTTP; instalação em um host Linux fora do CI.
 - **In-progress** (file:line): none
-- **Next step**: revisar `feat/05-rf16-shadcn`, enviar e abrir o PR. Depois, o aceite manual do primeiro minuto, com o roteiro em [design.md](features/05-opcionais/design.md).
+- **Next step**: o aceite manual do primeiro minuto, com o roteiro em [design.md](features/05-opcionais/design.md).
 - **Pendente do usuário**: o aceite manual do primeiro minuto, que precisa de uma pessoa, e a regravação de `docs/demo.gif`, que mostra a interface anterior.
 - **Blockers**: nenhum. Ambiente local: a porta 5432 é de um PostgreSQL 17 nativo; o Compose usa `POSTGRES_PORT=5433` no `.env` local, e `DATABASE_URL` precisa ser exportada (nada carrega o `.env` fora do Compose). Os testes de integração compartilham `projeto_b_test`: nunca rodar dois ao mesmo tempo nesse banco.
-- **Branch**: `feat/05-rf16-shadcn`, só local, a partir de `main` em `a2580ba`. As cinco features estão em `main`, por rebase: os ids curtos de commit da 05 citados nos documentos são os do branch `feat/05-opcionais-35acdb` e são encontrados pelo [PR #6](https://github.com/m-marqx/projeto-b-juristcu/pull/6); os da 04, pelo [PR #4](https://github.com/m-marqx/projeto-b-juristcu/pull/4); os 69 das features 01, 02 e 03, pelo [PR #2](https://github.com/m-marqx/projeto-b-juristcu/pull/2).
+- **Branch**: `feat/05-rf16-shadcn` entrou em `main` pelo [PR #8](https://github.com/m-marqx/projeto-b-juristcu/pull/8), onde os ids curtos dos commits dela são encontrados. As cinco features estão em `main`, por rebase: os ids curtos de commit da 05 citados nos documentos são os do branch `feat/05-opcionais-35acdb` e são encontrados pelo [PR #6](https://github.com/m-marqx/projeto-b-juristcu/pull/6); os da 04, pelo [PR #4](https://github.com/m-marqx/projeto-b-juristcu/pull/4); os 69 das features 01, 02 e 03, pelo [PR #2](https://github.com/m-marqx/projeto-b-juristcu/pull/2).
