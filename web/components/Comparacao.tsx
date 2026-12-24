@@ -35,6 +35,7 @@ export function Comparacao({
   const [visivel, setVisivel] = useState("densa");
   const emCurso = useRef<AbortController>(null);
   const botaoComparar = useRef<HTMLButtonElement>(null);
+  const tituloLexical = useRef<HTMLHeadingElement>(null);
   // Ao sair, cancela já: a limpeza de um useEffect roda depois da pintura, e uma resposta passaria antes.
   useLayoutEffect(() => () => emCurso.current?.abort(), []);
 
@@ -125,7 +126,9 @@ export function Comparacao({
               data-recolhida={visivel !== "lexical" || undefined}
             >
               <div>
-                <h3 id="titulo-lexical">Lexical</h3>
+                <h3 id="titulo-lexical" ref={tituloLexical} tabIndex={-1} className="w-fit">
+                  Lexical
+                </h3>
                 <p role="status" className={situacao?.esperando ? "buscando" : undefined}>
                   {situacao?.esperando
                     ? "Buscando com a Lexical…"
@@ -135,7 +138,14 @@ export function Comparacao({
                 </p>
                 <Avisos avisos={situacao?.avisos ?? []} />
                 {situacao?.avisos && (
-                  <Button type="button" variant="outline" onClick={comparar}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      tituloLexical.current?.focus(); // este botão some durante a espera
+                      comparar();
+                    }}
+                  >
                     Repetir a Lexical
                   </Button>
                 )}

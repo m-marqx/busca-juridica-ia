@@ -97,6 +97,12 @@ test("primeiro minuto: exemplo, busca densa, comparação e justificativa", asyn
   await justificativa.locator("summary").click();
   for (const trecho of ["JurisTCU", "nDCG@10 × 100", "maior é melhor", "50 consultas", "incompleto"])
     await expect(justificativa).toContainText(trecho);
+  for (const frase of [
+    "G1 vem do log de busca, G2 são expressões tiradas de perguntas geradas por um LLM, e G3 são as " +
+      "perguntas geradas.",
+    "Esses números são da avaliação publicada. O tempo mostrado em cada busca é só o daquela execução.",
+  ])
+    await expect(justificativa).toContainText(frase);
   await expect(justificativa.getByRole("row")).toHaveText([
     "MétodoG1G2G3",
     "Densa com bge-m343,360,163,7",
@@ -161,12 +167,21 @@ test("falha na lexical não apaga a densa, e repetir faz só a lexical", async (
     await expect(lexical(page).getByRole("listitem")).toHaveCount(0);
   }
 
+  // A densa já validou os mesmos parâmetros, mas um erro por campo também tem de aparecer.
+  responder.lexical = (rota) =>
+    json(rota, { detail: [{ loc: ["query", "q"], msg: "consulta recusada" }] }, 422);
+  await botao(page, "Repetir a Lexical").click();
+  await expect(lexical(page).getByRole("alert")).toHaveText("consulta recusada");
+
   recebidas.length = 0;
   responder.lexical = lexicalOk;
-  await botao(page, "Repetir a Lexical").click();
+  await botao(page, "Repetir a Lexical").focus();
+  await page.keyboard.press("Enter");
   await expect(lexical(page).getByRole("listitem")).toHaveCount(2);
   await expect(lexical(page).getByRole("alert")).toHaveText("");
   expect(recebidas).toEqual(["?q=obra+com+imprevisto+no+solo&modo=lexical&k=10"]);
+  // O botão sumiu, e o foco ficou no lado da lexical.
+  await expect(lexical(page).getByRole("heading", { name: "Lexical" })).toBeFocused();
 });
 
 test("clique duplo faz um pedido; fechar durante a espera cancela só a lexical", async ({
@@ -195,6 +210,17 @@ test("clique duplo faz um pedido; fechar durante a espera cancela só a lexical"
   await expect(lexical(page).getByRole("listitem")).toHaveCount(2);
   await botao(page, "Fechar comparação").click();
   await expect(page.getByRole("listitem")).toHaveCount(2);
+});
+
+test("a lexical usa o limite que a API confirmou na densa", async ({ page }) => {
+  const recebidas = await interceptar(page, {
+    densa: (rota) => json(rota, { ...respostaAo(rota, DENSA), k: 7 }),
+  });
+  await abrir(page, "/");
+  await buscarExemplo(page);
+  await comparar(page).click();
+  await expect(lexical(page).getByRole("listitem")).toHaveCount(2);
+  expect(recebidas.at(-1)).toBe("?q=obra+com+imprevisto+no+solo&modo=lexical&k=7");
 });
 
 test("uma busca nova com outros filtros descarta a comparação pendente", async ({ page }) => {

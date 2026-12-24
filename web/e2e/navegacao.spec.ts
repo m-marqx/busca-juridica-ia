@@ -222,6 +222,16 @@ test("sair durante a busca, a lexical ou a pergunta descarta a resposta tardia",
     if (prender) presa = rota;
     return prender;
   });
+  // O cancelamento em si: a tela seria a mesma se o pedido ao provedor continuasse até o fim.
+  await page.addInitScript(() => {
+    const original = window.fetch;
+    window.fetch = (entrada, opcoes) => {
+      if (opcoes?.signal) Object.assign(window, { ultimoSinal: opcoes.signal });
+      return original(entrada, opcoes);
+    };
+  });
+  const cancelado = () =>
+    page.evaluate(() => (window as unknown as { ultimoSinal: AbortSignal }).ultimoSinal.aborted);
   const esperarPresa = () => expect.poll(() => presa !== undefined).toBe(true);
   await abrir(page, "/");
   await buscar(page);
@@ -232,6 +242,7 @@ test("sair durante a busca, a lexical ou a pergunta descarta a resposta tardia",
   await esperarPresa();
   await menu(page, "Pergunta").click();
   await naPergunta(page);
+  expect(await cancelado()).toBe(true);
   await json(presa!, respostaAo(presa!, LEXICAL));
   await menu(page, "Busca").click();
   await expect(page.getByRole("listitem")).toHaveCount(2);
@@ -246,6 +257,7 @@ test("sair durante a busca, a lexical ou a pergunta descarta a resposta tardia",
   await esperarPresa();
   await menu(page, "Pergunta").click();
   await naPergunta(page);
+  expect(await cancelado()).toBe(true);
   await json(presa!, respostaAo(presa!, []));
   await menu(page, "Busca").click();
   await naBusca(page);
@@ -261,6 +273,7 @@ test("sair durante a busca, a lexical ou a pergunta descarta a resposta tardia",
   await esperarPresa();
   await menu(page, "Busca").click();
   await naBusca(page);
+  expect(await cancelado()).toBe(true);
   await json(presa!, PERGUNTA_RESPONDIDA);
   await menu(page, "Pergunta").click();
   await naPergunta(page);
@@ -310,4 +323,50 @@ test("opção que saiu da lista é avisada, e o resultado anterior continua iden
   await expect(page.getByText("não está disponível agora")).toHaveCount(0);
   await expect(resumo(page)).not.toContainText(PENDENTE);
   expect(buscas.at(-1)).toBe("?q=obra+com+imprevisto+no+solo&modo=densa&modelo=bge-m3&ano_de=2019");
+});
+
+test("sem o bge-m3 na volta, não há comparação nova, e a que já foi feita fica", async ({ page }) => {
+  await interceptar(page);
+  await abrir(page, "/");
+  await buscar(page);
+  const semPadrao = MODELOS.map((m) => ({ ...m, disponivel: m.slug === "e5-base" }));
+  const aviso = page.getByText(/^A comparação guiada parte da Densa com bge-m3/);
+  const comparar = botao(page, "Comparar com Lexical");
+  const irEVoltar = async (modelos: typeof MODELOS) => {
+    await menu(page, "Pergunta").click();
+    await naPergunta(page);
+    await expect(page.getByLabel("Área").locator("option")).toHaveCount(3);
+    await page.route(`${API}/modelos`, (rota) => json(rota, modelos));
+    await menu(page, "Busca").click();
+    await naBusca(page);
+    await expect(page.getByLabel("Modelo").locator("option")).toHaveCount(3);
+  };
+  await irEVoltar(semPadrao);
+  await expect(aviso).toBeVisible();
+  await expect(comparar).toHaveCount(0);
+  await expect(page.getByRole("listitem")).toHaveCount(2);
+
+  await irEVoltar(MODELOS);
+  await expect(aviso).toHaveCount(0);
+  await comparar.click();
+  await expect(titulos(page, "Lexical")).toHaveCount(2);
+  await irEVoltar(semPadrao);
+  await expect(aviso).toBeVisible();
+  await expect(titulos(page, "Lexical")).toHaveCount(2);
+});
+
+test("buscar sem nenhum modelo não estraga a dica quando os modelos voltam", async ({ page }) => {
+  await interceptar(page);
+  await abrir(page, "/", { modelos: [] });
+  await page.getByLabel("Modo").selectOption("lexical");
+  await buscar(page);
+  await menu(page, "Pergunta").click();
+  await naPergunta(page);
+  await page.route(`${API}/modelos`, (rota) => json(rota, MODELOS));
+  await menu(page, "Busca").click();
+  await naBusca(page);
+  await page.getByLabel("Modo").selectOption("densa");
+  await expect(page.getByLabel("Modelo").locator("option")).toHaveCount(3);
+  await expect(page.getByLabel("Modelo")).toHaveValue("bge-m3");
+  await expect(page.getByText("não está disponível agora")).toHaveCount(0);
 });
