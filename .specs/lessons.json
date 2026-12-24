@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 36,
+  "next_id": 38,
   "lessons": [
     {
       "id": "L-001",
@@ -637,6 +637,42 @@
       ],
       "created": "2026-12-24T19:28:08Z",
       "last_seen": "2026-12-24T19:28:08Z"
+    },
+    {
+      "id": "L-036",
+      "key": "surviving_mutant::keep a used control mounted and disabled instead of moving the focus from code when its action finishes and test that focus and scroll stay put",
+      "text": "Keep a used control mounted and disabled instead of moving the focus from code when its action finishes, and test that focus and scroll stay put.",
+      "signal": "surviving_mutant",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "05-opcionais"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation-rf16.md Rodada 2, M16 e gap 1; web/components/AvisoMetadados.tsx (web)"
+      ],
+      "created": "2026-12-24T19:59:38Z",
+      "last_seen": "2026-12-24T19:59:38Z"
+    },
+    {
+      "id": "L-037",
+      "key": "surviving_mutant::test optional text filters with only spaces not only empty",
+      "text": "Test optional text filters with only spaces, not only empty.",
+      "signal": "surviving_mutant",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "05-opcionais"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation-rf16.md M01; RF16 AC 8; web/lib/filtros.ts (web)"
+      ],
+      "created": "2026-12-24T19:59:38Z",
+      "last_seen": "2026-12-24T19:59:38Z"
     }
   ]
 }
