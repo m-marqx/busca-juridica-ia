@@ -5,7 +5,9 @@ import { AvisoMetadados } from "@/components/AvisoMetadados";
 import { Avisos } from "@/components/Avisos";
 import { Campo } from "@/components/Campo";
 import { CamposFiltros } from "@/components/CamposFiltros";
+import { Comparacao } from "@/components/Comparacao";
 import { ListaResultados } from "@/components/ListaResultados";
+import { PorQueBgeM3 } from "@/components/PorQueBgeM3";
 import { ResumoExecucao } from "@/components/ResumoExecucao";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -33,6 +35,8 @@ const MODELO_PADRAO: Modelo = {
   exige_chave: false,
   disponivel: true,
 };
+// Da demonstração do README, com acórdãos fictícios.
+const EXEMPLO = "obra com imprevisto no solo";
 const DICAS_MODO = {
   densa: "Compara o significado do texto.",
   lexical: "Compara as palavras do texto.",
@@ -86,6 +90,9 @@ export default function PaginaBusca() {
 
   const { buscando, erro } = situacao;
   const concluida = buscando || erro ? undefined : execucao;
+  const pendente = concluida !== undefined && mudou(rascunho, concluida.enviado);
+  const comparavel =
+    concluida?.resposta.modo === "densa" && concluida.resposta.modelo === MODELO_PADRAO.slug;
   const erros = erro?.campos ?? {};
 
   return (
@@ -108,6 +115,14 @@ export default function PaginaBusca() {
               />
             )}
           </Campo>
+          <Button
+            type="button"
+            variant="outline"
+            className="-mt-4 justify-self-start"
+            onClick={() => editar({ q: EXEMPLO })}
+          >
+            Usar exemplo: {EXEMPLO}
+          </Button>
           <AvisoMetadados metadados={metadados} />
           <FieldSet>
             <FieldLegend>Tipo de busca</FieldLegend>
@@ -197,16 +212,31 @@ export default function PaginaBusca() {
           <p ref={estado} role="status" className={buscando ? "estado buscando" : "estado"}>
             {textoDoEstado(situacao, concluida)}
           </p>
+          <PorQueBgeM3 />
+          {!disponiveis.includes(MODELO_PADRAO.slug) && (
+            <p className="nota">
+              A comparação guiada parte da Densa com bge-m3, e a API informa que esse modelo não está
+              disponível: falta a carga dele nesta instalação. A busca manual continua funcionando.
+            </p>
+          )}
           {concluida && (
             <>
               <ResumoExecucao
                 titulo="Busca executada"
                 itens={descreverBusca(concluida)}
-                pendente={mudou(rascunho, concluida.enviado)}
+                pendente={pendente}
               >
                 <p className="nota">{explicarScore(concluida.resposta)}</p>
               </ResumoExecucao>
-              <ListaResultados resultados={concluida.resposta.resultados} />
+              {comparavel ? (
+                <Comparacao
+                  execucao={concluida}
+                  pendente={pendente}
+                  aoComparar={(lexical) => setExecucao({ ...concluida, lexical })}
+                />
+              ) : (
+                <ListaResultados resultados={concluida.resposta.resultados} />
+              )}
             </>
           )}
         </section>

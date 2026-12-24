@@ -391,10 +391,10 @@ Executar na ordem indicada. T13 e T14 resolvem o primeiro minuto. T15 reutiliza 
 **Reuses**: `buscar`, `ResumoExecucao`, `ListaResultados`, o exemplo e as medições do README.
 
 **Done when**:
-- [ ] Criar o teste “primeiro minuto”. Com o exemplo editável, esperar zero buscas até o envio, um GET denso e um GET lexical após comparar. Conferir igualdade de consulta, filtros com espaços e limite efetivo, omissão de modelo e rerank na lexical e zero POST.
-- [ ] Usar dois acórdãos em ordem inversa e tempos diferentes. Conferir ordem, títulos, tempos de cada método e acesso à justificativa com fonte, escala e grupos. Validar o destino do link sem exigir rede externa.
-- [ ] Testar lexical vazia, falha 503, repetir só a lexical, clique duplo, fechar durante a espera e nova busca com filtros diferentes antes do retorno. Nunca misturar listas. Com bge-m3 indisponível, manter a busca manual sem apresentar outro modelo como bge-m3.
-- [ ] Gate UI aprovado com os novos cenários no mesmo commit.
+- [x] Criar o teste “primeiro minuto”. Com o exemplo editável, esperar zero buscas até o envio, um GET denso e um GET lexical após comparar. Conferir igualdade de consulta, filtros com espaços e limite efetivo, omissão de modelo e rerank na lexical e zero POST.
+- [x] Usar dois acórdãos em ordem inversa e tempos diferentes. Conferir ordem, títulos, tempos de cada método e acesso à justificativa com fonte, escala e grupos. Validar o destino do link sem exigir rede externa.
+- [x] Testar lexical vazia, falha 503, repetir só a lexical, clique duplo, fechar durante a espera e nova busca com filtros diferentes antes do retorno. Nunca misturar listas. Com bge-m3 indisponível, manter a busca manual sem apresentar outro modelo como bge-m3.
+- [x] Gate UI aprovado com os novos cenários no mesmo commit.
 
 **Tests**: e2e · **Gate**: UI
 **Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 90 testes aprovados por navegador, sem regressão na contagem da tarefa anterior.

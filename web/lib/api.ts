@@ -1,7 +1,7 @@
 // `||`: um argumento de build ausente chega como texto vazio.
 const URL_API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-const RESPOSTA_INESPERADA = "A API deu uma resposta que esta página não reconhece.";
+export const RESPOSTA_INESPERADA = "A API deu uma resposta que esta página não reconhece.";
 
 export type Acordao = {
   numacordao: string | null;
