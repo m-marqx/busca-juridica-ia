@@ -5,6 +5,7 @@ import { Avisos } from "@/components/Avisos";
 import { Campo } from "@/components/Campo";
 import { CamposFiltros } from "@/components/CamposFiltros";
 import { ListaResultados } from "@/components/ListaResultados";
+import { Button } from "@/components/ui/button";
 import { buscar, type Erro, type Modelo, obterModelos, type RespostaBusca } from "@/lib/api";
 import { filtrosPreenchidos } from "@/lib/filtros";
 
@@ -147,7 +148,9 @@ export default function PaginaBusca() {
             </div>
           </fieldset>
           <CamposFiltros erros={erros} />
-          <button type="submit">Buscar</button>
+          <Button type="submit" size="lg" className="justify-self-start">
+            Buscar
+          </Button>
         </form>
 
         <section aria-labelledby="titulo-resultados">

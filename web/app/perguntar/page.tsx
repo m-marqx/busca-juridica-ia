@@ -5,6 +5,7 @@ import { Avisos } from "@/components/Avisos";
 import { Campo } from "@/components/Campo";
 import { CamposFiltros } from "@/components/CamposFiltros";
 import { documentosCitados, Resposta } from "@/components/Resposta";
+import { Button } from "@/components/ui/button";
 import { type Erro, perguntar, type RespostaPergunta } from "@/lib/api";
 import { filtrosPreenchidos } from "@/lib/filtros";
 
@@ -61,7 +62,9 @@ export default function PaginaPergunta() {
             {(atributos) => <textarea {...atributos} rows={3} required />}
           </Campo>
           <CamposFiltros erros={erros} />
-          <button type="submit">Perguntar</button>
+          <Button type="submit" size="lg" className="justify-self-start">
+            Perguntar
+          </Button>
         </form>
 
         <section aria-labelledby="titulo-resposta">

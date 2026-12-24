@@ -542,6 +542,53 @@ test.describe("erros", () => {
 });
 
 test.describe("acessibilidade", () => {
+  for (const width of [375, 1280]) {
+    test(`tema e envio por teclado nas duas páginas a ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const caminhos: string[] = [];
+      page.on("request", (pedido) => caminhos.push(new URL(pedido.url()).pathname));
+      await page.route(`${API}/buscar?*`, com({
+        consulta: "orçamentos", modo: "densa", modelo: "bge-m3", rerank: false,
+        k: 10, latencia_ms: 12, resultados: [],
+      }));
+      await interceptar(page, com(RESPOSTA));
+      await abrir(page, "/");
+
+      const atual = page.getByRole("navigation").locator("[aria-current=page]");
+      async function enviarPorTeclado(nome: string) {
+        const botao = page.getByRole("button", { name: nome, exact: true });
+        await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+        await expect(atual).toHaveCSS("border-bottom-color", "rgb(247, 195, 208)");
+        await expect(botao).toHaveAttribute("type", "submit");
+        await expect(botao).toHaveAttribute("data-slot", "button");
+        await expect(botao).toHaveCSS("background-color", "rgb(42, 61, 181)");
+        await expect(botao).toHaveCSS("color", "rgb(255, 255, 255)");
+        await page.getByLabel("Ano final").focus();
+        await tab(page, botao);
+        await expect(botao).toHaveCSS("outline-color", "rgb(42, 61, 181)");
+        await expect(botao).toHaveCSS("outline-width", "3px");
+        await page.keyboard.press("Enter");
+      }
+
+      await expect(atual).toHaveText("Busca");
+      await expect(page).toHaveTitle("Busca de acórdãos");
+      await tab(page, atual);
+      await expect(atual).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+      await page.getByLabel("Consulta").fill("orçamentos");
+      await enviarPorTeclado("Buscar");
+      await expect(estado(page)).toContainText("Nenhum acórdão");
+
+      await page.getByRole("link", { name: "Pergunta" }).press("Enter");
+      await expect(atual).toHaveText("Pergunta");
+      await expect(page).toHaveTitle("Pergunta sobre acórdãos");
+      await page.getByLabel("Pergunta").fill(PERGUNTA);
+      await enviarPorTeclado("Perguntar");
+      await expect(texto(page)).toBeVisible();
+      expect(caminhos).toEqual(expect.arrayContaining(["/buscar", "/perguntar"]));
+      expect(caminhos.filter((caminho) => /^\/docs(?:\/|$)/.test(caminho))).toEqual([]);
+    });
+  }
+
   test("a navegação marca a página atual e troca o título", async ({ page }) => {
     const navegacao = page.getByRole("navigation", { name: "Páginas" });
     const atual = navegacao.locator("[aria-current=page]");

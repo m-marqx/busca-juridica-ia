@@ -304,10 +304,10 @@ Executar na ordem indicada. T13 e T14 resolvem o primeiro minuto. T15 reutiliza 
 **Reuses**: App Router, alias `@/*`, layout, scripts npm e Playwright existentes.
 
 **Done when**:
-- [ ] Registrar a base e os componentes do CLI. Verificar alias, tema azul e rosa, contraste AA e ausência de processamento CSS duplicado. A instalação e o lockfile ficam em `web/`.
-- [ ] Em `web/`, verificar com `npx shadcn@latest info --json` que o CLI reconhece o App Router, TypeScript, Tailwind e o componente `button`. Com `npm ci` e `npm run build`, as duas rotas continuam estáticas e o servidor standalone inicia.
-- [ ] Conferir o tema compartilhado nos dois botões `Button` com `type="submit"`, a 375 e 1280 px. Testar envio por teclado, foco visível, idioma, título e `aria-current="page"` ao trocar de rota. Registrar as requisições e verificar que nenhuma usa `/docs`, inclusive na origem da página.
-- [ ] Gate UI aprovado.
+- [x] Registrar a base e os componentes do CLI. Verificar alias, tema azul e rosa, contraste AA e ausência de processamento CSS duplicado. A instalação e o lockfile ficam em `web/`.
+- [x] Em `web/`, verificar com `npx shadcn@latest info --json` que o CLI reconhece o App Router, TypeScript, Tailwind e o componente `button`. Com `npm ci` e `npm run build`, as duas rotas continuam estáticas e o servidor standalone inicia.
+- [x] Conferir o tema compartilhado nos dois botões `Button` com `type="submit"`, a 375 e 1280 px. Testar envio por teclado, foco visível, idioma, título e `aria-current="page"` ao trocar de rota. Registrar as requisições e verificar que nenhuma usa `/docs`, inclusive na origem da página.
+- [x] Gate UI aprovado.
 
 **Tests**: e2e · **Gate**: UI
 **Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 88 testes aprovados por navegador e duas rotas estáticas.
