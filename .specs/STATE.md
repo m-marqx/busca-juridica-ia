@@ -157,6 +157,38 @@
 - **Date**: 2026-12-23
 - **Status**: active
 
+### AD-019
+- **Decision**: `web/demo/juristcu.json` entra no git com texto do JurisTCU, notas do gabarito e respostas do RAG. É a única exceção ao AD-007. `scripts/checar_artefatos.py` libera só esse caminho exato na busca por texto do corpus e exige nele a licença `CC BY 4.0` em `metadados.atribuicao`; chave de API continua barrada. O arquivo sai de `exportar-demo` em `data/resultados/`, já conferido com `results/`, e a cópia para `web/demo/` é manual, como toda publicação.
+- **Reason**: Pedido do usuário (2026-12-24): uma demonstração pública, sem backend, que a Vercel constrói a partir do repositório. A CC BY 4.0 permite redistribuir com atribuição e indicação das mudanças.
+- **Trade-off**: Cada regeneração soma o arquivo inteiro ao histórico do git. As 60 respostas publicadas passam a ser públicas, com os erros que a revisão manual achou (7 de 30 não são totalmente fiéis). As notas da revisão manual continuam fora do git.
+- **Scope**: feature 06-demo-estatica
+- **Date**: 2026-12-24
+- **Status**: active
+
+### AD-020
+- **Decision**: O excerto exportado para a demonstração tem no máximo as 300 primeiras palavras (`fatiamento.PALAVRAS_EXCERTO`), e a página avisa quando houve corte.
+- **Reason**: É o mesmo corte que o LLM recebeu, então a pessoa lê o que sustentou a resposta. Nos 1.651 documentos julgados, o corte reduz os textos de 8,8 MB para 3,8 MB.
+- **Trade-off**: A busca usa o excerto inteiro: o trecho que aproximou um acórdão da consulta pode não estar à vista.
+- **Scope**: feature 06-demo-estatica
+- **Date**: 2026-12-24
+- **Status**: active
+
+### AD-021
+- **Decision**: As consultas sugeridas saem de uma regra do exportador. Em cada grupo, entram a vitória e a derrota medianas da densa sobre o BM25, pela diferença de nDCG@10. Entre `n` consultas em ordem crescente de diferença e de id, vale a de índice `(n - 1) // 2`. São 6. Nas perguntas, entram as duas sugeridas do G3 e a primeira fora do domínio que terminou em recusa.
+- **Reason**: O usuário pediu uma regra fixa, com uma vitória, uma derrota e os três grupos. O caso mediano mostra o comportamento comum; o extremo pode ser uma consulta que o HNSW perdeu inteira (AD-015).
+- **Trade-off**: Três vitórias e três derrotas sugerem um empate que não existe, então a página mostra ao lado a contagem nas 150 consultas. Uma reconstrução do índice pode trocar as sugeridas.
+- **Scope**: feature 06-demo-estatica
+- **Date**: 2026-12-24
+- **Status**: active
+
+### AD-022
+- **Decision**: A demonstração é outro build do mesmo `web/`, escolhido por `NEXT_PUBLIC_MODO=demo`: `output: "export"` e só as rotas `*.demo.tsx`, por `pageExtensions`. Sem a variável, o build continua `standalone`, com as rotas de antes. A Vercel publica `web/out` como arquivos estáticos, sem o preset do Next.js.
+- **Reason**: O modo ao vivo não pode mudar. Separar por extensão deixa o código de um modo fora do pacote do outro, e a Vercel serve os mesmos arquivos que os testes abrem.
+- **Trade-off**: Os dois builds usam `web/.next` e não podem rodar ao mesmo tempo na mesma pasta. As páginas da demonstração são arquivos próprios: uma mudança de layout pode precisar ser feita nos dois modos.
+- **Scope**: feature 06-demo-estatica
+- **Date**: 2026-12-24
+- **Status**: active
+
 ## Handoff
 
 - **Feature**: [05-opcionais](features/05-opcionais/spec.md), migração do RF16 para shadcn/ui e experiência do avaliador (AD-017 e AD-018).
