@@ -370,10 +370,10 @@ Executar na ordem indicada. T13 e T14 resolvem o primeiro minuto. T15 reutiliza 
 **Reuses**: `buscar`, `filtrosPreenchidos`, `RespostaBusca`, `AbortController` e a região de estado.
 
 **Done when**:
-- [ ] Validar modo, modelo anulável, rerank e k retornados. Exibir parâmetros e tempo da execução, inclusive com zero resultados. Conferir os quatro tipos de score e a formatação local.
-- [ ] Executar Densa, mudar para Lexical sem reenviar e verificar que o resumo continua Densa com aviso. Reverter e conferir que o aviso some. Repetir alterando área durante a espera e recebendo respostas fora de ordem.
-- [ ] Simular metadados de execução incompatíveis. Mostrar erro legível sem inventar método ou associar o resultado ao rascunho.
-- [ ] Gate UI aprovado com os novos cenários no mesmo commit.
+- [x] Validar modo, modelo anulável, rerank e k retornados. Exibir parâmetros e tempo da execução, inclusive com zero resultados. Conferir os quatro tipos de score e a formatação local.
+- [x] Executar Densa, mudar para Lexical sem reenviar e verificar que o resumo continua Densa com aviso. Reverter e conferir que o aviso some. Repetir alterando área durante a espera e recebendo respostas fora de ordem.
+- [x] Simular metadados de execução incompatíveis. Mostrar erro legível sem inventar método ou associar o resultado ao rascunho.
+- [x] Gate UI aprovado com os novos cenários no mesmo commit.
 
 **Tests**: e2e · **Gate**: UI
 **Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 89 testes aprovados por navegador, sem regressão na contagem da tarefa anterior.

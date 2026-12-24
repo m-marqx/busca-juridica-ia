@@ -10,6 +10,8 @@ import {
   FILTROS,
   json,
   MODELOS,
+  pares,
+  respostaAo,
   tab,
   test,
 } from "./api";
@@ -181,6 +183,159 @@ test.describe("resultados", () => {
       await page.keyboard.press("Enter");
     });
   });
+});
+
+test.describe("execução", () => {
+  const resumo = (page: Page) => page.getByRole("region", { name: "Busca executada" });
+  const pendencia = (page: Page) => resumo(page).getByText("Alterações ainda não aplicadas");
+
+  for (const [modo, rerank, nome, explicacao] of [
+    ["densa", false, "Densa", "similaridade de cosseno do melhor trecho recuperado de cada"],
+    ["lexical", false, "Lexical", "relevância textual calculada por ts_rank_cd"],
+    ["hibrida", false, "Híbrida", "fusão das posições nas listas lexical e densa (RRF)"],
+    ["hibrida", true, "Híbrida", "pontuação do cross-encoder, que substitui a da fusão e pode ser"],
+  ] as const) {
+    test(`resumo e score: ${nome}${rerank ? " com rerank" : ""}`, async ({ page }) => {
+      await interceptarBusca(page, (rota) => json(rota, respostaAo(rota, RESULTADOS, 1087.4)));
+      await abrir(page, "/");
+      await page.getByLabel("Modo").selectOption(modo);
+      if (rerank) await page.getByLabel("Reordenar com rerank").check();
+      await page.getByLabel("Área").selectOption("Licitação");
+      await page.getByLabel("Ano final").fill("2024");
+      await enviar(page);
+      await expect(resumo(page)).toContainText(`Score: ${explicacao}`);
+      expect(await pares(resumo(page).locator("dl"))).toEqual([
+        ["Consulta", "geradores"],
+        ["Modo", nome],
+        ...(modo === "lexical" ? [] : [["Modelo", "bge-m3"]]),
+        ["Rerank", rerank ? "Sim" : "Não"],
+        ["Filtros", "Área: Licitação · Ano final: 2024"],
+        ["Resultados", "3 (limite de 10)"],
+        ["Tempo da busca", "1.087 ms"],
+      ]);
+      await expect(page.getByRole("listitem").first()).toContainText("Score0,7124");
+      await expect(pendencia(page)).toHaveCount(0);
+    });
+  }
+
+  test("lista vazia também mostra o que foi executado", async ({ page }) => {
+    await interceptarBusca(page, (rota) => json(rota, respostaAo(rota, [], 12)));
+    await abrir(page, "/");
+    await enviar(page);
+    await expect(resumo(page)).toBeVisible();
+    expect(await pares(resumo(page).locator("dl"))).toEqual([
+      ["Consulta", "geradores"],
+      ["Modo", "Densa"],
+      ["Modelo", "bge-m3"],
+      ["Rerank", "Não"],
+      ["Filtros", "Nenhum"],
+      ["Resultados", "0 (limite de 10)"],
+      ["Tempo da busca", "12 ms"],
+    ]);
+  });
+
+  test("mudar os campos sem enviar não muda o resumo; desfazer tira o aviso", async ({ page }) => {
+    await interceptarBusca(page, (rota) => json(rota, respostaAo(rota, RESULTADOS)));
+    const filtros = { ...FILTROS, areas: ["Obra pública", "Obra  pública "] };
+    await abrir(page, "/", { filtros });
+    await page.getByLabel("Área").selectOption({ index: 1 });
+    await enviar(page);
+    await expect(resumo(page)).toContainText("ModoDensa");
+
+    const modo = page.getByLabel("Modo");
+    await modo.selectOption("lexical");
+    await expect(pendencia(page)).toBeVisible();
+    await expect(resumo(page)).toContainText("ModoDensa");
+    await expect(resumo(page)).toContainText("similaridade de cosseno");
+    await expect(page.getByRole("listitem")).toHaveCount(3);
+    await modo.selectOption("densa");
+    await expect(pendencia(page)).toHaveCount(0);
+
+    // Cada parâmetro efetivo conta, até a diferença de espaços entre duas áreas.
+    const mudancas: [string, () => Promise<unknown>, () => Promise<unknown>][] = [
+      [
+        "consulta",
+        () => page.getByLabel("Consulta").fill("outra"),
+        () => page.getByLabel("Consulta").fill("geradores"),
+      ],
+      [
+        "modelo",
+        () => page.getByLabel("Modelo").selectOption("e5-base"),
+        () => page.getByLabel("Modelo").selectOption("bge-m3"),
+      ],
+      [
+        "área",
+        () => page.getByLabel("Área").selectOption({ index: 2 }),
+        () => page.getByLabel("Área").selectOption({ index: 1 }),
+      ],
+      [
+        "ano",
+        () => page.getByLabel("Ano inicial").fill("2019"),
+        () => page.getByLabel("Ano inicial").fill(""),
+      ],
+    ];
+    for (const [nome, mudar, desfazer] of mudancas) {
+      await mudar();
+      await expect(pendencia(page), nome).toBeVisible();
+      await desfazer();
+      await expect(pendencia(page), nome).toHaveCount(0);
+    }
+
+    await modo.selectOption("hibrida");
+    await page.getByLabel("Reordenar com rerank").check();
+    await enviar(page);
+    await expect(resumo(page)).toContainText("RerankSim");
+    await expect(resumo(page)).toContainText("cross-encoder");
+    await page.getByLabel("Reordenar com rerank").uncheck();
+    await expect(pendencia(page)).toBeVisible();
+  });
+
+  test("editar durante a espera e respostas fora de ordem não trocam a origem da lista", async ({
+    page,
+  }) => {
+    const presas: Route[] = [];
+    await interceptarBusca(page, (rota) => presas.push(rota));
+    await abrir(page, "/");
+    await page.getByLabel("Área").selectOption("Contrato Administrativo");
+    await enviar(page, "primeira");
+    await expect.poll(() => presas.length).toBe(1);
+    await page.getByLabel("Área").selectOption("Licitação");
+    await enviar(page, "segunda");
+    await expect.poll(() => presas.length).toBe(2);
+    await page.getByLabel("Área").selectOption("");
+
+    await json(presas[1], respostaAo(presas[1], [RESULTADOS[0]]));
+    await expect(resumo(page)).toContainText("Consultasegunda");
+    await expect(resumo(page)).toContainText("Área: Licitação");
+    await expect(pendencia(page)).toBeVisible();
+    // A primeira já foi cancelada: a resposta dela pode nem ser aceita pelo navegador.
+    await json(presas[0], respostaAo(presas[0], RESULTADOS)).catch(() => {});
+    await expect(page.getByRole("listitem")).toHaveCount(1);
+    await expect(resumo(page)).toContainText("Consultasegunda");
+
+    await page.getByLabel("Área").selectOption("Licitação");
+    await expect(pendencia(page)).toHaveCount(0);
+  });
+
+  const incompativeis: [string, Record<string, unknown>][] = [
+    ["modo desconhecido", { modo: "semântica" }],
+    ["densa sem modelo", { modelo: null }],
+    ["lexical com modelo", { modo: "lexical" }],
+    ["rerank em texto", { modo: "hibrida", rerank: "true" }],
+    ["rerank fora da híbrida", { rerank: true }],
+    ["k ausente", { k: undefined }],
+    ["k fracionário", { k: 9.5 }],
+  ];
+  for (const [nome, metadados] of incompativeis) {
+    test(`metadados incompatíveis (${nome}): erro, sem resumo nem lista`, async ({ page }) => {
+      await interceptarBusca(page, (rota) => json(rota, { ...RESPOSTA, ...metadados }));
+      await abrir(page, "/");
+      await enviar(page);
+      await expect(alertas(page)).toHaveText([INESPERADA]);
+      await expect(resumo(page)).toHaveCount(0);
+      await expect(page.getByRole("listitem")).toHaveCount(0);
+    });
+  }
 });
 
 test.describe("parâmetros", () => {

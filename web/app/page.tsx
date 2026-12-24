@@ -6,30 +6,43 @@ import { Avisos } from "@/components/Avisos";
 import { Campo } from "@/components/Campo";
 import { CamposFiltros } from "@/components/CamposFiltros";
 import { ListaResultados } from "@/components/ListaResultados";
+import { ResumoExecucao } from "@/components/ResumoExecucao";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { buscar, type Erro, type Modelo, type RespostaBusca } from "@/lib/api";
-import { filtrosPreenchidos } from "@/lib/filtros";
+import { buscar, type Erro, type Modelo } from "@/lib/api";
+import {
+  contarAcordaos,
+  emMs,
+  type ExecucaoBusca,
+  explicarScore,
+  mudou,
+  NOMES_MODO,
+  parametrosDaBusca,
+  RASCUNHO_INICIAL,
+  type RascunhoBusca,
+} from "@/lib/execucao";
+import { descreverFiltros } from "@/lib/filtros";
 import { focarErro } from "@/lib/foco";
 import { useMetadados } from "@/lib/metadados";
 
-const MODELO_PADRAO: Modelo = { slug: "bge-m3", exige_chave: false, disponivel: true };
+const MODELO_PADRAO: Modelo = {
+  slug: RASCUNHO_INICIAL.modelo,
+  exige_chave: false,
+  disponivel: true,
+};
 const DICAS_MODO = {
   densa: "Compara o significado do texto.",
   lexical: "Compara as palavras do texto.",
   hibrida: "Junta a busca lexical e a densa.",
 };
-type Modo = keyof typeof DICAS_MODO;
-
-type Situacao = { buscando?: "simples" | "rerank"; resposta?: RespostaBusca; erro?: Erro };
+type Situacao = { buscando?: "simples" | "rerank"; erro?: Erro };
 
 export default function PaginaBusca() {
-  const [modo, setModo] = useState<Modo>("densa");
-  const [rerank, setRerank] = useState(false);
-  const [modeloEscolhido, setModeloEscolhido] = useState(MODELO_PADRAO.slug);
+  const [campos, setCampos] = useState(RASCUNHO_INICIAL);
+  const [execucao, setExecucao] = useState<ExecucaoBusca>();
   const metadados = useMetadados({ comModelos: true });
   const [situacao, setSituacao] = useState<Situacao>({});
   const formulario = useRef<HTMLFormElement>(null);
@@ -40,9 +53,13 @@ export default function PaginaBusca() {
   const modelos = metadados.modelos ?? [MODELO_PADRAO];
   const disponiveis = modelos.filter((m) => m.disponivel).map((m) => m.slug);
   const modelo =
-    [modeloEscolhido, MODELO_PADRAO.slug].find((slug) => disponiveis.includes(slug)) ??
+    [campos.modelo, MODELO_PADRAO.slug].find((slug) => disponiveis.includes(slug)) ??
     disponiveis[0] ??
     "";
+  const rascunho = { ...campos, modelo };
+  const { modo, rerank } = rascunho;
+  const editar = (mudanca: Partial<RascunhoBusca>) =>
+    setCampos((atual) => ({ ...atual, ...mudanca }));
 
   useEffect(() => {
     focarErro(formulario.current);
@@ -50,28 +67,25 @@ export default function PaginaBusca() {
 
   async function enviar(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    // Campo desabilitado fica fora do FormData: a lexical vai sem modelo, e só a híbrida, com rerank.
-    const dados = new FormData(evento.currentTarget);
-    const parametros = new URLSearchParams({ q: String(dados.get("q")), modo });
-    if (dados.get("modelo")) parametros.set("modelo", String(dados.get("modelo")));
-    for (const [nome, valor] of filtrosPreenchidos(dados)) parametros.set(nome, valor);
-    if (dados.has("rerank")) parametros.set("rerank", "true");
-
     emCurso.current?.abort();
     const busca = new AbortController();
     emCurso.current = busca;
-    setSituacao({ buscando: dados.has("rerank") ? "rerank" : "simples" });
+    setSituacao({ buscando: rerank ? "rerank" : "simples" });
     // No celular ele fica abaixo da tela. No próximo quadro: logo depois de uma edição, o Firefox rola
     // de volta ao campo e desfaria uma rolagem feita agora. Se um 422 chegar antes, fica o campo com erro.
     requestAnimationFrame(() => {
       if (!formulario.current?.querySelector("[aria-invalid]"))
         estado.current?.scrollIntoView({ block: "nearest" });
     });
-    const { dados: resposta, erro } = await buscar(parametros, busca.signal);
-    if (!busca.signal.aborted) setSituacao({ resposta, erro });
+    // `rascunho` é o deste envio: uma edição durante a espera cria outro.
+    const { dados: resposta, erro } = await buscar(parametrosDaBusca(rascunho), busca.signal);
+    if (busca.signal.aborted) return;
+    setSituacao({ erro });
+    if (resposta) setExecucao({ enviado: rascunho, resposta });
   }
 
-  const { buscando, resposta, erro } = situacao;
+  const { buscando, erro } = situacao;
+  const concluida = buscando || erro ? undefined : execucao;
   const erros = erro?.campos ?? {};
 
   return (
@@ -83,7 +97,16 @@ export default function PaginaBusca() {
       <main>
         <form ref={formulario} onSubmit={enviar} autoComplete="off">
           <Campo nome="q" rotulo="Consulta" erros={erros}>
-            {(atributos) => <Input {...atributos} type="search" required className="h-13 text-lg" />}
+            {(atributos) => (
+              <Input
+                {...atributos}
+                type="search"
+                value={rascunho.q}
+                onChange={(e) => editar({ q: e.target.value })}
+                required
+                className="h-13 text-lg"
+              />
+            )}
           </Campo>
           <AvisoMetadados metadados={metadados} />
           <FieldSet>
@@ -96,8 +119,8 @@ export default function PaginaBusca() {
                     className="w-full"
                     value={modo}
                     onChange={(e) => {
-                      setModo(e.target.value as Modo);
-                      if (e.target.value !== "hibrida") setRerank(false);
+                      const novo = e.target.value as RascunhoBusca["modo"];
+                      editar({ modo: novo, rerank: novo === "hibrida" && rerank });
                     }}
                   >
                     <NativeSelectOption value="densa">Densa</NativeSelectOption>
@@ -118,7 +141,7 @@ export default function PaginaBusca() {
                     {...atributos}
                     className="w-full"
                     value={modelo}
-                    onChange={(e) => setModeloEscolhido(e.target.value)}
+                    onChange={(e) => editar({ modelo: e.target.value })}
                   >
                     {!modelo && (
                       <NativeSelectOption value="">Nenhum modelo disponível</NativeSelectOption>
@@ -151,13 +174,18 @@ export default function PaginaBusca() {
                     nativeButton
                     render={<button />}
                     checked={rerank}
-                    onCheckedChange={setRerank}
+                    onCheckedChange={(marcado) => editar({ rerank: marcado })}
                   />
                 )}
               </Campo>
             </FieldGroup>
           </FieldSet>
-          <CamposFiltros filtros={metadados.filtros} erros={erros} />
+          <CamposFiltros
+            filtros={metadados.filtros}
+            valores={rascunho}
+            aoMudar={editar}
+            erros={erros}
+          />
           <Button type="submit" size="lg" className="justify-self-start">
             Buscar
           </Button>
@@ -167,23 +195,46 @@ export default function PaginaBusca() {
           <h2 id="titulo-resultados">Resultados</h2>
           <Avisos avisos={erro?.avisos ?? []} />
           <p ref={estado} role="status" className={buscando ? "estado buscando" : "estado"}>
-            {textoDoEstado(situacao)}
+            {textoDoEstado(situacao, concluida)}
           </p>
-          {resposta && <ListaResultados resultados={resposta.resultados} />}
+          {concluida && (
+            <>
+              <ResumoExecucao
+                titulo="Busca executada"
+                itens={descreverBusca(concluida)}
+                pendente={mudou(rascunho, concluida.enviado)}
+              >
+                <p className="nota">{explicarScore(concluida.resposta)}</p>
+              </ResumoExecucao>
+              <ListaResultados resultados={concluida.resposta.resultados} />
+            </>
+          )}
         </section>
       </main>
     </>
   );
 }
 
-function textoDoEstado({ buscando, resposta, erro }: Situacao): string {
+function descreverBusca({ enviado, resposta }: ExecucaoBusca): [string, string][] {
+  const { consulta, modo, modelo, rerank, k, latencia_ms, resultados } = resposta;
+  return [
+    ["Consulta", consulta],
+    ["Modo", NOMES_MODO[modo]],
+    ...(modelo ? [["Modelo", modelo] as [string, string]] : []),
+    ["Rerank", rerank ? "Sim" : "Não"],
+    ["Filtros", descreverFiltros(enviado)],
+    ["Resultados", `${resultados.length} (limite de ${k})`],
+    ["Tempo da busca", emMs(latencia_ms)],
+  ];
+}
+
+function textoDoEstado({ buscando, erro }: Situacao, concluida?: ExecucaoBusca): string {
   if (buscando === "rerank") return "Buscando e reordenando. Isso leva alguns segundos…";
   if (buscando) return "Buscando…";
   if (erro) return Object.keys(erro.campos).length ? "Corrija o campo marcado e busque de novo." : "";
-  if (!resposta) return "Digite uma consulta para ver os acórdãos mais próximos dela.";
-  const { consulta, latencia_ms, resultados } = resposta;
+  if (!concluida) return "Digite uma consulta para ver os acórdãos mais próximos dela.";
+  const { consulta, latencia_ms, resultados } = concluida.resposta;
   if (!resultados.length)
     return `Nenhum acórdão para “${consulta}”. Mude a consulta ou retire um filtro.`;
-  const total = resultados.length === 1 ? "1 acórdão" : `${resultados.length} acórdãos`;
-  return `${total} para “${consulta}” em ${Math.round(latencia_ms).toLocaleString("pt-BR")} ms`;
+  return `${contarAcordaos(resultados.length)} para “${consulta}” em ${emMs(latencia_ms)}`;
 }
