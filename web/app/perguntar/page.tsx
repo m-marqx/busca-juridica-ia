@@ -6,8 +6,10 @@ import { Campo } from "@/components/Campo";
 import { CamposFiltros } from "@/components/CamposFiltros";
 import { documentosCitados, Resposta } from "@/components/Resposta";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { type Erro, perguntar, type RespostaPergunta } from "@/lib/api";
 import { filtrosPreenchidos } from "@/lib/filtros";
+import { focarErro } from "@/lib/foco";
 
 type Situacao = { esperando?: boolean; resposta?: RespostaPergunta; erro?: Erro };
 
@@ -18,7 +20,7 @@ export default function PaginaPergunta() {
   const emCurso = useRef<AbortController>(null);
 
   useEffect(() => {
-    formulario.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus();
+    focarErro(formulario.current);
   }, [situacao.erro]);
 
   async function enviar(evento: React.FormEvent<HTMLFormElement>) {
@@ -59,7 +61,9 @@ export default function PaginaPergunta() {
             dica="A pergunta e os trechos recuperados vão para um provedor externo de LLM, que pode registrar o conteúdo. Não envie dados pessoais nem sigilosos."
             erros={erros}
           >
-            {(atributos) => <textarea {...atributos} rows={3} required />}
+            {(atributos) => (
+              <Textarea {...atributos} rows={3} required className="field-sizing-fixed resize-y text-lg" />
+            )}
           </Campo>
           <CamposFiltros erros={erros} />
           <Button type="submit" size="lg" className="justify-self-start">

@@ -5,6 +5,7 @@ import {
   API,
   conferirAcessibilidade,
   conferirErroAntesDoQuadro,
+  conferirErroNoCampo,
   expect,
   FILTROS,
   json,
@@ -82,10 +83,7 @@ const estado = (page: Page) => page.getByRole("status");
 const alertas = (page: Page) => page.locator("main").getByRole("alert").locator("p");
 
 async function esperarErroNoCampo(campo: Locator, mensagem: string) {
-  await expect(campo).toHaveAttribute("aria-invalid", "true");
-  await expect(campo).toHaveAccessibleDescription(new RegExp(`${mensagem}$`));
-  await expect(campo).toHaveCSS("border-color", "rgb(163, 18, 47)");
-  await expect(campo.locator("..").getByText(mensagem)).toBeVisible();
+  await conferirErroNoCampo(campo, mensagem);
   await expect(campo).toBeFocused();
 }
 
@@ -397,11 +395,7 @@ test.describe("erros", () => {
       await abrir(page, "/");
       await page.getByLabel("Modo").selectOption("hibrida");
       await enviar(page);
-      // Sem esperarErroNoCampo: o navegador não desenha borda no checkbox nativo do rerank.
-      await expect(page.getByLabel(rotulo)).toHaveAttribute("aria-invalid", "true");
-      await expect(page.getByLabel(rotulo)).toHaveAccessibleDescription(new RegExp(`${msg}$`));
-      await expect(page.getByLabel(rotulo)).toBeFocused();
-      await expect(page.getByText(msg)).toBeVisible();
+      await esperarErroNoCampo(page.getByLabel(rotulo), msg);
       await expect(page.locator("[aria-invalid]")).toHaveCount(1);
       await expect(alertas(page)).toHaveCount(0);
     });
@@ -484,6 +478,82 @@ test.describe("erros", () => {
   });
 });
 
+test.describe("campos do shadcn/ui", () => {
+  test("Espaço marca o rerank, e sair da híbrida limpa, desabilita e omite o controle", async ({
+    page,
+  }) => {
+    const recebidas = await interceptarBusca(page, comResultados);
+    await abrir(page, "/");
+    const modo = page.getByLabel("Modo");
+    const rerank = page.getByLabel("Reordenar com rerank");
+    const valorNoFormulario = () =>
+      page.locator("form").evaluate((f) => new FormData(f as HTMLFormElement).get("rerank"));
+    await modo.selectOption("hibrida");
+    await page.getByLabel("Modelo").focus();
+    await tab(page, rerank);
+    await page.keyboard.press("Space");
+    await expect(rerank).toBeChecked();
+    expect(await valorNoFormulario()).toBe("on");
+    await enviar(page);
+    await expect(page.getByRole("listitem")).toHaveCount(3);
+
+    await modo.selectOption("densa");
+    await expect(rerank).not.toBeChecked();
+    await expect(rerank).toBeDisabled();
+    expect(await valorNoFormulario()).toBeNull();
+    await enviar(page);
+    await expect.poll(() => recebidas).toEqual([
+      "?q=geradores&modo=hibrida&modelo=bge-m3&rerank=true",
+      "?q=geradores&modo=densa&modelo=bge-m3",
+    ]);
+  });
+
+  test("lista de modelos vazia não é falha: sem aviso e sem modelo no envio", async ({ page }) => {
+    const recebidas = await interceptarBusca(page, comResultados);
+    await abrir(page, "/", { modelos: [] });
+    await expect(page.getByLabel("Modelo").locator("option")).toHaveText([
+      "Nenhum modelo disponível",
+    ]);
+    await expect(alertas(page)).toHaveCount(0);
+    await enviar(page);
+    await expect(page.getByRole("listitem")).toHaveCount(3);
+    expect(recebidas).toEqual(["?q=geradores&modo=densa"]);
+  });
+
+  test("422 em seletor e em ano a 375 × 500: foco no primeiro, tudo visível, some no acerto", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 500 });
+    await interceptarBusca(
+      page,
+      comErro(422, [
+        { loc: ["query", "ano_ate"], msg: "ano recusado" },
+        { loc: ["query", "modo"], msg: "modo recusado" },
+      ]),
+    );
+    await abrir(page, "/");
+    await enviar(page);
+    const modo = page.getByLabel("Modo");
+    await esperarErroNoCampo(modo, "modo recusado");
+    await conferirErroNoCampo(page.getByLabel("Ano final"), "ano recusado");
+    await expect(page.locator("[aria-invalid]")).toHaveCount(2);
+    for (const parte of [
+      page.locator("label[for=modo]"),
+      modo,
+      page.getByText("Compara o significado do texto."),
+      page.getByText("modo recusado"),
+    ])
+      await expect(parte).toBeInViewport({ ratio: 1 });
+
+    await interceptarBusca(page, comResultados);
+    await modo.selectOption("lexical");
+    await enviar(page);
+    await expect(page.getByRole("listitem")).toHaveCount(3);
+    await expect(page.locator("[aria-invalid]")).toHaveCount(0);
+    await expect(page.getByText("recusado")).toHaveCount(0);
+  });
+});
+
 test.describe("acessibilidade", () => {
   test("busca completa só com o teclado", async ({ page }) => {
     const recebidas = await interceptarBusca(page, comResultados);
@@ -516,7 +586,12 @@ test.describe("acessibilidade", () => {
 
   test("todo campo tem um label visível", async ({ page }) => {
     await abrir(page, "/");
-    const campos = page.locator("input, select");
+    // O Checkbox tem ainda um input oculto, só para o envio: contam os controles acessíveis.
+    const campos = page
+      .getByRole("searchbox")
+      .or(page.getByRole("combobox"))
+      .or(page.getByRole("checkbox"))
+      .or(page.getByRole("textbox"));
     await expect(campos).toHaveCount(8);
     for (const campo of await campos.all()) {
       const id = await campo.getAttribute("id");

@@ -47,6 +47,20 @@ export async function abrir(
   await expect(page.getByLabel("Área").locator("option")).toHaveCount(filtros.areas.length + 1);
 }
 
+/** A mensagem de erro de um campo, pelo id que o descreve: o HTML em volta do controle pode mudar. */
+const mensagemDe = async (page: Page, campo: Locator) =>
+  page.locator(`[id="${await campo.getAttribute("id")}-erro"]`);
+
+/** Confere o erro no campo: estado, descrição acessível, borda e mensagem visível. */
+export async function conferirErroNoCampo(campo: Locator, mensagem: string) {
+  await expect(campo).toHaveAttribute("aria-invalid", "true");
+  await expect(campo).toHaveAccessibleDescription(new RegExp(`${mensagem}$`));
+  await expect(campo).toHaveCSS("border-color", "rgb(163, 18, 47)");
+  const visivel = await mensagemDe(campo.page(), campo);
+  await expect(visivel).toHaveText(mensagem);
+  await expect(visivel).toBeVisible();
+}
+
 /** Tab até `alvo`, com o foco visível. */
 export async function tab(page: Page, alvo: Locator) {
   // Fora do Linux, o WebKit faz como o Safari sem "Pressionar Tab para destacar cada item": pula os
@@ -57,6 +71,12 @@ export async function tab(page: Page, alvo: Locator) {
   else await page.keyboard.press("Tab");
   await expect(alvo).toBeFocused();
   await expect(alvo).toHaveCSS("outline-style", "solid");
+  await expect(alvo).toHaveCSS("outline-width", "3px");
+  const naNavegacao = await alvo.evaluate((e) => e.closest("nav") !== null);
+  await expect(alvo).toHaveCSS(
+    "outline-color",
+    naNavegacao ? "rgb(255, 255, 255)" : "rgb(42, 61, 181)",
+  );
 }
 
 /** Envia com `enviar`, recebe o 422 antes do próximo quadro e confere que o erro fica na tela. */
@@ -77,7 +97,7 @@ export async function conferirErroAntesDoQuadro(
   await page.evaluate(() => new Promise((ok) => requestAnimationFrame(ok)));
   // Do campo, basta uma parte: ao focar um textarea, o WebKit só garante a linha do cursor.
   await expect(campo).toBeInViewport();
-  await expect(page.locator(".erro")).toBeInViewport({ ratio: 1 });
+  await expect(await mensagemDe(page, campo)).toBeInViewport({ ratio: 1 });
 }
 
 export async function conferirAcessibilidade(page: Page) {

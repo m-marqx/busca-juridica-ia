@@ -1,10 +1,11 @@
-import type { Locator, Page, Route } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import type { Documento, RespostaPergunta } from "@/lib/api";
 import {
   abrir,
   API,
   conferirAcessibilidade,
   conferirErroAntesDoQuadro,
+  conferirErroNoCampo as esperarErroNoCampo,
   expect,
   FILTROS,
   json,
@@ -100,13 +101,6 @@ const links = (page: Page) =>
     .getByRole("link")
     .evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute("href")]));
 const idsDosCartoes = (page: Page) => cartoes(page).evaluateAll((lis) => lis.map((li) => li.id));
-
-async function esperarErroNoCampo(campo: Locator, mensagem: string) {
-  await expect(campo).toHaveAttribute("aria-invalid", "true");
-  await expect(campo).toHaveAccessibleDescription(new RegExp(`${mensagem}$`));
-  await expect(campo).toHaveCSS("border-color", "rgb(163, 18, 47)");
-  await expect(campo.locator("..").getByText(mensagem)).toBeVisible();
-}
 
 test.describe("requisição", () => {
   test("sem filtros, o corpo só tem a pergunta", async ({ page }) => {
@@ -532,6 +526,49 @@ test.describe("erros", () => {
       expect(falhas).toEqual([]);
     });
   }
+
+  test("422 em seletor e em ano a 375 × 500: foco no primeiro, tudo visível, some no acerto", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 500 });
+    await interceptar(
+      page,
+      comErro(422, [
+        { loc: ["body", "ano_ate"], msg: "ano recusado" },
+        { loc: ["body", "area"], msg: "área recusada" },
+      ]),
+    );
+    await abrir(page, "/perguntar");
+    await enviar(page);
+    const area = page.getByLabel("Área");
+    await esperarErroNoCampo(area, "área recusada");
+    await expect(area).toBeFocused();
+    await esperarErroNoCampo(page.getByLabel("Ano final"), "ano recusado");
+    for (const parte of [page.locator("label[for=area]"), area, page.getByText("área recusada")])
+      await expect(parte).toBeInViewport({ ratio: 1 });
+
+    const recebidos = await interceptar(page, com(RESPOSTA));
+    await area.selectOption("Licitação");
+    await enviar(page);
+    await expect(texto(page)).toBeVisible();
+    await expect(page.locator("[aria-invalid]")).toHaveCount(0);
+    expect(recebidos).toEqual([{ pergunta: PERGUNTA, area: "Licitação" }]);
+  });
+
+  test("sem /filtros, avisa e ainda envia a pergunta com o ano", async ({ page }) => {
+    await page.route(`${API}/filtros`, (rota) =>
+      json(rota, { detail: "dados ainda não ingeridos" }, 503),
+    );
+    const recebidos = await interceptar(page, com(RESPOSTA));
+    await page.goto("/perguntar");
+    await expect(alertas(page)).toHaveText([
+      "Áreas e temas não carregaram: dados ainda não ingeridos",
+    ]);
+    await page.getByLabel("Ano inicial").fill("2019");
+    await enviar(page);
+    await expect(texto(page)).toBeVisible();
+    expect(recebidos).toEqual([{ pergunta: PERGUNTA, ano_de: 2019 }]);
+  });
 
   test("falha de rede avisa que a API está indisponível", async ({ page }) => {
     await interceptar(page, (rota) => rota.abort("connectionrefused"));

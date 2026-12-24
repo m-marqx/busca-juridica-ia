@@ -325,12 +325,12 @@ Executar na ordem indicada. T13 e T14 resolvem o primeiro minuto. T15 reutiliza 
 **Reuses**: `FormData`, `filtrosPreenchidos`, `anoParaJson` e a normalização de erros de `lib/api.ts`.
 
 **Done when**:
-- [ ] Adaptar `web/e2e/api.ts` para localizar a mensagem pelo ID associado ao campo e verificar foco visível com cor e espessura, inclusive em seletores e checkbox.
-- [ ] Conferir que as duas requisições omitem os filtros vazios e preservam os espaços dos valores selecionados. Os anos mantêm a conversão do formulário de pergunta.
-- [ ] Confirmar o padrão densa com bge-m3, as opções indisponíveis e o envio sem modelo na lexical. Marcar o rerank com Espaço na híbrida, conferir a requisição e verificar que sair da híbrida limpa, desabilita e omite o controle.
-- [ ] Simular falha em `/filtros` nas duas páginas e em `/modelos` na busca. Exibir aviso e permitir o envio. Distinguir a falha de uma lista sem modelos disponíveis, que exige omitir o modelo.
-- [ ] Provocar 422 em mais de um campo, inclusive um seletor. Verificar foco no primeiro inválido, rótulo, dica, erro e visibilidade a 375 × 500 px. Corrigir e reenviar remove o erro. Verificar que o aviso sobre o provedor externo integra a descrição acessível da pergunta antes do envio.
-- [ ] Gate UI aprovado.
+- [x] Adaptar `web/e2e/api.ts` para localizar a mensagem pelo ID associado ao campo e verificar foco visível com cor e espessura, inclusive em seletores e checkbox.
+- [x] Conferir que as duas requisições omitem os filtros vazios e preservam os espaços dos valores selecionados. Os anos mantêm a conversão do formulário de pergunta.
+- [x] Confirmar o padrão densa com bge-m3, as opções indisponíveis e o envio sem modelo na lexical. Marcar o rerank com Espaço na híbrida, conferir a requisição e verificar que sair da híbrida limpa, desabilita e omite o controle.
+- [x] Simular falha em `/filtros` nas duas páginas e em `/modelos` na busca. Exibir aviso e permitir o envio. Distinguir a falha de uma lista sem modelos disponíveis, que exige omitir o modelo.
+- [x] Provocar 422 em mais de um campo, inclusive um seletor. Verificar foco no primeiro inválido, rótulo, dica, erro e visibilidade a 375 × 500 px. Corrigir e reenviar remove o erro. Verificar que o aviso sobre o provedor externo integra a descrição acessível da pergunta antes do envio.
+- [x] Gate UI aprovado.
 
 **Tests**: e2e · **Gate**: UI
 **Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 88 testes aprovados por navegador e cobertura de T10 preservada.

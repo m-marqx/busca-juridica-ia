@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { type Filtros, obterFiltros } from "@/lib/api";
 import { Avisos } from "./Avisos";
 import { Campo } from "./Campo";
@@ -18,10 +21,10 @@ export function CamposFiltros({ erros }: { erros: Record<string, string> }) {
   }, []);
 
   return (
-    <fieldset>
-      <legend>Filtros</legend>
+    <FieldSet>
+      <FieldLegend>Filtros</FieldLegend>
       <Avisos avisos={avisos} />
-      <div className="grade">
+      <FieldGroup className="grade">
         <Campo nome="area" rotulo="Área" erros={erros}>
           {(atributos) => <Opcoes {...atributos} todas="Todas as áreas" valores={filtros?.areas} />}
         </Campo>
@@ -35,7 +38,7 @@ export function CamposFiltros({ erros }: { erros: Record<string, string> }) {
           dica={filtros?.ano_min ? `O primeiro é ${filtros.ano_min}.` : undefined}
           erros={erros}
         >
-          {(atributos) => <input {...atributos} inputMode="numeric" />}
+          {(atributos) => <Input {...atributos} inputMode="numeric" />}
         </Campo>
         <Campo
           nome="ano_ate"
@@ -43,10 +46,10 @@ export function CamposFiltros({ erros }: { erros: Record<string, string> }) {
           dica={filtros?.ano_max ? `O último é ${filtros.ano_max}.` : undefined}
           erros={erros}
         >
-          {(atributos) => <input {...atributos} inputMode="numeric" />}
+          {(atributos) => <Input {...atributos} inputMode="numeric" />}
         </Campo>
-      </div>
-    </fieldset>
+      </FieldGroup>
+    </FieldSet>
   );
 }
 
@@ -54,16 +57,16 @@ function Opcoes({
   todas,
   valores = [],
   ...atributos
-}: { todas: string; valores?: string[] } & React.ComponentProps<"select">) {
+}: { todas: string; valores?: string[] } & React.ComponentProps<typeof NativeSelect>) {
   return (
-    <select {...atributos}>
-      <option value="">{todas}</option>
+    <NativeSelect {...atributos} className="w-full">
+      <NativeSelectOption value="">{todas}</NativeSelectOption>
       {valores.map((valor) => (
         // Sem value, o navegador junta os espaços do texto, e a API compara por igualdade exata.
-        <option key={valor} value={valor}>
+        <NativeSelectOption key={valor} value={valor}>
           {valor}
-        </option>
+        </NativeSelectOption>
       ))}
-    </select>
+    </NativeSelect>
   );
 }
