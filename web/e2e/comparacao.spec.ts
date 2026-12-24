@@ -255,11 +255,13 @@ test("com alterações pendentes, orienta em vez de comparar", async ({ page }) 
   await buscarExemplo(page);
   await page.getByLabel("Ano final").fill("2020");
   await expect(comparar(page)).toBeDisabled();
+  await expect(comparar(page)).toHaveCSS("opacity", "0.5"); // focável, mas com cara de desabilitado
   await expect(comparar(page)).toHaveAccessibleDescription(/busque de novo .* ou desfaça-as/);
   await comparar(page).click({ force: true });
   expect(recebidas).toHaveLength(1);
   await page.getByLabel("Ano final").fill("");
   await expect(comparar(page)).toBeEnabled();
+  await expect(comparar(page)).toHaveCSS("opacity", "1");
 });
 
 test("só a densa com bge-m3 oferece a comparação guiada", async ({ page }) => {
