@@ -6,8 +6,13 @@ import { Campo } from "@/components/Campo";
 import { CamposFiltros } from "@/components/CamposFiltros";
 import { ListaResultados } from "@/components/ListaResultados";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { buscar, type Erro, type Modelo, obterModelos, type RespostaBusca } from "@/lib/api";
 import { filtrosPreenchidos } from "@/lib/filtros";
+import { focarErro } from "@/lib/foco";
 
 const MODELO_PADRAO: Modelo = { slug: "bge-m3", exige_chave: false, disponivel: true };
 const DICAS_MODO = {
@@ -43,7 +48,7 @@ export default function PaginaBusca() {
   }, []);
 
   useEffect(() => {
-    formulario.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus();
+    focarErro(formulario.current);
   }, [situacao.erro]);
 
   async function enviar(evento: React.FormEvent<HTMLFormElement>) {
@@ -81,26 +86,27 @@ export default function PaginaBusca() {
       <main>
         <form ref={formulario} onSubmit={enviar} autoComplete="off">
           <Campo nome="q" rotulo="Consulta" erros={erros}>
-            {(atributos) => <input {...atributos} type="search" required />}
+            {(atributos) => <Input {...atributos} type="search" required className="h-13 text-lg" />}
           </Campo>
-          <fieldset>
-            <legend>Tipo de busca</legend>
+          <FieldSet>
+            <FieldLegend>Tipo de busca</FieldLegend>
             <Avisos avisos={avisosModelos} />
-            <div className="grade">
+            <FieldGroup className="grade">
               <Campo nome="modo" rotulo="Modo" dica={DICAS_MODO[modo]} erros={erros}>
                 {(atributos) => (
-                  <select
+                  <NativeSelect
                     {...atributos}
+                    className="w-full"
                     value={modo}
                     onChange={(e) => {
                       setModo(e.target.value as Modo);
                       if (e.target.value !== "hibrida") setRerank(false);
                     }}
                   >
-                    <option value="densa">Densa</option>
-                    <option value="lexical">Lexical</option>
-                    <option value="hibrida">Híbrida</option>
-                  </select>
+                    <NativeSelectOption value="densa">Densa</NativeSelectOption>
+                    <NativeSelectOption value="lexical">Lexical</NativeSelectOption>
+                    <NativeSelectOption value="hibrida">Híbrida</NativeSelectOption>
+                  </NativeSelect>
                 )}
               </Campo>
               <Campo
@@ -108,21 +114,24 @@ export default function PaginaBusca() {
                 rotulo="Modelo"
                 dica={modo === "lexical" ? "A busca lexical não usa modelo." : undefined}
                 erros={erros}
+                desabilitado={modo === "lexical"}
               >
                 {(atributos) => (
-                  <select
+                  <NativeSelect
                     {...atributos}
+                    className="w-full"
                     value={modeloEscolhido}
                     onChange={(e) => setModeloEscolhido(e.target.value)}
-                    disabled={modo === "lexical"}
                   >
-                    {!modeloEscolhido && <option value="">Nenhum modelo disponível</option>}
+                    {!modeloEscolhido && (
+                      <NativeSelectOption value="">Nenhum modelo disponível</NativeSelectOption>
+                    )}
                     {modelos.map(({ slug, disponivel }) => (
-                      <option key={slug} value={slug} disabled={!disponivel}>
+                      <NativeSelectOption key={slug} value={slug} disabled={!disponivel}>
                         {disponivel ? slug : `${slug} (indisponível)`}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
+                  </NativeSelect>
                 )}
               </Campo>
               <Campo
@@ -134,19 +143,23 @@ export default function PaginaBusca() {
                     : "Só no modo híbrido."
                 }
                 erros={erros}
+                desabilitado={modo !== "hibrida"}
+                aoLado
+                className="md:pt-6"
               >
                 {(atributos) => (
-                  <input
+                  // Botão nativo: assim o `id` fica no controle visível, e não no input oculto.
+                  <Checkbox
                     {...atributos}
-                    type="checkbox"
+                    nativeButton
+                    render={<button />}
                     checked={rerank}
-                    onChange={(e) => setRerank(e.target.checked)}
-                    disabled={modo !== "hibrida"}
+                    onCheckedChange={setRerank}
                   />
                 )}
               </Campo>
-            </div>
-          </fieldset>
+            </FieldGroup>
+          </FieldSet>
           <CamposFiltros erros={erros} />
           <Button type="submit" size="lg" className="justify-self-start">
             Buscar

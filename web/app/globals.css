@@ -140,105 +140,10 @@ form {
   background: var(--papel);
 }
 
-fieldset {
-  min-width: 0;
-  border: 0;
-}
-
-legend {
-  padding: 0;
-  margin-bottom: 0.5rem;
-  font-size: 1.125rem;
-}
-
 .grade {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: 1rem;
-}
-
-label {
-  display: block;
-  margin-bottom: 0.25rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.campo {
-  min-width: 0;
-}
-
-.campo input:not([type="checkbox"]),
-select {
-  width: 100%;
-  height: 2.75rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--linha);
-  border-radius: 0.25rem;
-  background: var(--papel);
-  color: inherit;
-  font: inherit;
-}
-
-.campo textarea {
-  display: block;
-  width: 100%;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--linha);
-  border-radius: 0.25rem;
-  background: var(--papel);
-  color: inherit;
-  font: inherit;
-  font-size: 1.125rem;
-  resize: vertical;
-}
-
-.campo-q input[type="search"] {
-  height: 3.25rem;
-  font-size: 1.125rem;
-}
-
-.campo :disabled {
-  background: var(--fundo);
-  color: var(--tinta-suave);
-  opacity: 1;
-}
-
-.campo-rerank {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-content: start;
-  column-gap: 0.5rem;
-}
-
-.campo-rerank input {
-  grid-area: 1 / 1;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin: 0;
-  accent-color: var(--acao);
-}
-
-.campo-rerank p {
-  grid-column: 2;
-}
-
-.dica {
-  margin-top: 0.25rem;
-  color: var(--tinta-suave);
-  font-size: 0.875rem;
-}
-
-.erro {
-  margin-top: 0.25rem;
-  color: var(--erro);
-  font-size: 0.875rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.campo [aria-invalid="true"][name] {
-  border: 2px solid var(--erro);
 }
 
 .avisos p {
@@ -412,10 +317,6 @@ dd {
 @media (min-width: 48rem) {
   form {
     padding: 2rem;
-  }
-
-  .campo-rerank {
-    padding-top: 1.75rem;
   }
 
   .pasta {
