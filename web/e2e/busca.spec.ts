@@ -159,21 +159,30 @@ test.describe("resultados", () => {
     await expect(page.getByRole("listitem")).toHaveCount(3);
   });
 
-  test("em 375 px, a espera e o primeiro resultado entram na tela", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    const presas: Route[] = [];
-    await interceptarBusca(page, (rota) => presas.push(rota));
-    await abrir(page, "/");
-    await expect(estado(page)).not.toBeInViewport();
-    await page.getByLabel("Consulta").fill("geradores");
-    await page.keyboard.press("Enter");
-    await expect(estado(page)).toHaveText("Buscando…");
-    await expect(estado(page)).toBeInViewport({ ratio: 1 });
+  // A fonte muda com o sistema, e uma mais larga quebra mais linhas entre o estado e a lista.
+  for (const fonte of ["da página", "Verdana"]) {
+    test(`em 375 px, a espera e o primeiro resultado entram na tela (fonte ${fonte})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      const presas: Route[] = [];
+      await interceptarBusca(page, (rota) => presas.push(rota));
+      await abrir(page, "/");
+      if (fonte !== "da página")
+        await page.addStyleTag({
+          content: `:root { --rotulo: ${fonte} } body { font-family: ${fonte} }`,
+        });
+      await expect(estado(page)).not.toBeInViewport();
+      await page.getByLabel("Consulta").fill("geradores");
+      await page.keyboard.press("Enter");
+      await expect(estado(page)).toHaveText("Buscando…");
+      await expect(estado(page)).toBeInViewport({ ratio: 1 });
 
-    await expect.poll(() => presas.length).toBe(1);
-    await comResultados(presas[0]);
-    await expect(page.getByText(RESULTADOS[0].enunciado)).toBeInViewport({ ratio: 1 });
-  });
+      await expect.poll(() => presas.length).toBe(1);
+      await comResultados(presas[0]);
+      await expect(page.getByText(RESULTADOS[0].enunciado)).toBeInViewport({ ratio: 1 });
+    });
+  }
 
   test("em 375 px, um 422 imediato deixa o campo com erro na tela", async ({ page }) => {
     await interceptarBusca(page, comErro(422, [{ loc: ["query", "q"], msg: "inválido" }]));

@@ -234,3 +234,5 @@ Mesmo método. Sem mutação, a cópia passou os 154 testes no Chromium. Todos c
 O autor corrigiu a lacuna visual da rodada 3: um botão desabilitado que ainda recebe foco agora tem a mesma aparência de um desabilitado comum (`web/components/ui/button.tsx`, conferido em `comparacao.spec.ts`). O Verifier não reviu essa mudança. O gate e a verificação no Compose foram repetidos depois dela.
 
 Na primeira execução do gate, um teste do Firefox falhou ao abrir `/perguntar`: os seletores não carregaram. O Windows registrou o evento 4227 (reuso de portas locais) durante essa execução, depois de várias suítes seguidas. É a causa provável, não provada. Com as portas liberadas, o teste passou 20 vezes seguidas, e o gate completo passou com 154 por navegador.
+
+No CI, com as fontes do Linux, o primeiro resultado saía da tela em 375 px nos três navegadores: o resumo da execução ocupava mais linhas. No Windows sobravam só 13 px, e nenhuma rodada viu isso. Em tela estreita, o estado passou a parar mais alto, e o teste ganhou uma variante com Verdana, que falhava antes da correção. São 155 testes por navegador.

@@ -379,6 +379,16 @@ dd {
 }
 
 @media (width < 48rem) {
+  /* O resumo da execução fica entre o estado e a lista, e ocupa mais linhas aqui: o estado para mais
+     alto. Durante a espera a seção está vazia, e a altura mínima é o que permite rolar até lá. */
+  .estado {
+    scroll-margin-bottom: 80vh;
+  }
+
+  main > section {
+    min-height: 80vh;
+  }
+
   /* Modo e modelo lado a lado, e o rerank embaixo dos dois. */
   .tipo {
     grid-template-columns: repeat(2, minmax(0, 1fr));
