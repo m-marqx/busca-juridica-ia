@@ -99,6 +99,7 @@ test.describe("resultados", () => {
       "2 Acórdão sem número/sem ano",
       "3 Acórdão 1204/2023",
     ]);
+    await expect(page.locator("li > [data-slot=card]")).toHaveCount(3);
     await expect(page.locator(".enunciado")).toHaveText(RESULTADOS.map((r) => r.enunciado));
     await expect(page.getByRole("listitem").locator("dl")).toHaveText([
       "ÁreaLicitaçãoTemaDispensaScore0,7124",
@@ -412,6 +413,9 @@ test.describe("erros", () => {
     await interceptarBusca(page, comErro(503, "modelo de rerank indisponível"));
     await enviar(page);
     await expect(alertas(page)).toHaveText(["modelo de rerank indisponível"]);
+    await expect(page.locator("main [data-slot=alert]")).toHaveCount(1);
+    // Um alerta dentro de outro seria lido duas vezes.
+    await expect(page.locator("[role=alert] [role=alert]")).toHaveCount(0);
     await expect(page.locator("[aria-invalid]")).toHaveCount(0);
   });
 
@@ -475,6 +479,77 @@ test.describe("erros", () => {
     await enviar(page);
     await expect(page.getByRole("listitem")).toHaveCount(3);
     expect(recebidas).toEqual(["?q=geradores&modo=densa&modelo=bge-m3&ano_de=2019"]);
+  });
+
+  test("a mesma falha nas duas leituras é um só aviso; tentar de novo repete só o que falhou", async ({
+    page,
+  }) => {
+    const leituras: string[] = [];
+    const responder: Record<string, (rota: Route) => unknown> = {
+      "/filtros": comErro(503, "banco indisponível"),
+      "/modelos": comErro(503, "banco indisponível"),
+    };
+    await page.route(/:8000\/(filtros|modelos)$/, (rota) => {
+      const caminho = new URL(rota.request().url()).pathname;
+      leituras.push(caminho);
+      return responder[caminho](rota);
+    });
+    const buscas = await interceptarBusca(page, comResultados);
+    await page.goto("/");
+    await expect(alertas(page)).toHaveText([
+      "Modelos, áreas e temas não carregaram: banco indisponível",
+    ]);
+    expect(leituras.sort()).toEqual(["/filtros", "/modelos"]);
+
+    await page.getByLabel("Consulta").fill("geradores à noite");
+    await page.getByLabel("Modo").selectOption("hibrida");
+    await page.getByLabel("Reordenar com rerank").check();
+    await page.getByLabel("Ano inicial").fill("2019");
+    const repetir = page.getByRole("button", { name: "Tentar novamente" });
+
+    // Os modelos voltam e os filtros não: sobra o aviso deles, com a causa nova.
+    leituras.length = 0;
+    responder["/modelos"] = (rota) => json(rota, MODELOS);
+    responder["/filtros"] = (rota) => rota.abort("connectionrefused");
+    await repetir.click();
+    await expect(alertas(page)).toHaveText(["Áreas e temas não carregaram: API indisponível"]);
+    await expect(page.getByLabel("Modelo").locator("option")).toHaveCount(3);
+    expect(leituras.sort()).toEqual(["/filtros", "/modelos"]);
+
+    leituras.length = 0;
+    responder["/filtros"] = (rota) => json(rota, FILTROS);
+    await repetir.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Área").locator("option")).toHaveCount(3);
+    await expect(alertas(page)).toHaveCount(0);
+    await expect(repetir).toHaveCount(0);
+    expect(leituras).toEqual(["/filtros"]);
+
+    await expect(page.getByLabel("Consulta")).toHaveValue("geradores à noite");
+    await expect(page.getByLabel("Modo")).toHaveValue("hibrida");
+    await expect(page.getByLabel("Modelo")).toHaveValue("bge-m3");
+    await expect(page.getByLabel("Reordenar com rerank")).toBeChecked();
+    await expect(page.getByLabel("Ano inicial")).toHaveValue("2019");
+    expect(buscas).toEqual([]);
+  });
+
+  test("clique repetido em tentar de novo faz uma leitura por vez", async ({ page }) => {
+    const presas: Route[] = [];
+    let falhar = true;
+    await page.route(`${API}/modelos`, (rota) => json(rota, MODELOS));
+    await page.route(`${API}/filtros`, (rota) =>
+      falhar ? comErro(503, "banco indisponível")(rota) : presas.push(rota),
+    );
+    await page.goto("/");
+    await expect(alertas(page)).toHaveCount(1);
+    falhar = false;
+    await page.getByRole("button", { name: "Tentar novamente" }).dblclick();
+    await expect(page.getByRole("button", { name: "Tentando…" })).toBeFocused();
+    await expect(alertas(page)).toHaveCount(1);
+    await expect.poll(() => presas.length).toBe(1);
+    await json(presas[0], FILTROS);
+    await expect(page.getByLabel("Área").locator("option")).toHaveCount(3);
+    expect(presas).toHaveLength(1);
   });
 });
 

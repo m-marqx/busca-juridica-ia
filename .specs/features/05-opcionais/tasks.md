@@ -348,11 +348,11 @@ Executar na ordem indicada. T13 e T14 resolvem o primeiro minuto. T15 reutiliza 
 **Reuses**: `ListaResultados`, `Resposta`, `documentosCitados`, as regiões de estado e a imagem standalone.
 
 **Done when**:
-- [ ] A ordem e os campos da busca permanecem iguais. Clique e Enter em citações válidas levam ao único cartão correspondente, com foco e destaque visíveis. Referências inválidas continuam como texto.
-- [ ] Verificar espera, busca vazia, recusa, resposta sem fonte e erros gerais 422/503 sem alertas duplicados. Nas duas páginas, enviar outra consulta durante a espera e confirmar que a resposta anterior não substitui a mais recente.
-- [ ] Gate UI aprovado. Conferir axe e ausência de rolagem horizontal a 375 e 1280 px. Testar movimento reduzido também na espera da pergunta. Preservar o texto literal da resposta, o score com quatro casas e a abertura do excerto por teclado.
-- [ ] Simular falhas idênticas de modelos e filtros e conferir um aviso comum. Com causas distintas, mostrar ambas. Repetir só os GETs que falharam e conferir preservação dos campos e ausência de envio automático.
-- [ ] Executar a verificação no Compose descrita no plano. Conferir CSS e JavaScript nas duas rotas.
+- [x] A ordem e os campos da busca permanecem iguais. Clique e Enter em citações válidas levam ao único cartão correspondente, com foco e destaque visíveis. Referências inválidas continuam como texto.
+- [x] Verificar espera, busca vazia, recusa, resposta sem fonte e erros gerais 422/503 sem alertas duplicados. Nas duas páginas, enviar outra consulta durante a espera e confirmar que a resposta anterior não substitui a mais recente.
+- [x] Gate UI aprovado. Conferir axe e ausência de rolagem horizontal a 375 e 1280 px. Testar movimento reduzido também na espera da pergunta. Preservar o texto literal da resposta, o score com quatro casas e a abertura do excerto por teclado.
+- [x] Simular falhas idênticas de modelos e filtros e conferir um aviso comum. Com causas distintas, mostrar ambas. Repetir só os GETs que falharam e conferir preservação dos campos e ausência de envio automático.
+- [x] Executar a verificação no Compose descrita no plano. Conferir CSS e JavaScript nas duas rotas.
 
 **Tests**: e2e · **Gate**: UI e verificação no Compose
 **Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 88 testes aprovados por navegador no standalone e no Compose, com cobertura de T11 preservada.
