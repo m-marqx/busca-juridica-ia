@@ -1,7 +1,8 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { buscar, RESPOSTA_INESPERADA, type RespostaBusca } from "@/lib/api";
 import {
   contarAcordaos,
@@ -30,9 +31,12 @@ export function Comparacao({
   children?: ReactNode;
 }) {
   const [situacao, setSituacao] = useState<{ esperando?: boolean; avisos?: string[] }>();
+  // Só vale em tela estreita, onde cabe uma lista por vez.
+  const [visivel, setVisivel] = useState("densa");
   const emCurso = useRef<AbortController>(null);
   const botaoComparar = useRef<HTMLButtonElement>(null);
-  useEffect(() => () => emCurso.current?.abort(), []);
+  // Ao sair, cancela já: a limpeza de um useEffect roda depois da pintura, e uma resposta passaria antes.
+  useLayoutEffect(() => () => emCurso.current?.abort(), []);
 
   const { resposta: densa, lexical } = execucao;
   const aberta = Boolean(lexical || situacao);
@@ -56,6 +60,7 @@ export function Comparacao({
     emCurso.current?.abort();
     setSituacao(undefined);
     aoComparar(undefined);
+    setVisivel("densa");
     botaoComparar.current?.focus();
   }
 
@@ -93,8 +98,21 @@ export function Comparacao({
             Mesma consulta, mesmos filtros e mesmo limite. Compare a ordem dos acórdãos: os scores de
             métodos diferentes têm escalas diferentes e não medem qualidade nem confiança.
           </p>
+          {lexical && (
+            <ToggleGroup
+              aria-label="Lista à vista"
+              variant="outline"
+              className="mt-4 md:hidden"
+              value={[visivel]}
+              // Tocar na que já está à vista a desmarcaria: uma das duas fica sempre.
+              onValueChange={([escolhida]) => escolhida && setVisivel(escolhida)}
+            >
+              <ToggleGroupItem value="densa">Ver a Densa</ToggleGroupItem>
+              <ToggleGroupItem value="lexical">Ver a Lexical</ToggleGroupItem>
+            </ToggleGroup>
+          )}
           <div className="comparacao">
-            <section aria-labelledby="titulo-densa">
+            <section aria-labelledby="titulo-densa" data-recolhida={visivel !== "densa" || undefined}>
               <div>
                 <h3 id="titulo-densa">Densa com {densa.modelo}</h3>
                 <p>{contagemETempo(densa)}</p>
@@ -102,7 +120,10 @@ export function Comparacao({
               </div>
               <ListaResultados resultados={densa.resultados} />
             </section>
-            <section aria-labelledby="titulo-lexical">
+            <section
+              aria-labelledby="titulo-lexical"
+              data-recolhida={visivel !== "lexical" || undefined}
+            >
               <div>
                 <h3 id="titulo-lexical">Lexical</h3>
                 <p role="status" className={situacao?.esperando ? "buscando" : undefined}>

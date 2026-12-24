@@ -9,7 +9,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/05-opcionais/design.md`
-**Status**: T1–T9 concluídas. T10–T12 pendentes para a migração do RF16 (AD-017). T13–T17 pendentes para as cinco correções (AD-018).
+**Status**: T1–T9 concluídas. T10–T17 implementadas (AD-017 e AD-018), com o registro em [validation-rf16.md](validation-rf16.md). Falta o aceite manual do primeiro minuto (T17).
 **Pré-requisito**: features 01–04 verificadas.
 
 ---
@@ -454,11 +454,11 @@ Executar na ordem indicada. T13 e T14 resolvem o primeiro minuto. T15 reutiliza 
 **Reuses**: `Campo`, filtros existentes, controles de expansão, `conferirErroAntesDoQuadro` e axe.
 
 **Done when**:
-- [ ] Em 390 × 844, exigir 100% do campo principal e do botão dentro da janela inicial em ambas as rotas. Verificar modo, modelo e aviso do provedor. Testar envio com filtros recolhidos e resumo dos ativos.
-- [ ] Provocar 422 imediato em ano recolhido a 375 × 500. Conferir expansão, foco, mensagem visível e correção sem perder os demais filtros. Adaptar a navegação por Tab dos testes às novas ações.
-- [ ] Verificar teclado, axe e ausência de rolagem horizontal na comparação e na resposta com referências mistas em 375 e 1280 px. Em tela estreita, alternar os rankings sem gerar requisições.
-- [ ] Repetir a verificação no Compose de T12 com a versão final. Registrar evidências e aceite manual do primeiro minuto conforme o design, separando resultados automáticos e humanos.
-- [ ] Gate UI aprovado com os novos cenários no mesmo commit.
+- [x] Em 390 × 844, exigir 100% do campo principal e do botão dentro da janela inicial em ambas as rotas. Verificar modo, modelo e aviso do provedor. Testar envio com filtros recolhidos e resumo dos ativos.
+- [x] Provocar 422 imediato em ano recolhido a 375 × 500. Conferir expansão, foco, mensagem visível e correção sem perder os demais filtros. Adaptar a navegação por Tab dos testes às novas ações.
+- [x] Verificar teclado, axe e ausência de rolagem horizontal na comparação e na resposta com referências mistas em 375 e 1280 px. Em tela estreita, alternar os rankings sem gerar requisições.
+- [ ] Repetir a verificação no Compose de T12 com a versão final. Registrar evidências e aceite manual do primeiro minuto conforme o design, separando resultados automáticos e humanos. *Compose e evidências automáticas: feitos. Falta o aceite manual, que depende de uma pessoa.*
+- [x] Gate UI aprovado com os novos cenários no mesmo commit.
 
 **Tests**: e2e · **Gate**: UI e verificação no Compose
 **Verify**: `cd web && npm run lint && npm run build && npx playwright test`. Pelo menos 93 testes aprovados por navegador, sem regressão na contagem da tarefa anterior.

@@ -72,6 +72,9 @@ export async function abrir(
   await expect(page.getByLabel("Área").locator("option")).toHaveCount(filtros.areas.length + 1);
 }
 
+/** O botão que abre e recolhe os filtros. Só aparece em tela estreita. */
+export const botaoFiltros = (page: Page) => page.getByRole("button", { name: "Filtros", exact: true });
+
 /** A mensagem de erro de um campo, pelo id que o descreve: o HTML em volta do controle pode mudar. */
 const mensagemDe = async (page: Page, campo: Locator) =>
   page.locator(`[id="${await campo.getAttribute("id")}-erro"]`);
