@@ -8,6 +8,12 @@
 
 Corroborated across multiple features. Safe to apply as guidance.
 
+### L-008 — Include a document judged with nota 0 in every fixture that separates judged from unjudged documents.
+- signal: `surviving_mutant` · recurrence: 2 feature(s) · scope: `avaliacao` · harmful: 0
+- features: 02-comparacao-modelos, 06-demo-estatica
+- evidence: validation.md sensor V7; src/projeto_b/avaliacao.py:410 (avaliacao) (+1 more)
+- last seen: 2026-12-24T22:44:12Z
+
 ### L-026 — Give every entry of an allow or block list its own test case, because one entry does not cover the others.
 - signal: `surviving_mutant` · recurrence: 2 feature(s) · scope: `ci` · harmful: 0
 - features: 04-api-entrega, 05-opcionais
@@ -58,12 +64,6 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `dispositivos` · harmful: 0
 - features: 02-comparacao-modelos
 - evidence: validation.md sensor D3; src/projeto_b/dispositivos.py:262 (dispositivos)
-- last seen: 2026-12-22T04:08:36Z
-
-### L-008 — Include a document judged with nota 0 in every fixture that separates judged from unjudged documents.
-- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `avaliacao` · harmful: 0
-- features: 02-comparacao-modelos
-- evidence: validation.md sensor V7; src/projeto_b/avaliacao.py:410 (avaliacao)
 - last seen: 2026-12-22T04:08:36Z
 
 ### L-009 — Test each numeric limit in the spec with one value just inside and one just outside it.
@@ -233,6 +233,60 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - features: 05-opcionais
 - evidence: validation-rf16.md M01; RF16 AC 8; web/lib/filtros.ts (web)
 - last seen: 2026-12-24T19:59:38Z
+
+### L-038 — Test a rule that picks the first item with a property on data whose first item lacks that property.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `exportacao` · harmful: 0
+- features: 06-demo-estatica
+- evidence: validation.md mutant P17; src/projeto_b/demo.py:188; DEMO-01.12 (exportacao)
+- last seen: 2026-12-24T22:40:25Z
+
+### L-039 — Test a required field with a case that has the right value in the wrong place.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `ci` · harmful: 0
+- features: 06-demo-estatica
+- evidence: validation.md mutant A3; scripts/checar_artefatos.py _tem_licenca; DEMO-02.2 (ci)
+- last seen: 2026-12-24T22:40:25Z
+
+### L-040 — Use a viewport assertion when the spec says something stays in view, because a visibility assertion also passes for content far down the page.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 06-demo-estatica
+- evidence: validation.md mutant W23; web/e2e-demo/consulta.spec.ts:135; DEMO-04.5 (web)
+- last seen: 2026-12-24T22:40:25Z
+
+### L-041 — Test a reference check with an id that does not exist, not only with an id whose content differs.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `exportacao` · harmful: 0
+- features: 06-demo-estatica
+- evidence: validation.md mutant P20; src/projeto_b/demo.py:161; DEMO-01.6 (exportacao)
+- last seen: 2026-12-24T22:40:25Z
+
+### L-042 — Test the not-found page of every build mode after a change to shared navigation.
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 06-demo-estatica
+- evidence: validation.md gap 5; web/components/Navegacao.tsx:17 (web)
+- last seen: 2026-12-24T22:40:25Z
+
+### L-043 — Cover null and zero display branches with synthetic data when the published data does not contain them.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 06-demo-estatica
+- evidence: validation.md mutants W5 and W8; web/app/perguntar/[id]/page.demo.tsx:65; web/components/Cartao.tsx:50 (web)
+- last seen: 2026-12-24T22:40:26Z
+
+### L-044 — State in the spec whether an element that must stay in view stays there during scrolling.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 06-demo-estatica
+- evidence: validation.md precision gap 1; DEMO-04.5 (web)
+- last seen: 2026-12-24T22:40:26Z
+
+### L-045 — State in the spec what a selection rule does when no item qualifies.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `exportacao` · harmful: 0
+- features: 06-demo-estatica
+- evidence: validation.md precision gap 2; DEMO-01.12 (exportacao)
+- last seen: 2026-12-24T22:40:26Z
+
+### L-046 — Check a value that depends on the page parameter on at least two pages with different expected values.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 06-demo-estatica
+- evidence: validation.md mutant W17; web/app/perguntar/[id]/page.demo.tsx:25; DEMO-05.2 (web)
+- last seen: 2026-12-24T22:44:12Z
 
 ## Quarantined (failed when applied — ignore)
 

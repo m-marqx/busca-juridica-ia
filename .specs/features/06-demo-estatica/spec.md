@@ -51,11 +51,11 @@ Quem avalia o portfólio hoje precisa do Docker, dos pesos do bge-m3 e de horas 
 5. O arquivo DEVE ter as 60 respostas (50 do G3 e 10 fora do domínio) da execução do modelo principal que está em `results/rag_metricas.csv`, com as citações por `n` e `documento_id`. O comando NÃO chama o LLM nem exige a chave dele.
 6. QUANDO falta uma das 60 respostas, há um documento diferente do corpus, uma citação que não corresponde ao documento `n`, ou uma pergunta do G3 diferente da consulta, ENTÃO sai com código 1, diz o motivo e não troca o arquivo anterior.
 7. ANTES de publicar o arquivo, o comando DEVE reler o JSON gravado, recalcular só com ele o nDCG@10 por grupo da densa e do BM25 e comparar com `results/metricas.csv`, com o limite do AD-015 (4 na densa, 0,5 no BM25), e imprimir as seis linhas com valor, referência e diferença. Fora do limite: código 1, e o arquivo anterior fica.
-8. Pela mesma leitura, as métricas das respostas (`precisao_citacoes`, `pct_citacoes_nao_julgadas`, `pct_sem_citacao`, `pct_recusa_g3`, `recusas_fora_dominio`) DEVEM ser iguais às de `results/rag_metricas.csv`; diferentes, código 1.
+8. Pela mesma leitura, as métricas das respostas (`n_g3`, `precisao_citacoes`, `pct_citacoes_nao_julgadas`, `pct_sem_citacao`, `pct_recusa_g3`, `recusas_fora_dominio`) DEVEM ser iguais às de `results/rag_metricas.csv`; diferentes, código 1.
 9. `metadados` DEVE ter a data, o commit (com `-dirty` se há mudança não commitada em arquivo rastreado), o modelo e a revisão dele, a revisão do dataset, `execucao_id`, o modelo do LLM e a atribuição CC BY 4.0 do JurisTCU, com as mudanças feitas no texto.
 10. O comando imprime o tamanho do arquivo em bytes e o caminho de publicação.
 11. As consultas sugeridas DEVEM sair da regra: a diferença é o `ndcg10` da densa menos o do BM25, com as casas do arquivo. Em cada grupo, na ordem G1, G2 e G3, entram uma vitória da densa (diferença > 0) e depois uma derrota (< 0). Cada uma é a mediana: entre as `n` vitórias ou derrotas do grupo, em ordem crescente de diferença e depois de id numérico, a de índice `(n − 1) // 2`, a partir de 0. São 6. Um grupo sem vitória ou sem derrota é erro, código 1.
-12. As perguntas sugeridas são as duas sugeridas do G3 e a primeira pergunta fora do domínio que terminou em recusa.
+12. As perguntas sugeridas são as duas sugeridas do G3 e a primeira pergunta fora do domínio que terminou em recusa. Se nenhuma terminou, é erro, código 1.
 
 ### P1: Publicar o arquivo no git (DEMO-02)
 
@@ -64,7 +64,7 @@ Quem avalia o portfólio hoje precisa do Docker, dos pesos do bge-m3 e de horas 
 
 ### P1: Modo de demonstração (DEMO-03)
 
-1. QUANDO o build roda com `NEXT_PUBLIC_MODO=demo` ENTÃO gera um site estático em `web/out/`, que funciona num servidor de arquivos, sem Node nem API. Sem a variável, o build DEVE continuar `standalone`, com as mesmas rotas de hoje.
+1. QUANDO o build roda com `NEXT_PUBLIC_MODO=demo` ENTÃO gera um site estático em `web/out/`, que funciona num servidor de arquivos, sem Node nem API. Sem a variável, o build DEVE continuar `standalone`, com as mesmas rotas e o mesmo menu de hoje.
 2. Em toda página, um aviso visível DEVE dizer: "Resultados pré-calculados do JurisTCU. Para buscar qualquer texto, rode o projeto localmente." com link para a seção "Como rodar" do README; e o rodapé DEVE trazer a atribuição ao JurisTCU com link para a licença CC BY 4.0, a data e o commit da exportação.
 3. Nenhuma página DEVE pedir nada fora da própria origem, nem usar outro método que não GET.
 
@@ -74,7 +74,7 @@ Quem avalia o portfólio hoje precisa do Docker, dos pesos do bge-m3 e de horas 
 2. No lugar do campo livre, uma lista com as 150 consultas agrupadas por G1, G2 e G3 (50 em cada) e um botão que abre a escolhida. Não há campo de texto.
 3. A página de uma consulta DEVE mostrar a Densa com bge-m3 e o BM25 de referência com o nDCG@10 daquela consulta em cada coluna, e os cartões na ordem da busca.
 4. Cada cartão DEVE mostrar "Nota no gabarito": "0 de 3" a "3 de 3", ou "Não julgado"; e número, ano, colegiado, área, tema, enunciado, score e excerto, com a indicação de que o excerto foi cortado, quando foi.
-5. Em tela estreita, uma lista por vez, com os dois nDCG@10 sempre à vista.
+5. Em tela estreita, uma lista por vez. Os dois nDCG@10 ficam juntos, acima da lista, com qualquer uma das duas aberta.
 6. "Por que bge-m3?" DEVE ter também as linhas "BM25 de referência" (28,2 / 56,1 / 53,0) e "OpenAI.large (artigo)" (47,3 / 61,8 / 60,8), e dizer que o OpenAI.large fica acima do bge-m3 no G1 e no G2.
 
 ### P1: Ler uma resposta (DEMO-05)

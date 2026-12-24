@@ -130,9 +130,11 @@ test("em tela estreita, uma lista por vez e os dois nDCG@10 à vista", async ({ 
   await page.goto(`/consulta/${consulta_id}/`);
 
   const conferir = async (visivel: Busca) => {
+    // Os dois na mesma tela, junto dos botões, e não um deles depois de dez cartões.
+    await page.getByRole("button", { name: "Ver a Densa" }).evaluate((b) => b.scrollIntoView());
     for (const busca of BUSCAS) {
       const ndcg = `nDCG@10: ${umaCasa(consulta(consulta_id)[busca].ndcg10)}`;
-      await expect(coluna(page, busca).getByText(ndcg)).toBeVisible();
+      await expect(coluna(page, busca).getByText(ndcg)).toBeInViewport({ ratio: 1 });
       await expect(coluna(page, busca).getByRole("listitem")).toHaveCount(
         busca === visivel ? 10 : 0,
       );

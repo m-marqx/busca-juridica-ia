@@ -219,6 +219,27 @@ def test_metadados_sugeridas_e_saida(publicado, capsys):
     assert not _arquivo().with_suffix(".part").exists()
 
 
+def test_a_pergunta_sugerida_fora_do_dominio_e_a_primeira_que_terminou_em_recusa(publicado):
+    def responder(respostas):
+        respostas[2]["recusou"] = False
+
+    _mudar_respostas(responder)
+    # A métrica publicada passa a ser a destas respostas.
+    caminho = config.RESULTS_DIR / "rag_metricas.csv"
+    pd.read_csv(caminho).assign(recusas_fora_dominio="9/10").to_csv(caminho, index=False)
+
+    assert _exportar()["perguntas_sugeridas"] == ["101", "102", "fora-02"]
+
+
+def _sem_recusa(respostas):
+    for r in respostas:
+        r["recusou"] = False
+
+
+def _documento_desconhecido(respostas):
+    respostas[2]["documentos"] = [respostas[0]["documentos"][0] | {"id": "999999"}]
+
+
 def _trocar_pergunta(respostas):
     respostas[0]["pergunta"] = "outra"
 
@@ -251,6 +272,8 @@ def _dois_textos(respostas):
         (_trocar_citacao, "resposta 101: citação sem o documento correspondente"),
         (_citar_fora_da_lista, "resposta 101: citação sem o documento correspondente"),
         (_dois_textos, "com dois textos"),
+        (_documento_desconhecido, "documentos fora do banco: 999999"),
+        (_sem_recusa, "nenhuma pergunta fora do domínio terminou em recusa"),
     ],
 )
 def test_resposta_que_nao_bate_e_erro_e_nao_troca_o_arquivo(publicado, capsys, mudar, motivo):

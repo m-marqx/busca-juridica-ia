@@ -3,16 +3,17 @@ import { DEMO, expect, test } from "./demo";
 
 const REPOSITORIO = "https://github.com/m-marqx/projeto-b-juristcu";
 const semResposta = DEMO.perguntas_sugeridas.at(-1)!;
-const PAGINAS = [
-  "/",
-  `/consulta/${DEMO.sugeridas[0].consulta_id}/`,
-  "/perguntar/",
-  `/perguntar/${DEMO.perguntas_sugeridas[0]}/`,
-  `/perguntar/${semResposta}/`,
-  "/404.html",
+/** Cada tipo de página e o link do menu que ela marca como atual. */
+const PAGINAS: [string, string[]][] = [
+  ["/", ["Busca"]],
+  [`/consulta/${DEMO.sugeridas[0].consulta_id}/`, ["Busca"]],
+  ["/perguntar/", ["Pergunta"]],
+  [`/perguntar/${DEMO.perguntas_sugeridas[0]}/`, ["Pergunta"]],
+  [`/perguntar/${semResposta}/`, ["Pergunta"]],
+  ["/404.html", []],
 ];
 
-for (const caminho of PAGINAS) {
+for (const [caminho, atual] of PAGINAS) {
   test(`${caminho}: aviso, atribuição e acessibilidade`, async ({ page }) => {
     await page.goto(caminho);
 
@@ -22,6 +23,8 @@ for (const caminho of PAGINAS) {
     );
     await expect(aviso).toBeInViewport({ ratio: 1 });
     await expect(aviso.getByRole("link")).toHaveAttribute("href", `${REPOSITORIO}#como-rodar`);
+
+    await expect(page.locator("nav a[aria-current=page]")).toHaveText(atual);
 
     const rodape = page.getByRole("contentinfo");
     const { atribuicao, gerado_em, commit } = DEMO.metadados;

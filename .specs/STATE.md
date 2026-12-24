@@ -183,7 +183,7 @@
 
 ### AD-022
 - **Decision**: A demonstração é outro build do mesmo `web/`, escolhido por `NEXT_PUBLIC_MODO=demo`: `output: "export"` e só as rotas `*.demo.tsx`, por `pageExtensions`. Sem a variável, o build continua `standalone`, com as rotas de antes. A Vercel publica `web/out` como arquivos estáticos, sem o preset do Next.js.
-- **Reason**: O modo ao vivo não pode mudar. Separar por extensão deixa o código de um modo fora do pacote do outro, e a Vercel serve os mesmos arquivos que os testes abrem.
+- **Reason**: O modo ao vivo não pode mudar. Separar por extensão deixa as páginas de um modo fora do pacote do outro (os componentes comuns levam poucas linhas da demonstração), e a Vercel serve os mesmos arquivos que os testes abrem.
 - **Trade-off**: Os dois builds usam `web/.next` e não podem rodar ao mesmo tempo na mesma pasta. As páginas da demonstração são arquivos próprios: uma mudança de layout pode precisar ser feita nos dois modos.
 - **Scope**: feature 06-demo-estatica
 - **Date**: 2026-12-24
