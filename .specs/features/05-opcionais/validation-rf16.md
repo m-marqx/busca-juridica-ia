@@ -16,6 +16,7 @@ Contagem de testes aprovados por navegador, com o gate UI completo (`npm run lin
 | T14 | 122 | 122 | 122 | 0 | 0 | Primeiro minuto, justificativa do bge-m3, lexical vazia, 503 com repetição só da lexical, clique duplo, fechar durante a espera, nova busca antes do retorno e bge-m3 indisponível: `comparacao.spec.ts`. Capturas conferidas em 1280 e 375 px |
 | T15 | 131 | 131 | 131 | 0 | 0 | Bloco "procedência" de `perguntar.spec.ts`: rascunho editado depois do envio, modelo principal, alternativo e nulo, `[1, 9][1]` e reenvio durante a espera. Expectativa alterada: com fontes e referências inválidas juntas, o estado passou de "A resposta cita N acórdãos." para a contagem das duas, como pede o AC 13. O resumo se chama "O que foi enviado", porque "Pergunta enviada" repetiria o rótulo do campo |
 | T16 | 136 | 136 | 136 | 0 | 0 | `navegacao.spec.ts`: volta pelo menu e pelo histórico com `/filtros` e `/modelos` atrasados, recarga, transferência única (armazenamento, cookies, `history.state`, endereço e console sem o texto), saída durante busca, lexical e pergunta, e opção que saiu da lista. O layout continua no servidor, e as rotas, estáticas |
+| T17 | 148 | 148 | 148 | 0 | 0 | `estreita.spec.ts`: campo, envio, modo, modelo e aviso inteiros em 390 × 844, filtros recolhidos com o resumo dos ativos, 422 imediato em ano recolhido a 375 × 500 com correção pelo teclado, comparação e resposta com referências mistas em 375 e 1280 px. O gate achou no WebKit uma corrida da T16 (8 falhas em 25 repetições): a resposta que chegava logo depois da saída da página ainda entrava na busca guardada. O cancelamento passou para `useLayoutEffect`, e 75 repetições nos três navegadores passaram. Compose: ver a tabela abaixo |
 
 <!-- fim da tabela por tarefa -->
 
@@ -26,3 +27,8 @@ Suíte com `E2E_URL=http://localhost:3000`, no contêiner `web` saudável. As du
 | Tarefa | Chromium | Firefox | WebKit | Falhas | Comando de subida |
 | --- | ---: | ---: | ---: | ---: | --- |
 | T12 | 97 | 97 | 97 | 0 | `docker compose --profile ui up -d --build --no-deps web` (sem a API, que a suíte simula) |
+| T17 | 148 | 148 | 148 | 0 | `docker compose --profile ui up -d --build web`, com banco, API e interface saudáveis. Fora da suíte, um navegador abriu as duas rotas contra a API real do contêiner, com o banco vazio: os avisos trouxeram o `dados ainda não ingeridos` dela, também ao buscar |
+
+### Aceite manual do primeiro minuto
+
+**Pendente.** Depende de uma pessoa, e nenhuma sessão foi feita. O teste “primeiro minuto” de `comparacao.spec.ts` cobre só o percurso automatizado, e não prova que alguém entende a diferença entre as listas em 60 s. Roteiro: “Aceite manual da revisão”, em [design.md](design.md). Registrar aqui duração, dispositivo, êxito, dificuldades e a origem simulada dos dados.

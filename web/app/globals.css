@@ -378,6 +378,36 @@ dd {
   }
 }
 
+@media (width < 48rem) {
+  /* Modo e modelo lado a lado, e o rerank embaixo dos dois. */
+  .tipo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tipo > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Os dois resumos em cima, e só a lista escolhida. */
+  .comparacao {
+    gap: 1rem;
+  }
+
+  .comparacao > section {
+    display: contents;
+  }
+
+  .comparacao .resultados {
+    order: 1;
+    margin-top: 0.5rem;
+  }
+
+  .grade[data-recolhido],
+  .comparacao [data-recolhida] > .resultados {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .buscando::before {
     animation: none;

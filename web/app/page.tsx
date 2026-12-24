@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AvisoMetadados } from "@/components/AvisoMetadados";
 import { Avisos } from "@/components/Avisos";
 import { Campo } from "@/components/Campo";
@@ -66,8 +66,8 @@ export default function PaginaBusca() {
   useEffect(() => {
     focarErro(formulario.current);
   }, [situacao.erro]);
-  // Ao sair da página: uma resposta tardia não pode mudar a busca guardada.
-  useEffect(() => () => emCurso.current?.abort(), []);
+  // Ao sair, cancela já: a limpeza de um useEffect roda depois da pintura, e uma resposta passaria antes.
+  useLayoutEffect(() => () => emCurso.current?.abort(), []);
 
   async function enviar(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -137,7 +137,7 @@ export default function PaginaBusca() {
           <AvisoMetadados metadados={metadados} />
           <FieldSet>
             <FieldLegend>Tipo de busca</FieldLegend>
-            <FieldGroup className="grade">
+            <FieldGroup className="grade tipo">
               <Campo nome="modo" rotulo="Modo" dica={DICAS_MODO[modo]} erros={erros}>
                 {(atributos) => (
                   <NativeSelect

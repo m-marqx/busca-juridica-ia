@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AvisoMetadados } from "@/components/AvisoMetadados";
 import { Avisos } from "@/components/Avisos";
 import { Campo } from "@/components/Campo";
@@ -35,7 +35,8 @@ export default function PaginaPergunta() {
   useEffect(() => {
     focarErro(formulario.current);
   }, [situacao.erro]);
-  useEffect(() => () => emCurso.current?.abort(), []);
+  // Ao sair, cancela já: a limpeza de um useEffect roda depois da pintura, e uma resposta passaria antes.
+  useLayoutEffect(() => () => emCurso.current?.abort(), []);
   // Vale uma vez: voltar a esta página pelo menu não traz o caso de novo.
   useEffect(() => {
     if (!transferencia) return;

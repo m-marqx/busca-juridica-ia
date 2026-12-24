@@ -3,6 +3,7 @@ import type { Documento, RespostaPergunta } from "@/lib/api";
 import {
   abrir,
   API,
+  botaoFiltros,
   conferirAcessibilidade,
   conferirErroAntesDoQuadro,
   conferirErroNoCampo as esperarErroNoCampo,
@@ -765,6 +766,7 @@ test.describe("acessibilidade", () => {
         await expect(botao).toHaveAttribute("data-slot", "button");
         await expect(botao).toHaveCSS("background-color", "rgb(42, 61, 181)");
         await expect(botao).toHaveCSS("color", "rgb(255, 255, 255)");
+        if (width < 768) await botaoFiltros(page).click();
         await page.getByLabel("Ano final").focus();
         await tab(page, botao);
         await expect(botao).toHaveCSS("outline-color", "rgb(42, 61, 181)");
