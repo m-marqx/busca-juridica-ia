@@ -1,6 +1,6 @@
 # 06 — Demonstração estática — Specification
 
-**Status**: Em implementação
+**Status**: Verificada em 2026-12-24
 **Origem**: pedido do usuário em 2026-12-24
 **Depends on**: 04-api-entrega, 05-opcionais (RF16)
 **Scope**: Large
@@ -11,9 +11,9 @@ Quem avalia o portfólio hoje precisa do Docker, dos pesos do bge-m3 e de horas 
 
 ## Goals
 
-- [ ] Um avaliador técnico abre um endereço e entende a comparação sem digitar nada.
-- [ ] Todo número mostrado vem de um arquivo conferido contra `results/`.
-- [ ] O modo ao vivo (Compose e API) continua igual.
+- [x] Um avaliador técnico abre um endereço e entende a comparação sem digitar nada.
+- [x] Todo número mostrado vem de um arquivo conferido contra `results/`.
+- [x] O modo ao vivo (Compose e API) continua igual.
 
 ## Out of Scope
 
@@ -115,14 +115,14 @@ Quem avalia o portfólio hoje precisa do Docker, dos pesos do bge-m3 e de horas 
 
 | ID | Task | Status |
 | -- | ---- | ------ |
-| DEMO-01 | T1 | Pending |
-| DEMO-02 | T2 | Pending |
-| DEMO-03 | T3 | Pending |
-| DEMO-04 | T4 | Pending |
-| DEMO-05 | T5 | Pending |
-| DEMO-06 | T6 | Pending |
+| DEMO-01 | T1 | Verified |
+| DEMO-02 | T2 | Verified |
+| DEMO-03 | T3 | Verified |
+| DEMO-04 | T4 | Verified |
+| DEMO-05 | T5 | Verified |
+| DEMO-06 | T6 | Verified |
 
 ## Success Criteria
 
-- [ ] nDCG@10 recalculado do JSON dentro do AD-015 nos seis pares.
-- [ ] Testes da demonstração e do modo ao vivo passam no Chromium, no Firefox e no WebKit.
+- [x] nDCG@10 recalculado do JSON dentro do AD-015 nos seis pares.
+- [x] Testes da demonstração e do modo ao vivo passam no Chromium, no Firefox e no WebKit.
