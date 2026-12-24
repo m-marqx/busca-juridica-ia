@@ -200,9 +200,8 @@
   - **Regenerar.** `exportar-demo` precisa do banco com o bge-m3, de `data/raw/doc.csv` e de `data/revisoes/rag/rag_respostas.jsonl`, que não está no git. Rode com a árvore limpa: o commit entra nos metadados, com `-dirty` se houver mudança. Depois, copie o arquivo para `web/demo/`.
   - **Dois builds, uma pasta.** Demonstração e modo ao vivo usam `web/.next`: não construa nem teste os dois ao mesmo tempo. Testes da demonstração: `npx playwright test -c playwright.demo.config.ts`, porta 3101, depois do build com `NEXT_PUBLIC_MODO=demo`.
   - **Pré-carga de links.** Todo `Link` da demonstração leva `prefetch={false}`. Sem isso, o build feito no Windows abre páginas em branco depois do clique ([design](features/06-demo-estatica/design.md)). Os testes reprovam qualquer 404.
-- **Branch**: `feat/06-demo-estatica`, a partir de `main` em `5b38518`.
-- **Não verificado**: o deploy na Vercel e o job `demo` do CI, até o primeiro push; celular real e leitor de tela.
-- **Pendente do usuário**: revisar o PR desta branch e, depois do merge, o deploy na Vercel, na conta dele, pelos passos do README.
+- **Publicação**: em `main` pelo [PR #9](https://github.com/m-marqx/projeto-b-juristcu/pull/9), por rebase; os ids curtos de commit da 06 são encontrados por ele. O usuário publicou o site em <https://juristcu.vercel.app> em 2026-12-24. No site no ar, 103 das 105 execuções Playwright passaram. As outras 2, do teste que abre 210 páginas em sequência, pararam no limite de 30 s; as 210 páginas foram conferidas à parte, em paralelo.
+- **Não verificado**: celular real, Safari e leitor de tela.
 
 ### 05-opcionais
 

@@ -11,11 +11,13 @@ Buscador da jurisprudência selecionada do Tribunal de Contas da União (TCU). E
 
 ## Demonstração
 
+**No ar, com resultados reais: <https://juristcu.vercel.app>.** É um [site estático](#demonstração-estática), sem backend: compara a densa com o BM25 nas 150 consultas do JurisTCU e mostra as respostas publicadas do LLM. Para buscar qualquer texto, [rode o projeto](#como-rodar).
+
+O GIF mostra a interface ligada à API:
+
 ![Interface web: a busca por "obra com imprevisto no solo" devolve 10 acórdãos e, com o filtro de área Obras públicas, 3; na página de perguntas, "Posso nomear o fiscal do contrato depois do início do serviço?" recebe uma resposta que cita um acórdão, e o clique na citação destaca o cartão dele](docs/demo.gif)
 
 *Dados sintéticos: os 18 acórdãos são fictícios e foram escritos para a gravação. A resposta foi gerada pelo LLM principal, pelo OpenRouter. A espera por ela foi encurtada.*
-
-O repositório também gera uma [demonstração estática com resultados reais](#demonstração-estática), que não precisa de backend.
 
 ## Resultados
 
@@ -95,13 +97,13 @@ O endereço da API fica gravado na imagem. Se mudar `API_PORT` ou `NEXT_PUBLIC_A
 
 ### Demonstração estática
 
-É um site só de arquivos, sem API, banco nem modelo. Ele mostra resultados reais pré-calculados:
+<https://juristcu.vercel.app> é um site só de arquivos, sem API, banco nem modelo. Ele mostra resultados reais pré-calculados:
 
 - **Comparação:** as 150 consultas do JurisTCU, com os 10 primeiros da densa com bge-m3 ao lado do BM25 de referência, a nota do gabarito em cada acórdão e o nDCG@10 de cada consulta.
 - **Consultas sugeridas:** em cada grupo, a vitória e a derrota da densa com a diferença mediana de nDCG@10 ([AD-021](.specs/STATE.md#ad-021)).
 - **Perguntas:** as 60 respostas publicadas do LLM principal, com as citações, e as recusas fora do domínio.
 
-**Publicar na Vercel**, na sua conta:
+**Publicar uma cópia na Vercel**, na sua conta:
 
 1. Em <https://vercel.com/new>, importe este repositório do GitHub.
 2. Em **Root Directory**, escolha `web`.
