@@ -117,6 +117,8 @@
 
 .navegacao > div,
 .topo > *,
+.aviso-demo > p,
+.rodape > p,
 main {
   max-width: 62rem;
   margin-inline: auto;
@@ -131,13 +133,82 @@ main {
   padding-bottom: 4rem;
 }
 
-form {
+form,
+.painel {
   display: grid;
   gap: 1.5rem;
   margin-top: -3.5rem;
   padding: 1.5rem;
   border-radius: 0.5rem;
   background: var(--papel);
+}
+
+/* Demonstração: o aviso, o rodapé, as sugestões e a escolha fora do painel. */
+.aviso-demo {
+  padding-block: 0.5rem;
+  background: var(--cartolina);
+  font-weight: 600;
+}
+
+.rodape {
+  padding-block: 1.5rem;
+  border-top: 1px solid var(--linha);
+  font-size: 0.875rem;
+}
+
+.aviso-demo a,
+.rodape a,
+.painel a,
+.nota a {
+  text-decoration: underline;
+}
+
+.rodape a,
+.painel a,
+.nota a {
+  color: var(--acao);
+}
+
+main > .painel {
+  gap: 0.75rem;
+  min-height: 0;
+  margin-top: -3.5rem;
+}
+
+main > .todas {
+  min-height: 0;
+}
+
+.sugeridas {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.sugeridas a {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.sugeridas p,
+.painel > .nota {
+  margin-top: 0;
+}
+
+.sugeridas p {
+  color: var(--tinta-suave);
+}
+
+.escolha {
+  gap: 1rem;
+  margin-top: 0;
+  padding: 0;
+  background: none;
+}
+
+.ndcg {
+  font-size: 1.25rem;
 }
 
 .grade {
@@ -357,7 +428,8 @@ dd {
 }
 
 @media (min-width: 48rem) {
-  form {
+  form:not(.escolha),
+  .painel {
     padding: 2rem;
   }
 

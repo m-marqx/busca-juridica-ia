@@ -14,10 +14,18 @@ const MEDIDAS = [
   ["Lexical", "8,4", "15,1", "11,7"],
 ];
 
+// A do artigo é a de results/artigo.csv.
+const MEDIDAS_DEMO = [
+  MEDIDAS[0],
+  ["BM25 de referência", "28,2", "56,1", "53,0"],
+  MEDIDAS[1],
+  ["OpenAI.large (artigo)", "47,3", "61,8", "60,8"],
+];
+
 /** Fica na página, e não num arquivo servido: continua legível sem rede. */
-export function PorQueBgeM3() {
+export function PorQueBgeM3({ demo = false }: { demo?: boolean }) {
   return (
-    <details className="justificativa">
+    <details className="justificativa" open={demo}>
       <summary>Por que bge-m3?</summary>
       <p>
         Na avaliação do projeto com o JurisTCU, a densa com bge-m3 teve o maior nDCG@10 dos três
@@ -37,7 +45,7 @@ export function PorQueBgeM3() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {MEDIDAS.map(([metodo, ...valores]) => (
+          {(demo ? MEDIDAS_DEMO : MEDIDAS).map(([metodo, ...valores]) => (
             <TableRow key={metodo}>
               <TableHead scope="row">{metodo}</TableHead>
               {valores.map((valor) => (
@@ -51,10 +59,23 @@ export function PorQueBgeM3() {
         G1 vem do log de busca, G2 são expressões tiradas de perguntas geradas por um LLM, e G3 são
         as perguntas geradas. O gabarito é incompleto: um acórdão sem nota conta como irrelevante.
       </p>
-      <p>
-        Esses números são da avaliação publicada. O tempo mostrado em cada busca é só o daquela
-        execução.
-      </p>
+      {demo ? (
+        <>
+          <p>
+            O OpenAI.large, um modelo pago medido no artigo do JurisTCU, fica acima do bge-m3 no G1 e
+            no G2 e abaixo no G3. O bge-m3 é aberto e roda na própria máquina.
+          </p>
+          <p>
+            Esses números são da avaliação publicada. As consultas desta demonstração usam um índice
+            reconstruído depois, então a média da densa pode diferir em até 4 pontos.
+          </p>
+        </>
+      ) : (
+        <p>
+          Esses números são da avaliação publicada. O tempo mostrado em cada busca é só o daquela
+          execução.
+        </p>
+      )}
       <p>
         <a
           href="https://github.com/m-marqx/projeto-b-juristcu#resultados"

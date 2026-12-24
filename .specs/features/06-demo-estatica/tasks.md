@@ -59,4 +59,6 @@ Fase 3: T6 → Verifier
 | T5 | Perguntas, respostas e recusa | `app/perguntar/**/page.demo.tsx` | T4 | DEMO-05 | e2e | Gate UI |
 | T6 | Vercel, CI e documentação | `web/vercel.json`, `ci.yml`, `README.md`, `docs/avaliacao.md` | T5 | DEMO-06 | none | Gate Build |
 
+**Desvio**: T3, T4 e T5 saíram num commit só. O build da demonstração exige todas as rotas, e `site.spec.ts` confere todas: um commit parcial não passaria no gate.
+
 Granularidade: cada task é um entregável. As dependências da tabela são as do diagrama. Cada camada com teste obrigatório leva os testes na mesma task.

@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import type { RespostaPergunta } from "@/lib/api";
 import { Cartao } from "./Cartao";
 
@@ -16,7 +17,14 @@ export function documentosCitados({ citacoes, documentos }: RespostaPergunta) {
     );
 }
 
-export function Resposta({ resposta }: { resposta: RespostaPergunta }) {
+export function Resposta({
+  resposta,
+  detalhar,
+}: {
+  resposta: RespostaPergunta;
+  /** O que a demonstração acrescenta ao cartão de um documento, pelo id. */
+  detalhar?: (id: string) => Partial<ComponentProps<typeof Cartao>>;
+}) {
   const citados = documentosCitados(resposta);
   // Compara como texto: um número muito longo perderia dígitos.
   const numeros = new Set(citados.map(({ n }) => String(n)));
@@ -51,6 +59,7 @@ export function Resposta({ resposta }: { resposta: RespostaPergunta }) {
                 numero={n}
                 acordao={documento}
                 excerto={documento.excerto}
+                {...detalhar?.(documento.id)}
               />
             ))}
           </ol>
