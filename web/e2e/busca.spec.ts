@@ -793,6 +793,7 @@ test.describe("acessibilidade", () => {
     await tab(page, navegacao.getByRole("link", { name: "Pergunta" }));
     await tab(page, page.getByLabel("Consulta"));
     await page.keyboard.type("geradores");
+    await tab(page, page.getByRole("button", { name: /^Usar exemplo/ }));
     await tab(page, page.getByLabel("Modo"));
     await page.keyboard.type("H");
     await expect(page.getByLabel("Modo")).toHaveValue("hibrida");

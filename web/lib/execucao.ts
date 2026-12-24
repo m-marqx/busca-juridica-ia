@@ -16,8 +16,15 @@ export const RASCUNHO_INICIAL: RascunhoBusca = {
   rerank: false,
 };
 
-/** Uma busca concluída: `enviado` é a cópia do rascunho no envio, porque a API não devolve filtros. */
-export type ExecucaoBusca = { enviado: RascunhoBusca; resposta: RespostaBusca };
+/**
+ * Uma busca concluída: `enviado` é a cópia do rascunho no envio, porque a API não devolve filtros.
+ * A lexical da comparação fica aqui dentro: some junto com a busca de que saiu.
+ */
+export type ExecucaoBusca = {
+  enviado: RascunhoBusca;
+  resposta: RespostaBusca;
+  lexical?: RespostaBusca;
+};
 
 /** Os parâmetros efetivos: a lexical vai sem modelo, e só a híbrida, com rerank. */
 export function parametrosDaBusca(rascunho: RascunhoBusca): URLSearchParams {
@@ -26,6 +33,13 @@ export function parametrosDaBusca(rascunho: RascunhoBusca): URLSearchParams {
   if (modo !== "lexical" && modelo) parametros.set("modelo", modelo);
   for (const [nome, valor] of filtrosPreenchidos(rascunho)) parametros.set(nome, valor);
   if (modo === "hibrida" && rerank) parametros.set("rerank", "true");
+  return parametros;
+}
+
+/** A mesma busca na lexical, com o limite que a API confirmou. */
+export function parametrosDaLexical({ enviado, resposta }: ExecucaoBusca): URLSearchParams {
+  const parametros = parametrosDaBusca({ ...enviado, modo: "lexical" });
+  parametros.set("k", String(resposta.k));
   return parametros;
 }
 
