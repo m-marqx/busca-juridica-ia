@@ -679,6 +679,9 @@ test.describe("erros", () => {
     await expect(alertas(page)).toHaveCount(0);
     await expect(repetir).toHaveCount(0);
     expect(leituras).toEqual(["/filtros"]);
+    // O botão sumiu, e o foco continua no mesmo ponto do formulário.
+    await expect(page.getByText("Opções carregadas.")).toBeFocused();
+    await tab(page, page.getByLabel("Modo"));
 
     await expect(page.getByLabel("Consulta")).toHaveValue("geradores à noite");
     await expect(page.getByLabel("Modo")).toHaveValue("hibrida");

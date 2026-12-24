@@ -124,6 +124,7 @@ for (const { caminho, principal, enviar, url, origem, sucesso, pedido } of ROTAS
       await tab(page, page.getByLabel("Área"));
       await page.getByLabel("Área").selectOption(longa);
       await page.getByLabel("Ano inicial").fill("2019");
+      await page.getByLabel("Ano final").fill("  "); // só espaços: não é filtro
       await conferirAcessibilidade(page);
       await botaoFiltros(page).press("Space");
       for (const nome of FILTRAVEIS) await expect(page.getByLabel(nome)).toBeHidden();
@@ -194,6 +195,29 @@ for (const { caminho, principal, enviar, url, origem, sucesso, pedido } of ROTAS
   });
 }
 
+for (const width of [320, 375]) {
+  test(`em ${width} px, uma consulta sem espaços não alarga a página`, async ({ page }) => {
+    await page.route(`${API}/buscar?*`, (rota) => json(rota, respostaDaBusca(rota)));
+    await page.route(`${API}/perguntar`, (rota) =>
+      json(rota, { ...respostaDaPergunta(), pergunta: "a".repeat(80) }),
+    );
+    await page.setViewportSize({ width, height: 700 });
+    await abrir(page, "/");
+    expect(await semRolagemHorizontal(page)).toBe(true);
+    await page.getByLabel("Consulta").fill("a".repeat(80));
+    await botao(page, "Buscar").click();
+    await botao(page, "Comparar com Lexical").click();
+    await expect(botao(page, "Ver a Lexical")).toBeVisible();
+    await page.getByText("Por que bge-m3?").click();
+    expect(await semRolagemHorizontal(page)).toBe(true);
+
+    await botao(page, "Usar como pergunta").click();
+    await botao(page, "Perguntar").click();
+    await expect(page.getByRole("region", { name: "O que foi enviado" })).toBeVisible();
+    expect(await semRolagemHorizontal(page)).toBe(true);
+  });
+}
+
 for (const [largura, altura] of [
   [375, 812],
   [1280, 800],
@@ -201,8 +225,10 @@ for (const [largura, altura] of [
   test(`comparação em ${largura} px: sem rolagem horizontal nem busca a mais`, async ({ page }) => {
     const estreita = largura < 768;
     let buscas = 0;
+    let falhar = false;
     await page.route(`${API}/buscar?*`, (rota) => {
       buscas += 1;
+      if (falhar) return json(rota, { detail: "banco indisponível" }, 503);
       return json(rota, respostaDaBusca(rota));
     });
     await page.setViewportSize({ width: largura, height: altura });
@@ -231,6 +257,7 @@ for (const [largura, altura] of [
       const topo = async (regiao: typeof densa) =>
         (await regiao.getByRole("listitem").first().boundingBox())!.y;
       expect(await topo(densa)).toBe(await topo(lexical));
+      expect(buscas).toBe(2);
     } else {
       await conferir(2, 0);
       const verDensa = botao(page, "Ver a Densa");
@@ -260,8 +287,12 @@ for (const [largura, altura] of [
       await botao(page, "Fechar comparação").click();
       await expect(page.getByRole("listitem")).toHaveCount(2);
       await expect(page.getByRole("listitem").first()).toContainText("801/2021");
+      expect(buscas).toBe(2);
+      falhar = true;
+      await botao(page, "Comparar com Lexical").click();
+      await expect(lexical.getByRole("alert")).toHaveText("banco indisponível");
+      await expect(densa.getByRole("listitem")).toHaveCount(2);
     }
-    expect(buscas).toBe(2);
   });
 
   test(`resposta com referências mistas em ${largura} px`, async ({ page }) => {

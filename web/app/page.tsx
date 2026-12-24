@@ -74,7 +74,8 @@ export default function PaginaBusca() {
     emCurso.current?.abort();
     const busca = new AbortController();
     emCurso.current = busca;
-    setCampos(rascunho); // o modelo que vai é o que está à vista, e não o que saiu da lista
+    // O modelo que vai é o que está à vista, e não o que saiu da lista.
+    setCampos({ ...rascunho, modelo: modelo || campos.modelo });
     setSituacao({ buscando: rerank ? "rerank" : "simples" });
     // No celular ele fica abaixo da tela. No próximo quadro: logo depois de uma edição, o Firefox rola
     // de volta ao campo e desfaria uma rolagem feita agora. Se um 422 chegar antes, fica o campo com erro.
@@ -97,8 +98,12 @@ export default function PaginaBusca() {
   const { buscando, erro } = situacao;
   const concluida = buscando || erro ? undefined : execucao;
   const pendente = concluida !== undefined && mudou(rascunho, concluida.enviado);
+  const semPadrao = metadados.modelos !== undefined && !disponiveis.includes(MODELO_PADRAO);
+  // Sem o bge-m3 não começa outra comparação, mas a que já foi feita continua à vista.
   const comparavel =
-    concluida?.resposta.modo === "densa" && concluida.resposta.modelo === MODELO_PADRAO;
+    concluida?.resposta.modo === "densa" &&
+    concluida.resposta.modelo === MODELO_PADRAO &&
+    (!semPadrao || concluida.lexical !== undefined);
   const erros = erro?.campos ?? {};
   const botaoPergunta = concluida && (
     <Button type="button" variant="outline" onClick={() => usarComoPergunta(concluida)}>
@@ -129,7 +134,7 @@ export default function PaginaBusca() {
           <Button
             type="button"
             variant="outline"
-            className="-mt-4 justify-self-start"
+            className="-mt-4 h-auto min-h-8 shrink justify-self-start py-1 text-left whitespace-normal"
             onClick={() => editar({ q: EXEMPLO })}
           >
             Usar exemplo: {EXEMPLO}
@@ -224,7 +229,7 @@ export default function PaginaBusca() {
             {textoDoEstado(situacao, concluida)}
           </p>
           <PorQueBgeM3 />
-          {metadados.modelos && !disponiveis.includes(MODELO_PADRAO) && (
+          {semPadrao && (
             <p className="nota">
               A comparação guiada parte da Densa com bge-m3, e a API informa que esse modelo não está
               disponível: falta a carga dele nesta instalação. A busca manual continua funcionando.
