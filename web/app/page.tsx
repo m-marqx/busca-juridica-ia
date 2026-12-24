@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AvisoMetadados } from "@/components/AvisoMetadados";
 import { Avisos } from "@/components/Avisos";
@@ -9,12 +10,13 @@ import { Comparacao } from "@/components/Comparacao";
 import { ListaResultados } from "@/components/ListaResultados";
 import { PorQueBgeM3 } from "@/components/PorQueBgeM3";
 import { ResumoExecucao } from "@/components/ResumoExecucao";
+import { useSessaoBusca } from "@/components/SessaoBusca";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { buscar, type Erro, type Modelo } from "@/lib/api";
+import { buscar, type Erro } from "@/lib/api";
 import {
   contarAcordaos,
   emMs,
@@ -30,11 +32,7 @@ import { descreverFiltros } from "@/lib/filtros";
 import { focarErro } from "@/lib/foco";
 import { useMetadados } from "@/lib/metadados";
 
-const MODELO_PADRAO: Modelo = {
-  slug: RASCUNHO_INICIAL.modelo,
-  exige_chave: false,
-  disponivel: true,
-};
+const MODELO_PADRAO = RASCUNHO_INICIAL.modelo;
 // Da demonstração do README, com acórdãos fictícios.
 const EXEMPLO = "obra com imprevisto no solo";
 const DICAS_MODO = {
@@ -45,19 +43,19 @@ const DICAS_MODO = {
 type Situacao = { buscando?: "simples" | "rerank"; erro?: Erro };
 
 export default function PaginaBusca() {
-  const [campos, setCampos] = useState(RASCUNHO_INICIAL);
-  const [execucao, setExecucao] = useState<ExecucaoBusca>();
+  const { campos, setCampos, execucao, setExecucao, setTransferencia } = useSessaoBusca();
+  const rota = useRouter();
   const metadados = useMetadados({ comModelos: true });
   const [situacao, setSituacao] = useState<Situacao>({});
   const formulario = useRef<HTMLFormElement>(null);
   const estado = useRef<HTMLParagraphElement>(null);
   const emCurso = useRef<AbortController>(null);
 
-  // Enquanto a lista não chega, ou se ela falhar, vale o padrão da API.
-  const modelos = metadados.modelos ?? [MODELO_PADRAO];
+  // Enquanto a lista não chega, ou se ela falhar, vale o que já estava escolhido.
+  const modelos = metadados.modelos ?? [{ slug: campos.modelo, disponivel: true }];
   const disponiveis = modelos.filter((m) => m.disponivel).map((m) => m.slug);
   const modelo =
-    [campos.modelo, MODELO_PADRAO.slug].find((slug) => disponiveis.includes(slug)) ??
+    [campos.modelo, MODELO_PADRAO].find((slug) => disponiveis.includes(slug)) ??
     disponiveis[0] ??
     "";
   const rascunho = { ...campos, modelo };
@@ -68,12 +66,15 @@ export default function PaginaBusca() {
   useEffect(() => {
     focarErro(formulario.current);
   }, [situacao.erro]);
+  // Ao sair da página: uma resposta tardia não pode mudar a busca guardada.
+  useEffect(() => () => emCurso.current?.abort(), []);
 
   async function enviar(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     emCurso.current?.abort();
     const busca = new AbortController();
     emCurso.current = busca;
+    setCampos(rascunho); // o modelo que vai é o que está à vista, e não o que saiu da lista
     setSituacao({ buscando: rerank ? "rerank" : "simples" });
     // No celular ele fica abaixo da tela. No próximo quadro: logo depois de uma edição, o Firefox rola
     // de volta ao campo e desfaria uma rolagem feita agora. Se um 422 chegar antes, fica o campo com erro.
@@ -88,12 +89,22 @@ export default function PaginaBusca() {
     if (resposta) setExecucao({ enviado: rascunho, resposta });
   }
 
+  function usarComoPergunta({ enviado: { q, area, tema, ano_de, ano_ate } }: ExecucaoBusca) {
+    setTransferencia({ pergunta: q, area, tema, ano_de, ano_ate });
+    rota.push("/perguntar");
+  }
+
   const { buscando, erro } = situacao;
   const concluida = buscando || erro ? undefined : execucao;
   const pendente = concluida !== undefined && mudou(rascunho, concluida.enviado);
   const comparavel =
-    concluida?.resposta.modo === "densa" && concluida.resposta.modelo === MODELO_PADRAO.slug;
+    concluida?.resposta.modo === "densa" && concluida.resposta.modelo === MODELO_PADRAO;
   const erros = erro?.campos ?? {};
+  const botaoPergunta = concluida && (
+    <Button type="button" variant="outline" onClick={() => usarComoPergunta(concluida)}>
+      Usar como pergunta
+    </Button>
+  );
 
   return (
     <>
@@ -147,7 +158,7 @@ export default function PaginaBusca() {
               <Campo
                 nome="modelo"
                 rotulo="Modelo"
-                dica={modo === "lexical" ? "A busca lexical não usa modelo." : undefined}
+                dica={dicaDoModelo(rascunho, campos.modelo)}
                 erros={erros}
                 desabilitado={modo === "lexical"}
               >
@@ -213,7 +224,7 @@ export default function PaginaBusca() {
             {textoDoEstado(situacao, concluida)}
           </p>
           <PorQueBgeM3 />
-          {!disponiveis.includes(MODELO_PADRAO.slug) && (
+          {metadados.modelos && !disponiveis.includes(MODELO_PADRAO) && (
             <p className="nota">
               A comparação guiada parte da Densa com bge-m3, e a API informa que esse modelo não está
               disponível: falta a carga dele nesta instalação. A busca manual continua funcionando.
@@ -233,9 +244,14 @@ export default function PaginaBusca() {
                   execucao={concluida}
                   pendente={pendente}
                   aoComparar={(lexical) => setExecucao({ ...concluida, lexical })}
-                />
+                >
+                  {botaoPergunta}
+                </Comparacao>
               ) : (
-                <ListaResultados resultados={concluida.resposta.resultados} />
+                <>
+                  <div className="acoes">{botaoPergunta}</div>
+                  <ListaResultados resultados={concluida.resposta.resultados} />
+                </>
               )}
             </>
           )}
@@ -243,6 +259,12 @@ export default function PaginaBusca() {
       </main>
     </>
   );
+}
+
+function dicaDoModelo({ modo, modelo }: RascunhoBusca, escolhido: string): string | undefined {
+  if (modo === "lexical") return "A busca lexical não usa modelo.";
+  if (modelo === escolhido) return undefined;
+  return `${escolhido} não está disponível agora.${modelo && ` No lugar dele, ${modelo}.`}`;
 }
 
 function descreverBusca({ enviado, resposta }: ExecucaoBusca): [string, string][] {

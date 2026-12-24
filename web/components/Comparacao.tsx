@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { buscar, RESPOSTA_INESPERADA, type RespostaBusca } from "@/lib/api";
 import {
@@ -21,10 +21,13 @@ export function Comparacao({
   execucao,
   pendente,
   aoComparar,
+  children,
 }: {
   execucao: ExecucaoBusca;
   pendente: boolean;
   aoComparar: (lexical?: RespostaBusca) => void;
+  /** Outras ações sobre a mesma busca, na linha dos botões daqui. */
+  children?: ReactNode;
 }) {
   const [situacao, setSituacao] = useState<{ esperando?: boolean; avisos?: string[] }>();
   const emCurso = useRef<AbortController>(null);
@@ -75,6 +78,7 @@ export function Comparacao({
             Fechar comparação
           </Button>
         )}
+        {children}
         {pendente && !aberta && (
           <p id="comparar-dica" className="nota">
             Para comparar, busque de novo com as alterações ou desfaça-as.

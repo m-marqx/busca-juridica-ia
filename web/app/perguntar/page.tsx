@@ -7,6 +7,7 @@ import { Campo } from "@/components/Campo";
 import { CamposFiltros } from "@/components/CamposFiltros";
 import { documentosCitados, Resposta } from "@/components/Resposta";
 import { ResumoExecucao } from "@/components/ResumoExecucao";
+import { useSessaoBusca } from "@/components/SessaoBusca";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { type Erro, perguntar, type RespostaPergunta } from "@/lib/api";
@@ -22,9 +23,11 @@ type Execucao = { enviado: Rascunho; resposta: RespostaPergunta };
 type Situacao = { esperando?: boolean; execucao?: Execucao; erro?: Erro };
 
 export default function PaginaPergunta() {
-  const [rascunho, setRascunho] = useState(RASCUNHO_INICIAL);
+  const { transferencia, setTransferencia } = useSessaoBusca();
+  const [rascunho, setRascunho] = useState({ ...RASCUNHO_INICIAL, ...transferencia });
   const metadados = useMetadados();
   const [situacao, setSituacao] = useState<Situacao>({});
+  const pergunta = useRef<HTMLTextAreaElement>(null);
   const formulario = useRef<HTMLFormElement>(null);
   const estado = useRef<HTMLParagraphElement>(null);
   const emCurso = useRef<AbortController>(null);
@@ -32,6 +35,13 @@ export default function PaginaPergunta() {
   useEffect(() => {
     focarErro(formulario.current);
   }, [situacao.erro]);
+  useEffect(() => () => emCurso.current?.abort(), []);
+  // Vale uma vez: voltar a esta página pelo menu não traz o caso de novo.
+  useEffect(() => {
+    if (!transferencia) return;
+    pergunta.current?.focus();
+    setTransferencia(undefined);
+  }, [transferencia, setTransferencia]);
 
   async function enviar(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -73,6 +83,7 @@ export default function PaginaPergunta() {
             {(atributos) => (
               <Textarea
                 {...atributos}
+                ref={pergunta}
                 value={rascunho.pergunta}
                 onChange={(e) => editar({ pergunta: e.target.value })}
                 rows={3}
