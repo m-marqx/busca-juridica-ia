@@ -191,6 +191,19 @@
 
 ## Handoff
 
+### 06-demo-estatica (em andamento)
+
+- **Feature**: [demonstração estática](features/06-demo-estatica/spec.md), sem backend, para a Vercel (AD-019 a AD-022). T1–T6 implementadas em 2026-12-24.
+- **Dados**: `web/demo/juristcu.json`, 4.325.519 bytes, exportado no commit `80a4458`. O nDCG@10 recalculado do JSON é igual ao de `results/` no BM25 e na densa do G1; na densa, difere +1,3 no G2 e −1,7 no G3.
+- **O que quem continuar precisa saber**:
+  - **Regenerar.** `exportar-demo` precisa do banco com o bge-m3, de `data/raw/doc.csv` e de `data/revisoes/rag/rag_respostas.jsonl`, que não está no git. Rode com a árvore limpa: o commit entra nos metadados, com `-dirty` se houver mudança. Depois, copie o arquivo para `web/demo/`.
+  - **Dois builds, uma pasta.** Demonstração e modo ao vivo usam `web/.next`: não construa nem teste os dois ao mesmo tempo. Testes da demonstração: `npx playwright test -c playwright.demo.config.ts`, porta 3101, depois do build com `NEXT_PUBLIC_MODO=demo`.
+  - **Pré-carga de links.** Todo `Link` da demonstração leva `prefetch={false}`. Sem isso, o build feito no Windows abre páginas em branco depois do clique ([design](features/06-demo-estatica/design.md)). Os testes reprovam qualquer 404.
+- **Branch**: `feat/06-demo-estatica`, só local, a partir de `feat/05-rf16-shadcn`, que também não foi enviado.
+- **Pendente do usuário**: o deploy na Vercel, na conta dele, pelos passos do README.
+
+### 05-opcionais
+
 - **Feature**: [05-opcionais](features/05-opcionais/spec.md), migração do RF16 para shadcn/ui e experiência do avaliador (AD-017 e AD-018).
 - **Phase / Task**: [T10–T17](features/05-opcionais/tasks.md) implementadas em 2026-12-24, com [Verifier PASS na rodada 3](features/05-opcionais/validation-rf16.md). As tarefas T1–T9 têm a [validação própria](features/05-opcionais/validation.md).
 - **Diagnóstico anterior à migração**: [ambiente e resultados](features/05-opcionais/context.md#diagnóstico-do-front-end).
@@ -217,7 +230,7 @@
   - **avisos.txt.** `avaliar` reescreve o arquivo inteiro; rode `avaliar-rag` depois dele.
   - **Chamadas à Jina.** `avaliar` sem `--modelos` chama a API paga quando `JINA_API_KEY` e `JINA_MODEL` estão no ambiente. Use `--modelos e5-base,bge-m3`.
   - **Publicação.** Todo arquivo novo em `results/` precisa entrar na lista do `.gitignore`.
-  - **Banco.** Os três modelos estão carregados no Compose do projeto `01-fundacao-impl-7e5f77`, porta 5433. Em 2026-12-24, o Docker desta máquina não tinha mais esse volume. Não reingerir: mudar o corpus ou a ordem da busca separa as notas das revisões. `data/revisoes/` não acompanha um worktree novo.
+  - **Banco.** O volume do projeto `01-fundacao-impl-7e5f77`, com os três modelos, não existe mais. Em 2026-12-24, o usuário autorizou uma carga nova: projeto Compose `projeto-b`, volume `projeto-b_pgdata`, porta 5433, só com o bge-m3, a partir do parquet já pronto. `conferir` passa (maior diferença: 2 pontos), e o id da revisão da busca lexical continua `r4e3a9dde117b29bd`. A densa usa um índice novo: não rode `avaliar-rag` nesse banco, porque documentos diferentes mudariam `execucao_id` e chamariam o LLM. `data/revisoes/` não acompanha um worktree novo; os originais estão nos worktrees `02-comparacao-modelos-855555` e `03-rag-d78456`, com uma cópia das respostas do RAG em `data/` na raiz.
 - **Não verificado**: a interface migrada contra uma API real com dados (só com o banco vazio); o job `web` do CI e a imagem `web` no job `docker`, até o primeiro push; a interface no Safari de um Mac ou iPhone e com leitor de tela real; `web` em um host Linux nativo (só em contêiner, no Docker Desktop); uma resposta do LLM pedida a partir do WebKit; a causa do erro de `test_busca_filtros.py`, que é só provável; a API real da Jina pela rota HTTP; instalação em um host Linux fora do CI.
 - **In-progress** (file:line): none
 - **Next step**: revisar `feat/05-rf16-shadcn`, enviar e abrir o PR. Depois, o aceite manual do primeiro minuto, com o roteiro em [design.md](features/05-opcionais/design.md).
