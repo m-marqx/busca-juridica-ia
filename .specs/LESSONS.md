@@ -192,6 +192,36 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: validation.md precision gap 2; RF17 AC 6; web/app/page.tsx (web)
 - last seen: 2026-12-23T06:09:39Z
 
+### L-031 — Assert the full explanatory sentence when the spec requires the page to state something, not only keywords from it.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 05-opcionais
+- evidence: validation-rf16.md M08,M09; RF16 AC 12; web/e2e/comparacao.spec.ts (web)
+- last seen: 2026-12-24T19:28:07Z
+
+### L-032 — Test a panel by closing and reopening it, because state left from the first use only shows on the second.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 05-opcionais
+- evidence: validation-rf16.md M06; RF16 AC 11,15; web/components/Comparacao.tsx (web)
+- last seen: 2026-12-24T19:28:07Z
+
+### L-033 — Measure the page width with a long unbroken text in every place that echoes user input.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 05-opcionais
+- evidence: validation-rf16.md M13; RF16 AC 15; web/app/globals.css (web)
+- last seen: 2026-12-24T19:28:08Z
+
+### L-034 — Move the focus to a stable element when an action removes the button that started it.
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 05-opcionais
+- evidence: validation-rf16.md defeito 2; RF16 AC 5; web/components/AvisoMetadados.tsx,Comparacao.tsx (web)
+- last seen: 2026-12-24T19:28:08Z
+
+### L-035 — Name in the spec which page state survives navigation and which is lost.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 05-opcionais
+- evidence: validation-rf16.md imprecisoes; RF16 AC 14 (web)
+- last seen: 2026-12-24T19:28:08Z
+
 ## Quarantined (failed when applied — ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.
