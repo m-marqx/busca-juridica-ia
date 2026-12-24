@@ -1,6 +1,6 @@
 # 05 — Opcionais: filtros, reranqueamento e interface web — Specification
 
-**Status**: Entrega original verificada em 2026-12-23. RF16 em planejamento para [migração T10–T12](tasks.md#phase-4-migração-para-shadcnui) e [correções T13–T17](tasks.md#phase-5-demonstração-e-correções).
+**Status**: Entrega original verificada em 2026-12-23. [Migração T10–T12](tasks.md#phase-4-migração-para-shadcnui) e [correções T13–T17](tasks.md#phase-5-demonstração-e-correções) do RF16 verificadas em 2026-12-24 ([validação](validation-rf16.md)). Falta o aceite manual do primeiro minuto.
 **PRD**: RF15, RF16, RF17 (todos opcionais; o usuário pediu os três nas specs)
 **Depends on**: 04-api-entrega
 **Scope**: Large
@@ -21,8 +21,8 @@ O [diagnóstico do front-end](context.md#diagnóstico-do-front-end) registra a v
 - [x] Filtros por área, tema e ano em `/buscar`, `/perguntar` e na interface.
 - [x] Modo com reranqueamento dos 50 primeiros, com ganho de nDCG@10 e custo de latência publicados.
 - [x] Interface Next.js para buscar e perguntar, servida pelo Docker Compose.
-- [ ] Migrar formulários, cartões e avisos dessa interface para shadcn/ui, mantendo as rotas, a acessibilidade e o contrato com a API.
-- [ ] Permitir comparar Densa e Lexical no primeiro minuto, conferir a procedência dos resultados e das citações e investigar o mesmo caso nas duas páginas, inclusive no celular.
+- [x] Migrar formulários, cartões e avisos dessa interface para shadcn/ui, mantendo as rotas, a acessibilidade e o contrato com a API.
+- [x] Permitir comparar Densa e Lexical no primeiro minuto, conferir a procedência dos resultados e das citações e investigar o mesmo caso nas duas páginas, inclusive no celular.
 
 ## Out of Scope
 
@@ -207,16 +207,16 @@ Como avaliador em uma tela estreita, quero iniciar uma consulta sem passar por t
 | RF17 | P3: Filtros | Execute | Verified |
 | RF15 | P3: Reranqueamento | Execute | Verified |
 | RF16 (AC 1–6) | P3: Interface Next.js original (T6–T8) | Execute | Verified |
-| RF16 (AC 7) | P3 · Tema, navegação e envio (T10) | Tasks | Pending |
-| RF16 (AC 8) | P3 · Formulários e erros por campo (T11) | Tasks | Pending |
-| RF16 (AC 9) | P3 · Cartões, citações e avisos (T12) | Tasks | Pending |
-| RF16 (AC 10) | P1 · Identificação da busca (T13) | Tasks | Pending |
-| RF16 (AC 11–12) | P1 · Comparação e justificativa (T14) | Tasks | Pending |
-| RF16 (AC 13) | P1 · Origem da resposta e referências mistas (T15) | Tasks | Pending |
-| RF16 (AC 14) | P2 · Continuidade entre rotas (T16) | Tasks | Pending |
-| RF16 (AC 15) | P2 · Formulários e comparação no celular (T17) | Tasks | Pending |
+| RF16 (AC 7) | P3 · Tema, navegação e envio (T10) | Execute | Verified |
+| RF16 (AC 8) | P3 · Formulários e erros por campo (T11) | Execute | Verified |
+| RF16 (AC 9) | P3 · Cartões, citações e avisos (T12) | Execute | Verified |
+| RF16 (AC 10) | P1 · Identificação da busca (T13) | Execute | Verified |
+| RF16 (AC 11–12) | P1 · Comparação e justificativa (T14) | Execute | Verified |
+| RF16 (AC 13) | P1 · Origem da resposta e referências mistas (T15) | Execute | Verified |
+| RF16 (AC 14) | P2 · Continuidade entre rotas (T16) | Execute | Verified |
+| RF16 (AC 15) | P2 · Formulários e comparação no celular (T17) | Execute | Verified |
 
-**Coverage:** Os três requisitos do PRD estão mapeados. A [validação original](validation.md) cobre os AC 1–6 do RF16. Revalidar esses fluxos e verificar os AC 7–15 na nova entrega.
+**Coverage:** Os três requisitos do PRD estão mapeados. A [validação original](validation.md) cobre os AC 1–6 do RF16. A [validação da revisão](validation-rf16.md) repete esses fluxos e cobre os AC 7–15.
 
 ---
 
@@ -224,6 +224,6 @@ Como avaliador em uma tela estreita, quero iniciar uma consulta sem passar por t
 
 - [x] Ganho e custo do rerank publicados, positivos ou não.
 - [x] Demonstração do README gravada na interface.
-- [ ] Componentes do shadcn/ui em uso em ambas as páginas, com lint e build aprovados. A suíte Playwright com axe passa nos três navegadores e o contêiner `web` serve o CSS e o JavaScript das duas rotas.
+- [x] Componentes do shadcn/ui em uso em ambas as páginas, com lint e build aprovados. A suíte Playwright com axe passa nos três navegadores e o contêiner `web` serve o CSS e o JavaScript das duas rotas.
 - [ ] Em sessão local com respostas simuladas imediatas, um avaliador consegue partir da Busca vazia, comparar os métodos e explicar a escolha de bge-m3 em até 60 s sem abrir código. Registrar tempo e caminho no aceite manual. O limite avalia a interação, sem impor meta de latência ao backend.
-- [ ] AC 10–15 demonstrados com cenários positivos, falhas parciais e navegação por teclado. Registrar evidências da revisão separadamente da validação original.
+- [x] AC 10–15 demonstrados com cenários positivos, falhas parciais e navegação por teclado. Registrar evidências da revisão separadamente da validação original.

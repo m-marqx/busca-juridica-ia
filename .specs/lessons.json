@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 31,
+  "next_id": 36,
   "lessons": [
     {
       "id": "L-001",
@@ -547,6 +547,96 @@
       ],
       "created": "2026-12-23T06:09:39Z",
       "last_seen": "2026-12-23T06:09:39Z"
+    },
+    {
+      "id": "L-031",
+      "key": "surviving_mutant::assert the full explanatory sentence when the spec requires the page to state something not only keywords from it",
+      "text": "Assert the full explanatory sentence when the spec requires the page to state something, not only keywords from it.",
+      "signal": "surviving_mutant",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "05-opcionais"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation-rf16.md M08,M09; RF16 AC 12; web/e2e/comparacao.spec.ts (web)"
+      ],
+      "created": "2026-12-24T19:28:07Z",
+      "last_seen": "2026-12-24T19:28:07Z"
+    },
+    {
+      "id": "L-032",
+      "key": "surviving_mutant::test a panel by closing and reopening it because state left from the first use only shows on the second",
+      "text": "Test a panel by closing and reopening it, because state left from the first use only shows on the second.",
+      "signal": "surviving_mutant",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "05-opcionais"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation-rf16.md M06; RF16 AC 11,15; web/components/Comparacao.tsx (web)"
+      ],
+      "created": "2026-12-24T19:28:07Z",
+      "last_seen": "2026-12-24T19:28:07Z"
+    },
+    {
+      "id": "L-033",
+      "key": "surviving_mutant::measure the page width with a long unbroken text in every place that echoes user input",
+      "text": "Measure the page width with a long unbroken text in every place that echoes user input.",
+      "signal": "surviving_mutant",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "05-opcionais"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation-rf16.md M13; RF16 AC 15; web/app/globals.css (web)"
+      ],
+      "created": "2026-12-24T19:28:08Z",
+      "last_seen": "2026-12-24T19:28:08Z"
+    },
+    {
+      "id": "L-034",
+      "key": "ac_gap::move the focus to a stable element when an action removes the button that started it",
+      "text": "Move the focus to a stable element when an action removes the button that started it.",
+      "signal": "ac_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "05-opcionais"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation-rf16.md defeito 2; RF16 AC 5; web/components/AvisoMetadados.tsx,Comparacao.tsx (web)"
+      ],
+      "created": "2026-12-24T19:28:08Z",
+      "last_seen": "2026-12-24T19:28:08Z"
+    },
+    {
+      "id": "L-035",
+      "key": "spec_precision_gap::name in the spec which page state survives navigation and which is lost",
+      "text": "Name in the spec which page state survives navigation and which is lost.",
+      "signal": "spec_precision_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "05-opcionais"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "validation-rf16.md imprecisoes; RF16 AC 14 (web)"
+      ],
+      "created": "2026-12-24T19:28:08Z",
+      "last_seen": "2026-12-24T19:28:08Z"
     }
   ]
 }
