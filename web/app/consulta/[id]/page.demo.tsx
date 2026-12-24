@@ -29,7 +29,7 @@ export default async function PaginaConsulta(props: Props) {
   return (
     <>
       <header className="topo">
-        <h1>Busca de acórdãos</h1>
+        <h1>Busca jurídica com IA</h1>
         <p>Compare a ordem das duas listas e a nota de cada acórdão no gabarito.</p>
       </header>
       <main>

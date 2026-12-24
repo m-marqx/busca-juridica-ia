@@ -1,7 +1,7 @@
 import { conferirAcessibilidade } from "../e2e/api";
 import { DEMO, expect, test } from "./demo";
 
-const REPOSITORIO = "https://github.com/m-marqx/projeto-b-juristcu";
+const REPOSITORIO = "https://github.com/m-marqx/busca-juridica-ia";
 const semResposta = DEMO.perguntas_sugeridas.at(-1)!;
 /** Cada tipo de página e o link do menu que ela marca como atual. */
 const PAGINAS: [string, string[]][] = [

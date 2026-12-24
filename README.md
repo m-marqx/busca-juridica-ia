@@ -1,8 +1,8 @@
-# Projeto B — busca semântica em jurisprudência do TCU
+# Busca jurídica com IA
 
 ## O que é
 
-Buscador da jurisprudência selecionada do Tribunal de Contas da União (TCU). Ele aceita perguntas em linguagem natural, devolve os acórdãos mais próximos e pode responder citando os acórdãos usados.
+Busca semântica e respostas com IA (RAG) sobre a jurisprudência selecionada do Tribunal de Contas da União (TCU). O buscador aceita perguntas em linguagem natural, devolve os acórdãos mais próximos e pode responder citando os acórdãos usados.
 
 - **Dados:** 16.045 documentos do [JurisTCU](https://huggingface.co/datasets/LeandroRibeiro/JurisTCU), divididos em 64.855 trechos.
 - **Busca:** lexical (PostgreSQL), densa (embeddings e pgvector) e híbrida (fusão das duas). O padrão é a densa com o modelo aberto bge-m3, que roda na própria máquina e não exige chave de API. Há filtros por área, tema e ano, e a híbrida pode ser reordenada por um cross-encoder (rerank).
@@ -11,7 +11,7 @@ Buscador da jurisprudência selecionada do Tribunal de Contas da União (TCU). E
 
 ## Demonstração
 
-**No ar, com resultados reais: <https://juristcu.vercel.app>.** É um [site estático](#demonstração-estática), sem backend: compara a densa com o BM25 nas 150 consultas do JurisTCU e mostra as respostas publicadas do LLM. Para buscar qualquer texto, [rode o projeto](#como-rodar).
+**No ar, com resultados reais: <https://busca-juridica-ia.vercel.app>.** É um [site estático](#demonstração-estática), sem backend: compara a densa com o BM25 nas 150 consultas do JurisTCU e mostra as respostas publicadas do LLM. Para buscar qualquer texto, [rode o projeto](#como-rodar).
 
 O GIF mostra a interface ligada à API:
 
@@ -54,8 +54,8 @@ Tabelas completas: [métricas](results/metricas.csv) e [comparação com todos o
 Você precisa do Docker com Compose. Não precisa de GPU nem de chave de API para buscar.
 
 ```bash
-git clone https://github.com/m-marqx/projeto-b-juristcu.git
-cd projeto-b-juristcu
+git clone https://github.com/m-marqx/busca-juridica-ia.git
+cd busca-juridica-ia
 cp .env.example .env
 ```
 
@@ -97,7 +97,7 @@ O endereço da API fica gravado na imagem. Se mudar `API_PORT` ou `NEXT_PUBLIC_A
 
 ### Demonstração estática
 
-<https://juristcu.vercel.app> é um site só de arquivos, sem API, banco nem modelo. Ele mostra resultados reais pré-calculados:
+<https://busca-juridica-ia.vercel.app> é um site só de arquivos, sem API, banco nem modelo. Ele mostra resultados reais pré-calculados:
 
 - **Comparação:** as 150 consultas do JurisTCU, com os 10 primeiros da densa com bge-m3 ao lado do BM25 de referência, a nota do gabarito em cada acórdão e o nDCG@10 de cada consulta.
 - **Consultas sugeridas:** em cada grupo, a vitória e a derrota da densa com a diferença mediana de nDCG@10 ([AD-021](.specs/STATE.md#ad-021)).

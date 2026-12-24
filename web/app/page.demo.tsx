@@ -10,10 +10,11 @@ export default function PaginaInicial() {
   return (
     <>
       <header className="topo">
-        <h1>Busca de acórdãos</h1>
+        <h1>Busca jurídica com IA</h1>
         <p>
-          A mesma consulta, duas buscas: por significado (densa) e por palavras (BM25). O gabarito do
-          JurisTCU diz qual acertou mais.
+          Encontra decisões do Tribunal de Contas da União pelo significado da pergunta, não só pelas
+          palavras. Compare a busca por significado (densa) com a tradicional, por palavras (BM25),
+          em 150 consultas do JurisTCU.
         </p>
       </header>
       <main>

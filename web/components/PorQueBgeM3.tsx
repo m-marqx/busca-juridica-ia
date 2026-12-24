@@ -79,7 +79,7 @@ export function PorQueBgeM3({ demo = false }: { demo?: boolean }) {
       )}
       <p>
         <a
-          href="https://github.com/m-marqx/projeto-b-juristcu#resultados"
+          href="https://github.com/m-marqx/busca-juridica-ia#resultados"
           target="_blank"
           rel="noreferrer"
         >

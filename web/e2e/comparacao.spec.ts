@@ -110,7 +110,7 @@ test("primeiro minuto: exemplo, busca densa, comparação e justificativa", asyn
   ]);
   await expect(justificativa.getByRole("link")).toHaveAttribute(
     "href",
-    "https://github.com/m-marqx/projeto-b-juristcu#resultados",
+    "https://github.com/m-marqx/busca-juridica-ia#resultados",
   );
   expect(recebidas).toHaveLength(2);
 });

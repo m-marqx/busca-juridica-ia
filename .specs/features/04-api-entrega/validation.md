@@ -146,7 +146,7 @@ A matriz de testes prevê verificação manual para esta camada.
 
 | AC | Evidência | Situação |
 | -- | --------- | -------- |
-| 1 | `ci.yml`: lint, `pytest -q` com PostgreSQL e `docker compose build`. Execução [51194093282](https://github.com/m-marqx/projeto-b-juristcu/actions/runs/51194093282): três jobs verdes, 1.040 testes, em `d550baf` | ✅ em `d550baf` |
+| 1 | `ci.yml`: lint, `pytest -q` com PostgreSQL e `docker compose build`. Execução [51194093282](https://github.com/m-marqx/busca-juridica-ia/actions/runs/51194093282): três jobs verdes, 1.040 testes, em `d550baf` | ✅ em `d550baf` |
 | 2 | `I/test_api_buscar.py:170-171`, `I/test_api_perguntar.py:147-148` | ✅ |
 | 3 | `U/test_checar_artefatos.py:37-39,143-147`; etapa do job `lint` | ✅ |
 | 4 | `:34-88`, `:150-197` (sentinela sintética) | ✅, com lacuna 4 |

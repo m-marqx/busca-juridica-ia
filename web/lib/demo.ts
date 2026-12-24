@@ -68,7 +68,7 @@ export const DEMO: Demo = JSON.parse(
   readFileSync(join(process.cwd(), "demo", "juristcu.json"), "utf-8"),
 );
 
-export const REPOSITORIO = "https://github.com/m-marqx/projeto-b-juristcu";
+export const REPOSITORIO = "https://github.com/m-marqx/busca-juridica-ia";
 
 export const umaCasa = (valor: number) =>
   valor.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
