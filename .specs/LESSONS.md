@@ -222,6 +222,18 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: validation-rf16.md imprecisoes; RF16 AC 14 (web)
 - last seen: 2026-12-24T19:28:08Z
 
+### L-036 — Keep a used control mounted and disabled instead of moving the focus from code when its action finishes, and test that focus and scroll stay put.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 05-opcionais
+- evidence: validation-rf16.md Rodada 2, M16 e gap 1; web/components/AvisoMetadados.tsx (web)
+- last seen: 2026-12-24T19:59:38Z
+
+### L-037 — Test optional text filters with only spaces, not only empty.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: 05-opcionais
+- evidence: validation-rf16.md M01; RF16 AC 8; web/lib/filtros.ts (web)
+- last seen: 2026-12-24T19:59:38Z
+
 ## Quarantined (failed when applied — ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.
